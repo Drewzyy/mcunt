@@ -2,6 +2,7 @@ name: Release
 
 on:
   push:
+    branches: [main, 'claude/**']
     tags: ['v*']
   workflow_dispatch:
 
@@ -31,9 +32,16 @@ jobs:
         with:
           name: MCAT-Ascend-windows
           path: dist/MCAT-Ascend.exe
-      - if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+      - name: Read version
+        id: ver
+        shell: bash
+        run: echo "v=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          name: MCAT Ascend ${{ steps.ver.outputs.v }}
+          make_latest: true
           files: dist/MCAT-Ascend.exe
           body: |
             Download **MCAT-Ascend.exe** below and double-click it. A console window opens and your browser goes to http://127.0.0.1:4317. Keep the window open while studying.
