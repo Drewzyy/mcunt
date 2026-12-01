@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 35.3 (nervous system) and Ch. 36 (sensory), https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Nervous system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 35.3 The Central Nervous System, https://openstax.org/books/biology-2e/pages/35-3-the-central-nervous-system", "OpenStax Biology 2e, 35.4 The Peripheral Nervous System, https://openstax.org/books/biology-2e/pages/35-4-the-peripheral-nervous-system", "Wikipedia, Autonomic nervous system, https://en.wikipedia.org/wiki/Autonomic_nervous_system"]
 related: ["[[Synaptic Transmission]]", "[[Neuron Structure and Action Potential]]", "[[Endocrine Hormones and Mechanisms]]", "[[Circulatory System]]", "[[Digestive System]]"]
 last_reviewed: 2026-12-01
 ---

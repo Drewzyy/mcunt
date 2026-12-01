@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 5 Sensation and Perception, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Green & Swets (1966), Signal Detection Theory and Psychophysics", "Weber (1834); Fechner (1860), Elements of Psychophysics; Stevens (1957), On the psychophysical law"]
+sources: ["https://openstax.org/books/psychology-2e/pages/5-1-sensation-versus-perception (OpenStax Psychology 2e 5.1; thresholds, Weber's law, SDT, adaptation, subliminal)"]
 related: ["[[Vision]]", "[[Hearing and Other Senses]]", "[[Attention]]", "[[Stress]]"]
 last_reviewed: 2026-12-01
 ---

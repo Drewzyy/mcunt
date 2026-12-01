@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Cooley, C. H. (1902). Human Nature and the Social Order (recalled; not opened this session)", "Mead, G. H. (1934). Mind, Self, and Society (recalled)", "Merton, R. K. (1938). Social structure and anomie. American Sociological Review (recalled)", "Goffman, E. (1961). Asylums (recalled)", "OpenStax, Introduction to Sociology 3e, chs. 3-5 and 7, https://openstax.org/books/introduction-sociology-3e (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/7-1-deviance-and-control", "https://openstax.org/books/introduction-sociology-3e/pages/3-2-elements-of-culture"]
 related: ["[[Culture]]", "[[Sociological Theories]]", "[[Social Facilitation and Group Behavior]]", "[[Self-Presentation and Interaction]]", "[[Social Institutions]]"]
 last_reviewed: 2026-12-01
 ---

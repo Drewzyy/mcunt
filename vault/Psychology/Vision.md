@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 5 Sensation and Perception, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Hubel & Wiesel (1962), J Physiol 160:106-154", "Young (1802); Helmholtz (1850s); Hering (1878)"]
+sources: ["https://openstax.org/books/psychology-2e/pages/5-3-vision (OpenStax Psychology 2e 5.3; anatomy, rods/cones, chiasm, trichromatic and opponent-process)"]
 related: ["[[Sensory Processing and Thresholds]]", "[[Hearing and Other Senses]]", "[[Attention]]", "[[Biological bases of behavior]]"]
 last_reviewed: 2026-12-01
 ---

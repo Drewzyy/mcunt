@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 6.5 (Periodic Variations in Element Properties), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 6.5 Periodic variations in element properties (Zeff, Be/B IE dip, electron affinity), https://openstax.org/books/chemistry-2e/pages/6-5-periodic-variations-in-element-properties"]
 related: ["[[Atomic structure and quantum numbers]]", "[[Covalent bonding and hybridization]]", "[[Intermolecular forces]]", "[[Nucleophiles, electrophiles, and leaving groups]]"]
 last_reviewed: 2026-12-01
 ---

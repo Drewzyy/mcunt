@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 43 (animal reproduction and development), https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Reproductive system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 43.3 Human Reproductive Anatomy and Gametogenesis, https://openstax.org/books/biology-2e/pages/43-3-human-reproductive-anatomy-and-gametogenesis", "OpenStax Biology 2e, 43.4 Hormonal Control of Human Reproduction, https://openstax.org/books/biology-2e/pages/43-4-hormonal-control-of-human-reproduction", "Wikipedia, Menstrual cycle, https://en.wikipedia.org/wiki/Menstrual_cycle", "Wikipedia, Human chorionic gonadotropin, https://en.wikipedia.org/wiki/Human_chorionic_gonadotropin"]
 related: ["[[Endocrine Hormones and Mechanisms]]", "[[Embryogenesis]]", "[[Cell Cycle and Mitosis]]", "[[Stem Cells and Differentiation]]"]
 last_reviewed: 2026-12-01
 ---

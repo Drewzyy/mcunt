@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Goffman, E. (1959). The Presentation of Self in Everyday Life (recalled; not opened this session)", "Cooley (1902) and Mead (1934) (recalled)", "Ekman, P. & Friesen, W. (1971). Constants across cultures in the face and emotion (recalled)", "Homans, G. (1958). Social behavior as exchange; Blau, P. (1964). Exchange and Power (recalled)", "Hall, E. T. (1966). The Hidden Dimension (proxemics) (recalled)", "OpenStax, Psychology 2e sec. 12.1 and 14, Introduction to Sociology 3e ch. 5 (recalled; site unreachable this session)"]
+sources: ["https://en.wikipedia.org/wiki/The_Presentation_of_Self_in_Everyday_Life", "https://en.wikipedia.org/wiki/Social_exchange_theory"]
 related: ["[[Status, Roles, and Groups]]", "[[Socialization and Norms]]", "[[Attribution Theory]]", "[[Sociological Theories]]", "[[Emotion]]"]
 last_reviewed: 2026-12-01
 ---

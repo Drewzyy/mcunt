@@ -1,58 +1,96 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>MCAT Ascend</title><link rel="stylesheet" href="sidepanel.css"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MCAT Ascend</title><link rel="stylesheet" href="sidepanel.css"></head>
 <body>
-  <header><b>▲ MCAT Ascend</b><span id="status" class="pill">…</span></header>
+  <header class="top">
+    <div class="brand"><img src="icon48.png" alt=""><span>MCAT Ascend</span></div>
+    <span id="status" class="status" title="Connection to the app"><i></i><b>…</b></span>
+  </header>
 
-  <section id="setup" hidden>
-    <h2>Connect to the app</h2>
-    <p class="muted">Open MCAT Ascend → Settings → Browser extension, copy the key, paste it here.</p>
-    <label>Key <input id="key" type="password" autocomplete="off"></label>
-    <label>Port <input id="port" type="number" value="4317"></label>
-    <button id="save" class="primary">Connect</button>
+  <!-- not connected -->
+  <section id="setup" class="setup" hidden>
+    <div class="hero">
+      <img src="icon128.png" alt="">
+      <h1>Connect to the app</h1>
+      <p id="setupwhy">Open MCAT Ascend on this computer, then go to <b>Settings → Browser extension</b> and copy the key.</p>
+    </div>
+    <label class="field"><span>Key</span><input id="key" type="password" autocomplete="off" placeholder="Paste key"></label>
+    <details class="adv"><summary>Advanced</summary><label class="field"><span>Port</span><input id="port" type="number" value="4317"></label></details>
+    <button id="save" class="btn primary wide">Connect</button>
   </section>
 
   <main id="ui" hidden>
-    <div class="ctx"><span id="site" class="pill"></span><button id="grab" class="ghost">Use selected text</button></div>
-    <p class="muted small" id="selinfo">Select text on the page, then click "Use selected text".</p>
+    <!-- today strip -->
+    <div id="today" class="today" hidden>
+      <div class="today-row"><span id="todaylabel">Today</span><b id="todaycount"></b></div>
+      <div class="meter"><i id="todaybar"></i></div>
+    </div>
 
-    <details open><summary>Anki card</summary>
-      <label>Front <textarea id="front" maxlength="400"></textarea></label>
-      <label>Back <textarea id="back" maxlength="600"></textarea></label>
-      <label>Tags <input id="tags" placeholder="e.g. enzymes missed"></label>
-      <button id="addcard" class="primary">Add to Anki</button>
-      <p class="muted small" id="ankiinfo"></p>
-    </details>
+    <!-- page context -->
+    <div class="context">
+      <div class="context-top">
+        <span id="site" class="chip">—</span>
+        <button id="grab" class="btn ghost sm" title="Use the text you highlighted on the page">⤓ Use selection</button>
+      </div>
+      <blockquote id="selection" class="sel empty">Highlight text on the page, then tap <b>Use selection</b>.</blockquote>
+    </div>
 
-    <details><summary>Log this question</summary>
-      <label>Question ID <input id="qid" placeholder="from the qbank, optional"></label>
-      <label>Concept <input id="concept" list="concepts" placeholder="start typing…"></label>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="card" aria-selected="true">Card</button>
+      <button role="tab" data-tab="log" aria-selected="false">Log</button>
+      <button role="tab" data-tab="tutor" aria-selected="false">Tutor</button>
+    </nav>
+
+    <!-- Anki card -->
+    <section class="pane" data-pane="card">
+      <label class="field"><span>Front</span><textarea id="front" maxlength="400" placeholder="One atomic question"></textarea></label>
+      <label class="field"><span>Back</span><textarea id="back" maxlength="600" placeholder="Shortest correct answer"></textarea></label>
+      <label class="field"><span>Tags</span><input id="tags" placeholder="enzymes, missed"></label>
+      <button id="addcard" class="btn primary wide">Add to Anki</button>
+      <p class="hint" id="ankiinfo"></p>
+    </section>
+
+    <!-- log a question -->
+    <section class="pane" data-pane="log" hidden>
+      <div class="seg" id="result" role="radiogroup" aria-label="Result">
+        <button data-v="1" class="ok">✓ Correct</button><button data-v="0" class="no on">✗ Incorrect</button>
+      </div>
+      <div class="group-label">Confidence</div>
+      <div class="seg" id="conf" role="radiogroup" aria-label="Confidence">
+        <button data-v="1" title="Guess">Guess</button><button data-v="2" title="Unsure">Unsure</button><button data-v="3" class="on" title="Fairly sure">Sure</button><button data-v="4" title="Certain">Certain</button>
+      </div>
+      <label class="field"><span>Concept</span><input id="concept" list="concepts" placeholder="Start typing… e.g. enzyme"></label>
       <datalist id="concepts"></datalist>
-      <div class="row">
-        <label>Result <select id="correct"><option value="0">Incorrect</option><option value="1">Correct</option></select></label>
-        <label>Confidence <select id="conf"><option value="1">1 guess</option><option value="2">2 unsure</option><option value="3" selected>3 fairly sure</option><option value="4">4 certain</option></select></label>
+      <div class="cols">
+        <div><div class="group-label">My answer</div><div class="letters" id="mine"></div></div>
+        <div><div class="group-label">Correct</div><div class="letters" id="keyans"></div></div>
       </div>
-      <div class="row">
-        <label>My answer <input id="mine" maxlength="4"></label>
-        <label>Correct <input id="keyans" maxlength="4"></label>
-        <label>Seconds <input id="secs" type="number" min="0"></label>
+      <div class="cols">
+        <label class="field"><span>Question ID</span><input id="qid" placeholder="optional"></label>
+        <label class="field"><span>Seconds</span><input id="secs" type="number" min="0" placeholder="—"></label>
       </div>
-      <label>My reasoning <textarea id="reason"></textarea></label>
-      <button id="logq" class="primary">Log attempt</button>
-      <p class="muted small">Logs metadata and your own notes only. Question text is not saved.</p>
-    </details>
+      <label class="field"><span>Why I chose it</span><textarea id="reason" placeholder="Your reasoning in the moment"></textarea></label>
+      <button id="logq" class="btn primary wide">Log attempt</button>
+      <p class="hint">Saves your answer and notes only, never the question text.</p>
+    </section>
 
-    <details><summary>Ask the tutor</summary>
-      <textarea id="ask" placeholder="Why isn't this competitive inhibition?"></textarea>
-      <label class="inline"><input type="checkbox" id="sendsel"> Include selected text as context</label>
-      <p class="muted small">Included text is sent to the AI. Only include content you're allowed to share.</p>
-      <button id="asktutor" class="primary">Ask</button>
-      <div id="answer" class="answer"></div>
-    </details>
+    <!-- tutor -->
+    <section class="pane" data-pane="tutor" hidden>
+      <div id="answer" class="answer empty">Ask about what you're looking at. The tutor knows your weak spots and your vault notes.</div>
+      <div class="ask">
+        <textarea id="ask" placeholder="Why isn't this competitive inhibition?"></textarea>
+        <button id="asktutor" class="btn primary" aria-label="Ask">↑</button>
+      </div>
+      <label class="check"><input type="checkbox" id="sendsel"> Include highlighted text</label>
+      <p class="hint">Included text is sent to the AI. Only include content you're allowed to share.</p>
+    </section>
 
-    <footer><button id="openapp" class="ghost">Open app</button><button id="disconnect" class="ghost">Disconnect</button></footer>
+    <footer class="foot">
+      <button id="openapp" class="btn ghost sm">Open app ↗</button>
+      <button id="disconnect" class="btn ghost sm muted">Disconnect</button>
+    </footer>
   </main>
-  <div id="toast"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
   <script src="sidepanel.js"></script>
 </body>
 </html>

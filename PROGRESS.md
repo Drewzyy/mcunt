@@ -78,3 +78,8 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Release now includes `MCAT-Ascend-Chrome-Extension.zip`.
 - Tests: 34 unit, 21 app e2e, 6 extension e2e (real Chromium with the unpacked extension; Anki is a protocol double).
 - Research agents (Sonnet) writing vault notes per subject + learning science. WebFetch can't use the session proxy; agents use curl. New environment "mcunt" allows the research hosts.
+
+## v0.4.1: extension redesign + research notes
+- Side panel redesigned to the app's water theme (bundled Baloo 2/Inter): tabs (Card / Log / Tutor), selection preview, today's checklist meter, tap buttons for result/confidence/answer letters, streaming tutor with vault citations, clearer connection states. Verified at 380px in dark and light, no overflow; 6 extension e2e steps pass.
+- Research agents wrote ~130 drafted concept notes across all subjects plus 10 learning-science notes; each has an agent report in vault/Research listing unverified claims. Molecular/cell bio agent was rate-limited and resumed. AAMC pages block automated fetch (bot challenge), NCBI Bookshelf shows reCAPTCHA; most citations are OpenStax/Wikipedia/PubMed abstracts.
+- Next: independent review pass (content-reviewer agent) on the unverified-claims lists before any note is marked verified.

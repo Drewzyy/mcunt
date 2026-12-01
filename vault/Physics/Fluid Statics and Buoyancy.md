@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, University Physics Volume 1, https://openstax.org/details/books/university-physics-volume-1 (reference text; page could not be opened this session, web access blocked, content written from standard textbook physics and cross-checked by hand calculation)", "AAMC, MCAT Content Outline (Foundational Concept 4), https://students-residents.aamc.org/media/9391/download (not opened this session)"]
+sources: ["https://openstax.org/books/university-physics-volume-1/pages/14-4-archimedes-principle-and-buoyancy"]
 related: ["[[Fluid Dynamics and Continuity]]", "[[Gas Laws and Partial Pressure]]", "[[Circulatory System]]", "[[Newton's Laws and Forces]]"]
 last_reviewed: 2026-12-01
 ---

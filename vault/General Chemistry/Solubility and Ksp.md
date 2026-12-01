@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 15.1 (Precipitation and Dissolution), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 15.1 Precipitation and dissolution (common ion effect), https://openstax.org/books/chemistry-2e/pages/15-1-precipitation-and-dissolution"]
 related: ["[[Chemical equilibrium and Le Chatelier]]", "[[Acid-base equilibria and pH]]", "[[Colligative properties]]"]
 last_reviewed: 2026-12-01
 ---

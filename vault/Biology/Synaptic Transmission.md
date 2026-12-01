@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 35.2, https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Nervous system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 35.2 How Neurons Communicate, https://openstax.org/books/biology-2e/pages/35-2-how-neurons-communicate", "OpenStax Biology 2e, 38.4 Muscle Contraction and Locomotion (neuromuscular junction), https://openstax.org/books/biology-2e/pages/38-4-muscle-contraction-and-locomotion"]
 related: ["[[Neuron Structure and Action Potential]]", "[[Nervous System Organization]]", "[[Muscle System]]", "[[Membrane Transport]]"]
 last_reviewed: 2026-12-01
 ---

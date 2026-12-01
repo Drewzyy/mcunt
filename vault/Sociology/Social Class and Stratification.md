@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["Marx, K. & Engels, F. (1848). The Communist Manifesto (recalled; not opened this session)", "Weber, M. (1922). Class, Status, Party (recalled)", "Bourdieu, P. (1986). The forms of capital (recalled)", "Crenshaw, K. (1989). Demarginalizing the intersection of race and sex. U Chicago Legal Forum (recalled)", "Davis, K. & Moore, W. (1945). Some principles of stratification (recalled)", "Putnam, R. (2000). Bowling Alone (recalled)", "OpenStax, Introduction to Sociology 3e chs. 8-11 (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/9-1-what-is-social-stratification", "https://en.wikipedia.org/wiki/Social_mobility", "https://en.wikipedia.org/wiki/Intersectionality", "https://en.wikipedia.org/wiki/Social_stratification"]
 related: ["[[Health Disparities]]", "[[Sociological Theories]]", "[[Culture]]", "[[Prejudice, Bias, and Stereotypes]]", "[[Social Institutions]]"]
 last_reviewed: 2026-12-01
 ---

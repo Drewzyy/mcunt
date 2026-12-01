@@ -2,7 +2,7 @@
 id: c-michaelis-menten-kinetics
 concept: michaelis-menten-kinetics
 title: Michaelis-Menten Kinetics
-subject: biochemistry
+subject: biochem
 topic: 1A
 aamc: [1A]
 knowledge_type: concept

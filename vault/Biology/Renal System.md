@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 5
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 41 (osmotic regulation and excretion), https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Renal system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 41.1 Osmoregulation and Osmotic Balance, https://openstax.org/books/biology-2e/pages/41-1-osmoregulation-and-osmotic-balance", "OpenStax Biology 2e, 41.2 The Kidneys and Osmoregulatory Organs, https://openstax.org/books/biology-2e/pages/41-2-the-kidneys-and-osmoregulatory-organs", "OpenStax Biology 2e, 41.5 Hormonal Control of Osmoregulatory Functions, https://openstax.org/books/biology-2e/pages/41-5-hormonal-control-of-osmoregulatory-functions", "Wikipedia, Nephron, https://en.wikipedia.org/wiki/Nephron", "Wikipedia, Renin-angiotensin system, https://en.wikipedia.org/wiki/Renin%E2%80%93angiotensin_system"]
 related: ["[[Circulatory System]]", "[[Endocrine Hormones and Mechanisms]]", "[[Respiratory System]]", "[[Membrane Transport]]"]
 last_reviewed: 2026-12-01
 ---

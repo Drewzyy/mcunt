@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 2
 verification: drafted
 provenance: tutor-generated
-sources: ["LibreTexts Chemistry, Organic Chemistry Lab Techniques - Distillation, https://chem.libretexts.org [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["https://en.wikipedia.org/wiki/Distillation (Wikipedia, fractionating columns)", "https://en.wikipedia.org/wiki/Azeotrope (Wikipedia, ethanol-water 95.63%, 78.2 C)"]
 related: ["[[Extraction]]", "[[Chromatography]]", "[[Intermolecular forces]]", "[[Colligative properties]]"]
 last_reviewed: 2026-12-01
 ---

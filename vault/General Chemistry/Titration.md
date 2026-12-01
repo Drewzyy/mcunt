@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 14.7 (Acid-Base Titrations), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 14.7 Acid-base titrations (half-equivalence pH = pKa; indicator choice), https://openstax.org/books/chemistry-2e/pages/14-7-acid-base-titrations"]
 related: ["[[Acid-base equilibria and pH]]", "[[Buffers and Henderson-Hasselbalch]]", "[[Carboxylic acids and derivatives]]"]
 last_reviewed: 2026-12-01
 ---

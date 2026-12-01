@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 6 (Electronic Structure and Periodic Properties), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 6.4 Electronic structure of atoms (electron configurations), https://openstax.org/books/chemistry-2e/pages/6-4-electronic-structure-of-atoms-electron-configurations", "OpenStax Chemistry 2e, 6.2 The Bohr model, https://openstax.org/books/chemistry-2e/pages/6-2-the-bohr-model"]
 related: ["[[Periodic trends]]", "[[Electromagnetic radiation]]", "[[Spectroscopy (IR, UV-Vis, NMR)]]", "[[Covalent bonding and hybridization]]"]
 last_reviewed: 2026-12-01
 ---

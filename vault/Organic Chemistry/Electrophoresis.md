@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["LibreTexts and NCBI Bookshelf (Molecular Biology of the Cell) on gel electrophoresis, https://www.ncbi.nlm.nih.gov/books [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["https://en.wikipedia.org/wiki/Gel_electrophoresis (Wikipedia, DNA migrates to the anode)"]
 related: ["[[Chromatography]]", "[[Extraction]]", "[[Amino acid acid-base behavior and isoelectric point]]", "[[Acid-base equilibria and pH]]"]
 last_reviewed: 2026-12-01
 ---

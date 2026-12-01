@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 10 Emotion and Motivation, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Schachter & Singer (1962), Psychol Rev 69:379", "Ekman & Friesen (1971), J Pers Soc Psychol 17:124", "LeDoux (1996), The Emotional Brain; Lazarus (1991), Emotion and Adaptation"]
+sources: ["https://openstax.org/books/psychology-2e/pages/10-4-emotion (OpenStax Psychology 2e 10.4)"]
 related: ["[[Stress]]", "[[Biological Bases of Behavior]]", "[[Memory]]", "[[Motivation]]"]
 last_reviewed: 2026-12-01
 ---

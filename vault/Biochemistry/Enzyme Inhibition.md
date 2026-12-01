@@ -2,7 +2,7 @@
 id: c-enzyme-inhibition
 concept: enzyme-inhibition
 title: Enzyme Inhibition
-subject: biochemistry
+subject: biochem
 topic: 1A
 aamc: [1A]
 knowledge_type: concept

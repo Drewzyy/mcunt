@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 5 and 16 (Thermochemistry; Thermodynamics), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 16.4 Free energy, https://openstax.org/books/chemistry-2e/pages/16-4-free-energy"]
 related: ["[[Chemical equilibrium and Le Chatelier]]", "[[Reaction kinetics and rate laws]]", "[[Colligative properties]]", "[[Solubility and Ksp]]"]
 last_reviewed: 2026-12-01
 ---

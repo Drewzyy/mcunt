@@ -2,7 +2,7 @@
 id: c-operant-conditioning
 concept: operant-conditioning
 title: Operant Conditioning
-subject: psychology
+subject: psych
 topic: 7C
 aamc: [7C]
 knowledge_type: concept

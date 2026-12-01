@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 42 (immune system), https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Immune system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 42.1 Innate Immune Response, https://openstax.org/books/biology-2e/pages/42-1-innate-immune-response", "OpenStax Biology 2e, 42.2 Adaptive Immune Response, https://openstax.org/books/biology-2e/pages/42-2-adaptive-immune-response", "OpenStax Biology 2e, 42.3 Antibodies, https://openstax.org/books/biology-2e/pages/42-3-antibodies", "Wikipedia, Major histocompatibility complex, https://en.wikipedia.org/wiki/Major_histocompatibility_complex"]
 related: ["[[Circulatory System]]", "[[Viral Structure and Life Cycles]]", "[[Prokaryotic Cell Structure]]", "[[Cancer and Cell Cycle Control]]", "[[Apoptosis]]"]
 last_reviewed: 2026-12-01
 ---

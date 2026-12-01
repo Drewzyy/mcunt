@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Organic Chemistry ch. 5 (Stereochemistry at Tetrahedral Centers), https://openstax.org/details/books/organic-chemistry [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Organic Chemistry, 5.7 Meso compounds, https://openstax.org/books/organic-chemistry/pages/5-7-meso-compounds", "OpenStax Organic Chemistry, 25.5 Cyclic structures of monosaccharides: anomers (epimers/anomers), https://openstax.org/books/organic-chemistry/pages/25-5-cyclic-structures-of-monosaccharides-anomers"]
 related: ["[[Covalent bonding and hybridization]]", "[[Carbohydrate structure]]", "[[Nucleophiles, electrophiles, and leaving groups]]", "[[Chromatography]]"]
 last_reviewed: 2026-12-01
 ---

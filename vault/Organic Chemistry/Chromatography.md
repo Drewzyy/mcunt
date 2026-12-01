@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["LibreTexts Chemistry, Organic Chemistry Lab Techniques - Chromatography, https://chem.libretexts.org [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["https://en.wikipedia.org/wiki/Chromatography (Wikipedia)", "https://en.wikipedia.org/wiki/Size-exclusion_chromatography (Wikipedia, larger molecules elute first)", "https://en.wikipedia.org/wiki/Thin-layer_chromatography (Wikipedia)"]
 related: ["[[Extraction]]", "[[Distillation]]", "[[Electrophoresis]]", "[[Intermolecular forces]]", "[[Stereochemistry and isomerism]]"]
 last_reviewed: 2026-12-01
 ---

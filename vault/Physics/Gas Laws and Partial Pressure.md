@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, University Physics Volume 1, https://openstax.org/details/books/university-physics-volume-1 (reference text; page could not be opened this session, web access blocked, content written from standard textbook physics and cross-checked by hand calculation)", "AAMC, MCAT Content Outline (Foundational Concept 4), https://students-residents.aamc.org/media/9391/download (not opened this session)"]
+sources: ["https://openstax.org/books/chemistry-2e/pages/9-1-gas-pressure", "https://openstax.org/books/chemistry-2e/pages/9-2-relating-pressure-volume-amount-and-temperature-the-ideal-gas-law", "https://openstax.org/books/chemistry-2e/pages/9-3-stoichiometry-of-gaseous-substances-mixtures-and-reactions", "https://openstax.org/books/chemistry-2e/pages/9-4-effusion-and-diffusion-of-gases", "https://openstax.org/books/chemistry-2e/pages/9-5-the-kinetic-molecular-theory"]
 related: ["[[Fluid Statics and Buoyancy]]", "[[Respiratory System]]", "[[Fluid Dynamics and Continuity]]"]
 last_reviewed: 2026-12-01
 ---

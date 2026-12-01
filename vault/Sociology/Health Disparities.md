@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["WHO Commission on Social Determinants of Health (2008). Closing the Gap in a Generation (recalled; not opened this session)", "US Dept of Health and Human Services, Healthy People 2030 social determinants framework (recalled)", "Marmot, M. et al. Whitehall studies (recalled)", "Link, B. & Phelan, J. (1995). Social conditions as fundamental causes of disease (recalled)", "Geronimus, A. (1992). The weathering hypothesis (recalled)", "OpenStax, Introduction to Sociology 3e ch. 19 Health and Medicine (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/19-1-the-social-construction-of-health", "https://en.wikipedia.org/wiki/Social_determinants_of_health", "https://en.wikipedia.org/wiki/Health_equity"]
 related: ["[[Social Class and Stratification]]", "[[Prejudice, Bias, and Stereotypes]]", "[[Social Institutions]]", "[[Stress]]", "[[Demographic Structure]]"]
 last_reviewed: 2026-12-01
 ---

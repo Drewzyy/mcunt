@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Linton, R. (1936). The Study of Man (recalled; not opened this session)", "Cooley, C. H. (1909). Social Organization (primary group) (recalled)", "Weber, M. (1922). Economy and Society (bureaucracy) (recalled)", "Ritzer, G. (1993). The McDonaldization of Society (recalled)", "Etzioni, A. (1961). A Comparative Analysis of Complex Organizations (recalled)", "OpenStax, Introduction to Sociology 3e chs. 5-6 (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/6-1-types-of-groups", "https://openstax.org/books/introduction-sociology-3e/pages/6-3-formal-organizations"]
 related: ["[[Social Institutions]]", "[[Social Facilitation and Group Behavior]]", "[[Self-Presentation and Interaction]]", "[[Sociological Theories]]", "[[Social Class and Stratification]]"]
 last_reviewed: 2026-12-01
 ---

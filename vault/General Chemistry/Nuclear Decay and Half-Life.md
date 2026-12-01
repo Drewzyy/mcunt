@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 21 (Nuclear Chemistry), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 21.3 Radioactive decay, https://openstax.org/books/chemistry-2e/pages/21-3-radioactive-decay", "OpenStax Chemistry 2e, 21.4 Transmutation and nuclear energy (fission, chain reactions), https://openstax.org/books/chemistry-2e/pages/21-4-transmutation-and-nuclear-energy"]
 related: ["[[Atomic structure and quantum numbers]]", "[[Reaction kinetics and rate laws]]", "[[Electromagnetic radiation]]"]
 last_reviewed: 2026-12-01
 ---

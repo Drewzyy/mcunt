@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 39 (respiratory system), https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Respiratory system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 39.1 Systems of Gas Exchange, https://openstax.org/books/biology-2e/pages/39-1-systems-of-gas-exchange", "OpenStax Biology 2e, 39.2 Gas Exchange across Respiratory Surfaces, https://openstax.org/books/biology-2e/pages/39-2-gas-exchange-across-respiratory-surfaces", "OpenStax Biology 2e, 39.3 Breathing, https://openstax.org/books/biology-2e/pages/39-3-breathing", "OpenStax Biology 2e, 39.4 Transport of Gases in Human Bodily Fluids, https://openstax.org/books/biology-2e/pages/39-4-transport-of-gases-in-human-bodily-fluids", "Wikipedia, Oxygen-hemoglobin dissociation curve, https://en.wikipedia.org/wiki/Oxygen%E2%80%93hemoglobin_dissociation_curve"]
 related: ["[[Circulatory System]]", "[[Renal System]]", "[[Nervous System Organization]]", "[[Membrane Transport]]"]
 last_reviewed: 2026-12-01
 ---

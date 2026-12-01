@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 4 States of Consciousness, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Aserinsky & Kleitman (1953), Science 118:273", "AASM Manual for the Scoring of Sleep (N1-N3 nomenclature)", "Hobson & McCarley (1977), Am J Psychiatry 134:1335"]
+sources: ["https://openstax.org/books/psychology-2e/pages/4-2-sleep-and-why-we-sleep (OpenStax Psychology 2e 4.2)", "https://openstax.org/books/psychology-2e/pages/4-3-stages-of-sleep (OpenStax Psychology 2e 4.3)", "https://openstax.org/books/psychology-2e/pages/4-4-sleep-problems-and-disorders (OpenStax Psychology 2e 4.4)", "https://openstax.org/books/psychology-2e/pages/4-5-substance-use-and-abuse (OpenStax Psychology 2e 4.5)", "https://en.wikipedia.org/wiki/Suprachiasmatic_nucleus (Wikipedia)"]
 related: ["[[Attention]]", "[[Memory]]", "[[Biological Bases of Behavior]]", "[[Stress]]"]
 last_reviewed: 2026-12-01
 ---
@@ -30,7 +30,7 @@ Your brain cycles through sleep stages about every 90 minutes, from light sleep 
 | Beta | about 13-30 Hz | Alert, active thinking; low amplitude |
 | Alpha | about 8-13 Hz | Relaxed, eyes closed, drowsy |
 | Theta | about 4-8 Hz | N1, N2 (light sleep) |
-| Delta | below 4 Hz, high amplitude | N3 (slow-wave sleep) |
+| Delta | below about 4 Hz (OpenStax gives under 3 Hz), high amplitude | N3 (slow-wave sleep) |
 | Sleep spindles / K-complexes | 12-14 Hz bursts / large biphasic waves | Hallmarks of N2 |
 Rule: as brain activity falls, frequency decreases and amplitude increases (synchrony).
 

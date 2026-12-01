@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 7 Thinking and Intelligence / ch. 5, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Cherry (1953); Broadbent (1958), Perception and Communication; Treisman (1964); Treisman & Gelade (1980); Simons & Chabris (1999), Perception 28:1059"]
+sources: ["https://openstax.org/books/psychology-2e/pages/5-1-sensation-versus-perception (OpenStax Psychology 2e 5.1; attention and perception)"]
 related: ["[[Sensory Processing and Thresholds]]", "[[Memory]]", "[[Consciousness and Sleep]]", "[[Cognition and Problem Solving]]"]
 last_reviewed: 2026-12-01
 ---

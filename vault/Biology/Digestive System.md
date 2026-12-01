@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 34 (animal nutrition and digestive system), https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Digestive system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 34.1 Digestive Systems, https://openstax.org/books/biology-2e/pages/34-1-digestive-systems", "OpenStax Biology 2e, 34.3 Digestive System Processes, https://openstax.org/books/biology-2e/pages/34-3-digestive-system-processes", "OpenStax Biology 2e, 34.4 Digestive System Regulation, https://openstax.org/books/biology-2e/pages/34-4-digestive-system-regulation", "Wikipedia, Secretin, https://en.wikipedia.org/wiki/Secretin", "Wikipedia, Cholecystokinin, https://en.wikipedia.org/wiki/Cholecystokinin"]
 related: ["[[Endocrine Hormones and Mechanisms]]", "[[Nervous System Organization]]", "[[Lymphatic and Immune Systems]]", "[[Membrane Transport]]", "[[Circulatory System]]"]
 last_reviewed: 2026-12-01
 ---

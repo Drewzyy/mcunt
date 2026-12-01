@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["Written from background knowledge of standard texts (Berg/Tymoczko/Stryer Biochemistry; Lehninger Principles of Biochemistry). Web access was blocked in this run, so no web page was opened; needs independent verification.", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
+sources: ["https://openstax.org/books/biology-2e/pages/7-3-oxidation-of-pyruvate-and-the-citric-acid-cycle", "https://en.wikipedia.org/wiki/Citric_acid_cycle", "https://en.wikipedia.org/wiki/Pyruvate_dehydrogenase_complex", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Glycolysis]]", "[[Oxidative Phosphorylation]]", "[[Fatty Acid Oxidation and Synthesis]]"]
 last_reviewed: 2026-12-01
 ---

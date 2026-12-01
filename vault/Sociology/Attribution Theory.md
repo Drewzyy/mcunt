@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Heider, F. (1958). The Psychology of Interpersonal Relations (recalled; not opened this session)", "Kelley, H. H. (1967). Attribution theory in social psychology (recalled)", "Jones, E. E. & Harris, V. A. (1967). The attribution of attitudes. J Exp Soc Psych (recalled)", "Ross, L. (1977). The intuitive psychologist and his shortcomings (recalled)", "Weiner, B. (1985). An attributional theory of achievement motivation and emotion (recalled)", "OpenStax, Psychology 2e, sec. 12.1 Social Cognition and Attribution (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/psychology-2e/pages/12-1-what-is-social-psychology", "https://en.wikipedia.org/wiki/Fundamental_attribution_error"]
 related: ["[[Prejudice, Bias, and Stereotypes]]", "[[Self-Presentation and Interaction]]", "[[Cognition and problem solving]]", "[[Motivation]]"]
 last_reviewed: 2026-12-01
 ---

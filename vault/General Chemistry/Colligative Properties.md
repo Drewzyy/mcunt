@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 11.4 (Colligative Properties), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 11.4 Colligative properties (Kf water 1.86, Kb 0.512, van 't Hoff i), https://openstax.org/books/chemistry-2e/pages/11-4-colligative-properties"]
 related: ["[[Solubility and Ksp]]", "[[Intermolecular forces]]", "[[Thermodynamics: enthalpy, entropy, Gibbs free energy]]"]
 last_reviewed: 2026-12-01
 ---

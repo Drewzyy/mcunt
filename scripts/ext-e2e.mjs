@@ -43,7 +43,7 @@ try {
 
   await step('wrong key is rejected', async () => {
     await panel.fill('#key', 'nope'); await panel.click('#save');
-    await panel.waitForSelector('#status.bad');
+    await panel.waitForSelector('#status.bad'); await panel.waitForSelector('#setupwhy:has-text("didn")');
   });
   await step('correct key connects', async () => {
     await panel.fill('#key', app.token); await panel.click('#save');
@@ -64,16 +64,20 @@ try {
     assert.ok(notes[0].tags.includes('mcat-ascend') && notes[0].tags.includes('enzymes'));
   });
   await step('log a question from the panel lands in Missed Questions', async () => {
-    await panel.click('summary:has-text("Log this question")');
+    await panel.click('.tabs button[data-tab=log]');
     await panel.fill('#qid', 'X1');
     await panel.fill('#concept', 'Enzyme inhibition (1A)');
+    await panel.click('#mine button[data-v=C]'); await panel.click('#keyans button[data-v=A]');
+    await panel.click('#conf button[data-v="4"]');
     await panel.click('#logq');
     await panel.waitForFunction(() => document.getElementById('toast').textContent.includes('Missed'));
     const n = app.db.prepare("SELECT count(*) n FROM missed_review").get().n;
     assert.equal(n, 1);
+    const a = app.db.prepare('SELECT my_answer, correct_answer, confidence, correct FROM question_attempt').get();
+    assert.deepEqual({ ...a }, { my_answer: 'C', correct_answer: 'A', confidence: 4, correct: 0 });
   });
   await step('tutor answers (offline mode without API key) with vault context', async () => {
-    await panel.click('summary:has-text("Ask the tutor")');
+    await panel.click('.tabs button[data-tab=tutor]');
     await panel.fill('#ask', 'why does a competitive inhibitor raise Km');
     await panel.click('#asktutor');
     await panel.waitForFunction(() => document.getElementById('answer').textContent.includes('Enzyme Inhibition'));
@@ -82,6 +86,17 @@ try {
     const st = await sitePage.evaluate(async () => (await fetch('http://127.0.0.1:4317/api/ext/info', { method: 'POST', headers: { 'x-ascend-token': 'x' } }).catch(() => ({ status: 'blocked' }))).status);
     assert.ok(st === 403 || st === 'blocked', `got ${st}`);
   });
-  await panel.screenshot({ path: 'screenshots/09-extension.png', fullPage: true });
+  // real side-panel width, both themes, each tab
+  await panel.setViewportSize({ width: 380, height: 760 });
+  for (const scheme of ['dark', 'light']) {
+    await panel.emulateMedia({ colorScheme: scheme });
+    for (const tab of ['card', 'log', 'tutor']) {
+      await panel.click(`.tabs button[data-tab=${tab}]`);
+      await panel.waitForTimeout(300); // let the tab fade-in finish
+      await panel.screenshot({ path: `screenshots/09-ext-${scheme}-${tab}.png` });
+    }
+    const over = await panel.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(over <= 0, `horizontal overflow ${over}px`);
+  }
   console.log(`\n${passed} extension steps passed`);
 } finally { await ctx.close(); app.server.close(); site.close(); }

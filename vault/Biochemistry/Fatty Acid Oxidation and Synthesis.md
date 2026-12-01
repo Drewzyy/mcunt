@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["Written from background knowledge of standard texts (Berg/Tymoczko/Stryer Biochemistry; Lehninger Principles of Biochemistry). Web access was blocked in this run, so no web page was opened; needs independent verification.", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
+sources: ["https://en.wikipedia.org/wiki/Beta_oxidation", "https://en.wikipedia.org/wiki/Fatty_acid_synthesis", "https://en.wikipedia.org/wiki/Ketone_bodies", "https://openstax.org/books/biology-2e/pages/7-6-connections-of-carbohydrate-protein-and-lipid-metabolic-pathways", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Citric Acid Cycle]]", "[[Hormonal Regulation of Metabolism]]", "[[Pentose Phosphate Pathway]]"]
 last_reviewed: 2026-12-01
 ---

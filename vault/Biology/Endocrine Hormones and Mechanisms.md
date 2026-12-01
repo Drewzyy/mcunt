@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 37 (endocrine system), https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Endocrine system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 37.1 Types of Hormones, https://openstax.org/books/biology-2e/pages/37-1-types-of-hormones", "OpenStax Biology 2e, 37.2 How Hormones Work, https://openstax.org/books/biology-2e/pages/37-2-how-hormones-work", "OpenStax Biology 2e, 37.3 Regulation of Body Processes, https://openstax.org/books/biology-2e/pages/37-3-regulation-of-body-processes", "OpenStax Biology 2e, 37.4 Regulation of Hormone Production, https://openstax.org/books/biology-2e/pages/37-4-regulation-of-hormone-production", "OpenStax Biology 2e, 37.5 Endocrine Glands, https://openstax.org/books/biology-2e/pages/37-5-endocrine-glands", "Wikipedia, Parathyroid hormone, https://en.wikipedia.org/wiki/Parathyroid_hormone"]
 related: ["[[Nervous System Organization]]", "[[Renal System]]", "[[Reproductive System]]", "[[Skeletal System]]", "[[Membrane Transport]]", "[[Circulatory System]]"]
 last_reviewed: 2026-12-01
 ---

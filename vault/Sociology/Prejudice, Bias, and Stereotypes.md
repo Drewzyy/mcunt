@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Allport, G. W. (1954). The Nature of Prejudice (recalled; not opened this session)", "Sherif, M. et al. (1954/1961). Robbers Cave experiment (recalled)", "Tajfel, H. & Turner, J. (1979). An integrative theory of intergroup conflict (recalled)", "Steele, C. M. & Aronson, J. (1995). Stereotype threat and the intellectual test performance of African Americans. JPSP 69, 797-811 (recalled)", "Rosenthal, R. & Jacobson, L. (1968). Pygmalion in the Classroom (recalled)", "OpenStax, Introduction to Sociology 3e ch. 11 and Psychology 2e sec. 12.3 (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/psychology-2e/pages/12-5-prejudice-and-discrimination", "https://en.wikipedia.org/wiki/Stereotype_threat"]
 related: ["[[Attribution Theory]]", "[[Social Class and Stratification]]", "[[Health Disparities]]", "[[Culture]]", "[[Sociological Theories]]"]
 last_reviewed: 2026-12-01
 ---

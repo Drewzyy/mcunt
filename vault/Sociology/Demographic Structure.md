@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Malthus, T. (1798). An Essay on the Principle of Population (recalled; not opened this session)", "OpenStax, Introduction to Sociology 3e ch. 20 Population, Urbanization, and the Environment, https://openstax.org/books/introduction-sociology-3e (recalled; site unreachable this session)", "Population Reference Bureau / UN World Population Prospects definitions of crude rates and TFR (recalled)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/20-1-demography-and-population"]
 related: ["[[Demographic Shifts and Social Change]]", "[[Social Class and Stratification]]", "[[Health Disparities]]", "[[Social Institutions]]"]
 last_reviewed: 2026-12-01
 ---

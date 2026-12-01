@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 8 Memory, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Atkinson & Shiffrin (1968); Baddeley & Hitch (1974); Craik & Lockhart (1972); Loftus & Palmer (1974), J Verbal Learn Verbal Behav 13:585; Scoville & Milner (1957)"]
+sources: ["https://openstax.org/books/psychology-2e/pages/8-1-how-memory-functions (OpenStax Psychology 2e 8.1)", "https://openstax.org/books/psychology-2e/pages/8-2-parts-of-the-brain-involved-with-memory (OpenStax Psychology 2e 8.2)", "https://openstax.org/books/psychology-2e/pages/8-3-problems-with-memory (OpenStax Psychology 2e 8.3)"]
 related: ["[[Attention]]", "[[Consciousness and Sleep]]", "[[Biological Bases of Behavior]]", "[[Emotion]]"]
 last_reviewed: 2026-12-01
 ---

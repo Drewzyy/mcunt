@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 13 (Fundamental Equilibrium Concepts; Shifting Equilibria), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 13.3 Shifting equilibria: Le Chatelier's principle (catalyst does not change K), https://openstax.org/books/chemistry-2e/pages/13-3-shifting-equilibria-le-chateliers-principle"]
 related: ["[[Thermodynamics: enthalpy, entropy, Gibbs free energy]]", "[[Reaction kinetics and rate laws]]", "[[Solubility and Ksp]]", "[[Acid-base equilibria and pH]]"]
 last_reviewed: 2026-12-01
 ---

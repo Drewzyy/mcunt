@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Chemistry 2e ch. 7-8 (Chemical Bonding; Advanced Theories of Covalent Bonding), https://openstax.org/details/books/chemistry-2e [NOT opened this session: network blocked; written from standard textbook knowledge, reviewer should check]"]
+sources: ["OpenStax Chemistry 2e, 7.6 Molecular structure and polarity, https://openstax.org/books/chemistry-2e/pages/7-6-molecular-structure-and-polarity"]
 related: ["[[Intermolecular forces]]", "[[Stereochemistry and isomerism]]", "[[Periodic trends]]", "[[Atomic structure and quantum numbers]]"]
 last_reviewed: 2026-12-01
 ---

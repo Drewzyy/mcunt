@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 5 Sensation and Perception, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "von Bekesy (1960), Experiments in Hearing", "Melzack & Wall (1965), Pain mechanisms: a new theory, Science 150:971"]
+sources: ["https://openstax.org/books/psychology-2e/pages/5-4-hearing (OpenStax Psychology 2e 5.4)", "https://openstax.org/books/psychology-2e/pages/5-5-the-other-senses (OpenStax Psychology 2e 5.5)", "https://en.wikipedia.org/wiki/Gate_control_theory (Wikipedia)"]
 related: ["[[Vision]]", "[[Sensory Processing and Thresholds]]", "[[Biological bases of behavior]]", "[[Emotion]]"]
 last_reviewed: 2026-12-01
 ---

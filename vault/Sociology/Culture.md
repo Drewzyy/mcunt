@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Sapir, E. (1929) and Whorf, B. L. (1956). Language, Thought, and Reality (recalled; not opened this session)", "Ogburn, W. F. (1922). Social Change (cultural lag) (recalled)", "Bourdieu, P. (1986). The forms of capital (recalled)", "Sumner, W. G. (1906). Folkways (recalled)", "OpenStax, Introduction to Sociology 3e ch. 3 Culture, https://openstax.org/books/introduction-sociology-3e (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/3-1-what-is-culture", "https://openstax.org/books/introduction-sociology-3e/pages/3-2-elements-of-culture", "https://openstax.org/books/introduction-sociology-3e/pages/3-4-theoretical-perspectives-on-culture"]
 related: ["[[Socialization and Norms]]", "[[Social Institutions]]", "[[Sociological Theories]]", "[[Social Class and Stratification]]", "[[Demographic Shifts and Social Change]]"]
 last_reviewed: 2026-12-01
 ---

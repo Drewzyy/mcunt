@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 7 Thinking and Intelligence (language), https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Chomsky (1957), Syntactic Structures; Skinner (1957), Verbal Behavior; Lenneberg (1967), Biological Foundations of Language; Sapir (1929); Whorf (1956)"]
+sources: ["https://openstax.org/books/psychology-2e/pages/7-2-language (OpenStax Psychology 2e 7.2)", "https://en.wikipedia.org/wiki/Broca%27s_area (Wikipedia)"]
 related: ["[[Cognition and Problem Solving]]", "[[Biological Bases of Behavior]]", "[[Memory]]", "[[Operant Conditioning]]"]
 last_reviewed: 2026-12-01
 ---

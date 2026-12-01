@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Thompson, W. (1929) and Notestein, F. (1945), demographic transition model (recalled; not opened this session)", "Omran, A. (1971). The epidemiologic transition (recalled)", "Wallerstein, I. (1974). The Modern World-System (recalled)", "Ogburn, W. F. (1922). Social Change (recalled)", "OpenStax, Introduction to Sociology 3e chs. 20-21 (Population; Social Movements and Social Change), https://openstax.org/books/introduction-sociology-3e (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/20-1-demography-and-population", "https://en.wikipedia.org/wiki/Demographic_transition"]
 related: ["[[Demographic Structure]]", "[[Social Institutions]]", "[[Culture]]", "[[Sociological Theories]]", "[[Health Disparities]]"]
 last_reviewed: 2026-12-01
 ---

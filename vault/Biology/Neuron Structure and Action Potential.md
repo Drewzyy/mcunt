@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["NOT OPENED this session (web blocked by proxy): written from standard references. Verify against OpenStax Biology 2e, Ch. 35.1-35.2, https://openstax.org/details/books/biology-2e", "Khan Academy MCAT, Nervous system unit (not opened)"]
+sources: ["OpenStax Biology 2e, 35.1 Neurons and Glial Cells, https://openstax.org/books/biology-2e/pages/35-1-neurons-and-glial-cells", "OpenStax Biology 2e, 35.2 How Neurons Communicate, https://openstax.org/books/biology-2e/pages/35-2-how-neurons-communicate", "Wikipedia, Action potential (Na+/K+ channel kinetics, refractoriness), https://en.wikipedia.org/wiki/Action_potential", "Wikipedia, Resting potential, https://en.wikipedia.org/wiki/Resting_potential"]
 related: ["[[Membrane Potential]]", "[[Synaptic Transmission]]", "[[Membrane Transport]]", "[[Nervous System Organization]]"]
 last_reviewed: 2026-12-01
 ---

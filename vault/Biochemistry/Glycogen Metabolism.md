@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["Written from background knowledge of standard texts (Berg/Tymoczko/Stryer Biochemistry; Lehninger Principles of Biochemistry). Web access was blocked in this run, so no web page was opened; needs independent verification.", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
+sources: ["https://en.wikipedia.org/wiki/Glycogenolysis", "https://en.wikipedia.org/wiki/Glycogenesis", "https://en.wikipedia.org/wiki/Glycogen_storage_disease", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Hormonal Regulation of Metabolism]]", "[[Gluconeogenesis]]", "[[Glycolysis]]"]
 last_reviewed: 2026-12-01
 ---
@@ -43,7 +43,7 @@ Glycogen is a branched polymer of glucose: alpha-1,4 linkages in chains, alpha-1
   | IV Andersen | branching enzyme | abnormal long chains, cirrhosis |
   | V McArdle | muscle phosphorylase | exercise cramps, no lactate rise, myoglobinuria |
   | VI Hers | liver phosphorylase | mild hypoglycemia |
-- Energetics: storing a glucose costs 1 ATP equivalent (2 with UTP step: ATP at hexokinase, UTP at UDP-glucose formation, offset by PPi hydrolysis), recovering it gives G1P without ATP, so glycogen breakdown to glycolysis nets 3 ATP per glucose (instead of 2).
+- Energetics: storing one glucose as glycogen costs about 2 ATP-equivalents (ATP at hexokinase, UTP at UDP-glucose formation); breakdown gives G1P without spending ATP, so glycolysis from glycogen nets 3 ATP per glucose instead of 2.
 
 ## How passages test it
 Hormone treatment of liver vs muscle tissue: which responds to glucagon vs epinephrine. A phospho-state question: after a drug raising cAMP, predict phosphorylation and activity of phosphorylase and synthase. McArdle vs von Gierke case descriptions (lactate during exercise; fasting glucose). Experiments with PP1 inhibitors.

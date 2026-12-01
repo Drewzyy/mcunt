@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 7 Thinking and Intelligence and ch. 9 Lifespan Development, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Piaget (1936/1952), The Origins of Intelligence in Children", "Tversky & Kahneman (1974), Science 185:1124", "Vygotsky (1978), Mind in Society"]
+sources: ["https://openstax.org/books/psychology-2e/pages/7-1-what-is-cognition (OpenStax Psychology 2e 7.1)", "https://openstax.org/books/psychology-2e/pages/7-3-problem-solving (OpenStax Psychology 2e 7.3)", "https://openstax.org/books/psychology-2e/pages/7-4-what-are-intelligence-and-creativity (OpenStax Psychology 2e 7.4)", "https://en.wikipedia.org/wiki/Piaget%27s_theory_of_cognitive_development (Wikipedia)"]
 related: ["[[Memory]]", "[[Language]]", "[[Attention]]", "[[Identity Development Theories]]"]
 last_reviewed: 2026-12-01
 ---

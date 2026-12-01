@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["Weber, M. (1922). Economy and Society (types of authority) (recalled; not opened this session)", "Durkheim, E. (1912). Elementary Forms of Religious Life (recalled)", "Parsons, T. (1951). The Social System (sick role) (recalled)", "Bowles, S. & Gintis, H. (1976). Schooling in Capitalist America (recalled)", "Mills, C. W. (1956). The Power Elite (recalled)", "OpenStax, Introduction to Sociology 3e chs. 12-19, https://openstax.org/books/introduction-sociology-3e (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/6-3-formal-organizations", "https://openstax.org/books/introduction-sociology-3e/pages/19-1-the-social-construction-of-health"]
 related: ["[[Sociological Theories]]", "[[Culture]]", "[[Status, Roles, and Groups]]", "[[Social Class and Stratification]]", "[[Health Disparities]]"]
 last_reviewed: 2026-12-01
 ---

@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["Durkheim, E. (1893) Division of Labor in Society; (1897) Suicide (recalled; not opened this session)", "Marx, K. & Engels, F. (1848) Communist Manifesto; Marx (1844) Economic and Philosophic Manuscripts (recalled)", "Weber, M. (1905) The Protestant Ethic; (1922) Economy and Society (recalled)", "Merton, R. K. (1949) Manifest and latent functions (recalled)", "Blumer, H. (1969). Symbolic Interactionism; Berger & Luckmann (1966). The Social Construction of Reality (recalled)", "OpenStax, Introduction to Sociology 3e, ch. 1.3 Theoretical Perspectives (recalled; site unreachable this session)"]
+sources: ["https://openstax.org/books/introduction-sociology-3e/pages/1-3-theoretical-perspectives-in-sociology"]
 related: ["[[Social Institutions]]", "[[Social Class and Stratification]]", "[[Socialization and Norms]]", "[[Self-Presentation and Interaction]]", "[[Culture]]"]
 last_reviewed: 2026-12-01
 ---

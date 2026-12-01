@@ -9,7 +9,7 @@ knowledge_type: concept
 difficulty: 3
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Psychology 2e, ch. 14 Stress, Lifestyle, and Health, https://openstax.org/details/books/psychology-2e (recalled from memory; not opened this session, network blocked)", "Selye (1936), Nature 138:32", "Lazarus & Folkman (1984), Stress, Appraisal, and Coping", "Holmes & Rahe (1967), J Psychosom Res 11:213", "Yerkes & Dodson (1908)"]
+sources: ["https://openstax.org/books/psychology-2e/pages/14-1-what-is-stress (OpenStax Psychology 2e 14.1)", "https://openstax.org/books/psychology-2e/pages/14-2-stressors (OpenStax Psychology 2e 14.2)", "https://openstax.org/books/psychology-2e/pages/14-3-stress-and-illness (OpenStax Psychology 2e 14.3)", "https://en.wikipedia.org/wiki/Yerk%C3%A9s%E2%80%93Dodson_law (Wikipedia)"]
 related: ["[[Emotion]]", "[[Biological Bases of Behavior]]", "[[Psychological Disorders]]", "[[Consciousness and Sleep]]"]
 last_reviewed: 2026-12-01
 ---

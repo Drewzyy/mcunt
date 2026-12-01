@@ -2,7 +2,7 @@
 id: c-buffers-and-henderson-hasselbalch
 concept: buffers-and-henderson-hasselbalch
 title: Buffers and Henderson-Hasselbalch
-subject: general-chemistry
+subject: genchem
 topic: 5A
 aamc: [5A]
 knowledge_type: concept
