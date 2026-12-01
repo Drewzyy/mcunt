@@ -17,9 +17,15 @@ import * as sea from 'node:sea';
 import { getMeta, setMeta } from './db.js';
 import { seedVault } from './engine/vault.js';
 import { importCommandCenter, importProgress, planToday, planSchedule, setItemDone, COACH_DIR } from './engine/plan.js';
+import { checkForUpdate, stageUpdate } from './engine/updater.js';
+import { spawn } from 'node:child_process';
 import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
 export const IS_SEA = (() => { try { return sea.isSea(); } catch { return false; } })();
+// Version: package.json is embedded as an asset in the exe; read from disk in development.
+export const VERSION = (() => { try {
+  return JSON.parse(IS_SEA ? Buffer.from(sea.getAsset('package.json')).toString() : fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+} catch { return '0.0.0'; } })();
 const ROOT = IS_SEA ? path.dirname(process.execPath) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Packaged app keeps user data in the home folder so updates never touch it.
 // Portable: the packaged app keeps everything in a folder beside the exe (same drive). ASCEND_HOME overrides.
@@ -87,7 +93,19 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/streak', () => S.streakInfo(db));
   on('GET', '/api/anki', () => ankiSummary(db));
   on('POST', '/api/anki/sync', async ({ body }) => syncAnki(db, ankiClient, { query: body.query || 'deck:*' }));
-  on('POST', '/api/anki/card', async ({ body }) => addCard(ankiClient, body));
+  on('POST', '/api/anki/card', async ({ body }) => {
+    const r = await addCard(ankiClient, body);
+    if (r.added) syncAnki(db, ankiClient).catch(() => {}); // refresh local stats right away
+    return r;
+  });
+  on('GET', '/api/update', () => ({ version: VERSION, packaged: IS_SEA, ...updateState }));
+  on('POST', '/api/update/check', async () => runUpdate(true));
+  on('POST', '/api/restart', () => {
+    if (!IS_SEA) err(400, 'restart is only available in the packaged app');
+    setTimeout(() => { spawn(process.execPath, [], { detached: true, stdio: 'ignore', env: { ...process.env, ASCEND_RESTARTED: '1' } }).unref(); process.exit(0); }, 300);
+    return { restarting: true };
+  });
+  on('GET', '/api/ext/info', () => ({ app: 'MCAT Ascend', version: VERSION }));
   on('GET', '/api/vault/search', ({ query }) => searchVault(db, query.get('q') || '', 10));
   on('POST', '/api/vault/reindex', () => indexVault(db, vaultDir));
   on('PUT', '/api/vault/path', ({ body }) => {
@@ -155,6 +173,13 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
       res.writeHead(200, { 'content-type': 'image/' + coach[2], 'cache-control': 'max-age=300', 'x-content-type-options': 'nosniff' }); res.end(fs.readFileSync(f)); return;
     }
     if (!url.pathname.startsWith('/api/')) return serveStatic(url.pathname, res);
+    const origin = req.headers.origin || '';
+    if (/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('access-control-allow-headers', 'content-type, x-ascend-token');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE');
+      if (req.method === 'OPTIONS') { res.writeHead(204).end(); return; }
+    } else if (origin && origin !== `http://${req.headers.host}`) { return json(res, 403, { error: 'origin not allowed' }); }
     if (req.headers['x-ascend-token'] !== token) return json(res, 401, { error: 'missing or invalid token' });
     const route = routes.find(r => r.method === req.method && r.re.test(url.pathname));
     if (url.pathname === '/api/tutor' && req.method === 'POST') return tutorStream(req, res);
@@ -199,9 +224,29 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   }
 
   const server = http.createServer((req, res) => handle(req, res).catch(e => { try { json(res, 500, { error: e.message }); } catch {} }));
-  let sync = null;
+  let sync = null, ankiTimer = null;
+  const updateState = { status: 'idle' };
+  async function runUpdate(manual) {
+    if (!IS_SEA || process.platform !== 'win32') { Object.assign(updateState, { status: 'unsupported' }); return updateState; }
+    try {
+      Object.assign(updateState, { status: 'checking', error: null });
+      const info = await checkForUpdate(VERSION, { fetchImpl: fetchImpl || fetch });
+      Object.assign(updateState, { latest: info.latest, notes: info.notes, url: info.url });
+      if (!info.newer) return Object.assign(updateState, { status: 'current' });
+      Object.assign(updateState, { status: 'downloading' });
+      const r = await stageUpdate(info, process.execPath, { fetchImpl: fetchImpl || fetch });
+      return Object.assign(updateState, { status: r.applied ? 'ready' : 'current' });
+    } catch (e) { return Object.assign(updateState, { status: 'error', error: e.message }); }
+  }
+  // On every launch: merge other devices, pull Anki, check for an app update. All failures are recorded, never fatal.
+  function startAutoSync(opts) {
+    sync = startSyncLoop(app, opts);
+    const pullAnki = () => syncAnki(db, ankiClient).catch(() => {});
+    pullAnki(); ankiTimer = setInterval(pullAnki, 10 * 60 * 1000); ankiTimer.unref?.();
+    if (!process.env.ASCEND_NO_UPDATE) runUpdate(false);
+  }
   const app = { server, db, token, dataDir, getVaultDir: () => vaultDir, get vaultDir() { return vaultDir; },
-    startSync: opts => (sync = startSyncLoop(app, opts)), stopSync: () => sync?.stop() };
+    startSync: opts => startAutoSync(opts), stopSync: () => { sync?.stop(); clearInterval(ankiTimer); } };
   return app;
 }
 

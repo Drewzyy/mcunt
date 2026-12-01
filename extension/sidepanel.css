@@ -1,0 +1,26 @@
+:root { --bg:#0b1620; --panel:#132736; --line:#1d3a4d; --text:#dcebf0; --muted:#7b96a3; --accent:#4fb3c9; --good:#5fcf9a; --bad:#e0716a; color-scheme: dark; }
+@media (prefers-color-scheme: light) { :root { --bg:#eef6f8; --panel:#fff; --line:#d3e4ea; --text:#0f2733; --muted:#4f6b78; --accent:#1f8aa5; --good:#1f9a68; --bad:#c24b43; color-scheme: light; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); font: 13px/1.45 Inter, system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; color: var(--accent); }
+h2 { font-size: 15px; margin: 6px 0; }
+.pill { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.pill.ok { color: var(--good); border-color: var(--good); } .pill.bad { color: var(--bad); border-color: var(--bad); }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin: 10px 0; }
+summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+label { display: block; color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+label.inline { display: flex; gap: 6px; align-items: center; }
+input, textarea, select { width: 100%; margin-top: 3px; font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+input[type=checkbox] { width: auto; margin: 0; }
+textarea { min-height: 56px; resize: vertical; }
+.row { display: flex; gap: 8px; } .row > label { flex: 1; }
+button { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; margin-top: 10px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.ghost { background: transparent; }
+button:disabled { opacity: .5; }
+.muted { color: var(--muted); } .small { font-size: 11px; }
+.ctx { display: flex; justify-content: space-between; align-items: center; }
+.answer { white-space: pre-wrap; margin-top: 10px; line-height: 1.55; }
+footer { display: flex; justify-content: space-between; }
+#toast { position: fixed; bottom: 10px; left: 10px; right: 10px; padding: 8px 10px; border-radius: 8px; background: var(--text); color: var(--bg); opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.show { opacity: 1; }

@@ -20,6 +20,7 @@ for (const f of fs.readdirSync('web', { recursive: true })) {
 }
 fs.writeFileSync('dist/vault.json', JSON.stringify(readDirFiles(path.resolve('vault'))));
 assets['vault.json'] = path.resolve('dist/vault.json');
+assets['package.json'] = path.resolve('package.json');
 fs.writeFileSync('dist/sea-config.json', JSON.stringify({ main: 'dist/ascend.cjs', output: 'dist/sea-prep.blob', disableExperimentalSEAWarning: true, useCodeCache: false, assets }));
 run(process.execPath, ['--experimental-sea-config', 'dist/sea-config.json']);
 

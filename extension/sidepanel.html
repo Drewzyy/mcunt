@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>MCAT Ascend</title><link rel="stylesheet" href="sidepanel.css"></head>
+<body>
+  <header><b>▲ MCAT Ascend</b><span id="status" class="pill">…</span></header>
+
+  <section id="setup" hidden>
+    <h2>Connect to the app</h2>
+    <p class="muted">Open MCAT Ascend → Settings → Browser extension, copy the key, paste it here.</p>
+    <label>Key <input id="key" type="password" autocomplete="off"></label>
+    <label>Port <input id="port" type="number" value="4317"></label>
+    <button id="save" class="primary">Connect</button>
+  </section>
+
+  <main id="ui" hidden>
+    <div class="ctx"><span id="site" class="pill"></span><button id="grab" class="ghost">Use selected text</button></div>
+    <p class="muted small" id="selinfo">Select text on the page, then click "Use selected text".</p>
+
+    <details open><summary>Anki card</summary>
+      <label>Front <textarea id="front" maxlength="400"></textarea></label>
+      <label>Back <textarea id="back" maxlength="600"></textarea></label>
+      <label>Tags <input id="tags" placeholder="e.g. enzymes missed"></label>
+      <button id="addcard" class="primary">Add to Anki</button>
+      <p class="muted small" id="ankiinfo"></p>
+    </details>
+
+    <details><summary>Log this question</summary>
+      <label>Question ID <input id="qid" placeholder="from the qbank, optional"></label>
+      <label>Concept <input id="concept" list="concepts" placeholder="start typing…"></label>
+      <datalist id="concepts"></datalist>
+      <div class="row">
+        <label>Result <select id="correct"><option value="0">Incorrect</option><option value="1">Correct</option></select></label>
+        <label>Confidence <select id="conf"><option value="1">1 guess</option><option value="2">2 unsure</option><option value="3" selected>3 fairly sure</option><option value="4">4 certain</option></select></label>
+      </div>
+      <div class="row">
+        <label>My answer <input id="mine" maxlength="4"></label>
+        <label>Correct <input id="keyans" maxlength="4"></label>
+        <label>Seconds <input id="secs" type="number" min="0"></label>
+      </div>
+      <label>My reasoning <textarea id="reason"></textarea></label>
+      <button id="logq" class="primary">Log attempt</button>
+      <p class="muted small">Logs metadata and your own notes only. Question text is not saved.</p>
+    </details>
+
+    <details><summary>Ask the tutor</summary>
+      <textarea id="ask" placeholder="Why isn't this competitive inhibition?"></textarea>
+      <label class="inline"><input type="checkbox" id="sendsel"> Include selected text as context</label>
+      <p class="muted small">Included text is sent to the AI. Only include content you're allowed to share.</p>
+      <button id="asktutor" class="primary">Ask</button>
+      <div id="answer" class="answer"></div>
+    </details>
+
+    <footer><button id="openapp" class="ghost">Open app</button><button id="disconnect" class="ghost">Disconnect</button></footer>
+  </main>
+  <div id="toast"></div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

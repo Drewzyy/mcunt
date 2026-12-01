@@ -544,6 +544,11 @@ VIEWS.settings = async () => {
       res.length ? h('table', { style: { marginTop: '12px' } }, res.map(r => h('tr', {}, h('td', {}, `${r.provider} · ${r.name}`), h('td', {}, `${r.completed_items}/${r.total_items}`), h('td', {}, r.expires_on || '—'),
         h('td', {}, h('button', { class: 'ghost', onclick: async () => { if (confirm(`Delete ${r.provider} ${r.name}?`)) { await api('/resources/' + r.id, { method: 'DELETE' }); go('settings'); } } }, 'Delete'))))) : null),
     importCard(),
+    h('div', { class: 'card c6' }, h('h2', {}, 'Browser extension'),
+      h('p', { class: 'muted', style: { marginTop: 0 } }, 'The Chrome extension adds Anki cards, logs questions, and opens the tutor from any MCAT site. Paste this key into the extension once to connect it.'),
+      h('div', { class: 'row' }, h('code', { class: 'snippet' }, TOKEN), h('button', { class: 'ghost', onclick: () => navigator.clipboard?.writeText(TOKEN).then(() => toast('Key copied')) }, 'Copy key')),
+      h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Install: download the extension zip from the latest GitHub release, unzip, open chrome://extensions, turn on Developer mode, click "Load unpacked" and pick the folder.')),
+    h('div', { class: 'card c6' }, h('h2', {}, 'Updates'), updateInfo()),
     h('div', { class: 'card c6' }, h('h2', {}, 'AI'), h('p', { class: 'muted' }, 'Key is stored locally in data/secrets.json (mode 600) or read from ANTHROPIC_API_KEY. It never leaves this machine except to call api.anthropic.com.'),
       keyIn, h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async () => { try { await api('/ai', { method: 'PUT', body: { anthropic: keyIn.value.trim() } }); toast('Saved'); go('settings'); } catch (e) { fail(e); } } }, 'Save key'),
         h('button', { onclick: async () => { await api('/ai', { method: 'PUT', body: { anthropic: '' } }); toast('Removed'); go('settings'); } }, 'Remove'))),
@@ -552,9 +557,20 @@ VIEWS.settings = async () => {
         h('button', { onclick: async () => { const j = await api('/export'); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })), download: `mcat-ascend-export-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); } }, 'Export JSON'))),
     h('div', { class: 'card c12' }, h('h2', {}, 'Integrations'), h('table', {},
       [['Anki (AnkiConnect)', 'Working: read cards and review history, add cards', '#anki'], ['Obsidian vault', 'Working: index, search, read; new notes only', '#obsidian'],
-        ['Chrome extension', 'Not built', null], ['Discord bot', 'Not built', null], ['GitHub updater', 'Not built', null]]
+        ['Chrome extension', 'Working: side panel adds Anki cards, logs questions, asks the tutor (see Browser extension above)', null], ['Discord bot', 'Not built', null], ['App updates', 'Working: checks GitHub on every launch, downloads and verifies, applies on restart', null]]
         .map(([n, s, l]) => h('tr', {}, h('td', {}, n), h('td', { class: s.startsWith('Working') ? 'good' : s.startsWith('Early') ? 'warn' : 'muted' }, s), h('td', {}, l ? h('a', { href: l }, 'Open') : '')))))));
 };
+
+function updateInfo() {
+  const box = h('div', {}, 'Checking…');
+  const draw = u => box.replaceChildren(h('div', {}, `Installed: v${u.version}${u.latest ? ` · Latest: ${u.latest}` : ''}`),
+    h('div', { class: u.status === 'error' ? 'bad' : 'muted', style: { fontSize: '12px', margin: '4px 0 8px' } },
+      { current: 'You are up to date.', ready: 'Update downloaded. Restart to use it.', downloading: 'Downloading update…', checking: 'Checking…', unsupported: 'Automatic updates run in the Windows app.', error: 'Update check failed: ' + u.error, idle: 'Checks automatically every time you open the app.' }[u.status] || u.status),
+    h('div', { class: 'row' }, h('button', { onclick: async () => { box.firstChild.textContent = 'Checking…'; draw(await api('/update/check', { method: 'POST' }).then(r => ({ version: u.version, ...r })).catch(e => ({ ...u, status: 'error', error: e.message }))); } }, 'Check now'),
+      u.status === 'ready' ? h('button', { class: 'primary', onclick: () => api('/restart', { method: 'POST' }).then(() => toast('Restarting…')) }, 'Restart now') : null));
+  api('/update').then(draw).catch(() => box.replaceChildren('Unavailable'));
+  return box;
+}
 
 function importCard() {
   const file = h('input', { type: 'file', accept: '.html,.htm,text/html' });
@@ -648,6 +664,20 @@ async function tick() {
   renderPomo();
 }
 
+// ---------- auto-update banner ----------
+async function watchUpdate() {
+  for (let i = 0; i < 40; i++) {
+    let u; try { u = await api('/update'); } catch { return; }
+    if (u.status === 'ready') {
+      document.body.append(h('div', { class: 'update-banner', role: 'status' }, `MCAT Ascend ${u.latest} is downloaded. Restart to use it.`,
+        h('button', { class: 'primary', onclick: async () => { await api('/restart', { method: 'POST' }).catch(fail); toast('Restarting…'); setTimeout(() => location.reload(), 4000); } }, 'Restart now')));
+      return;
+    }
+    if (!['checking', 'downloading', 'idle'].includes(u.status)) return;
+    await new Promise(r => setTimeout(r, 15000));
+  }
+}
+
 // ---------- theme & boot ----------
 function applyTheme() {
   const r = document.documentElement;
@@ -660,7 +690,7 @@ function applyTheme() {
     const cur = await api('/curriculum');
     CONCEPTS = cur.flatMap(t => t.concepts.map(c => ({ ...c, topic_name: t.name })));
   } catch (e) { $('#main').replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Cannot reach the local engine'), h('p', {}, e.message))); return; }
-  applyTheme(); renderPomo();
+  applyTheme(); renderPomo(); watchUpdate();
   await go(location.hash.slice(1) || 'dashboard');
   if (!PROFILE.onboarding?.tour) setTimeout(() => startTour(0), 400);
 })();

@@ -145,3 +145,4 @@ svg text { fill: var(--muted); font-size: 10px; }
 .tag.good { text-decoration: line-through; opacity: .7; }
 .task > .tag { align-self: start; margin-top: 2px; }
 a { color: var(--accent); } a:hover { color: color-mix(in srgb, var(--accent) 75%, var(--text)); }
+.update-banner { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--accent); box-shadow: var(--shadow); }

@@ -70,3 +70,11 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 1. Import FL scores from the original page's localStorage (`store.scores[fl.key]`): find its shape in the original renderer, map to `exam`.
 2. Import weak topics / FL reviews / cross-exam misses similarly.
 3. Live-verify Anki sync and the tutor once the user has Anki + an API key.
+
+## v0.4.0: Chrome extension, auto-sync/update on open
+- `extension/` (MV3 side panel): add Anki cards from selected text, log questions (site auto-detected: UWorld, AAMC, Blueprint, Jack Westin, Khan, Kaplan, Princeton), ask the tutor with optional page context. Talks only to the local app with the install key; app accepts only `chrome-extension://` origins via CORS and refuses other web origins.
+- After a card is added, the app re-syncs Anki so stats update in both places.
+- On every launch: vault sync (existing), Anki pull (then every 10 min), GitHub update check → download, size + sha256 verified, MZ check, swap with `.old.exe` rollback; banner asks to restart.
+- Release now includes `MCAT-Ascend-Chrome-Extension.zip`.
+- Tests: 34 unit, 21 app e2e, 6 extension e2e (real Chromium with the unpacked extension; Anki is a protocol double).
+- Research agents (Sonnet) writing vault notes per subject + learning science. WebFetch can't use the session proxy; agents use curl. New environment "mcunt" allows the research hosts.
