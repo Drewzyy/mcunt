@@ -1,0 +1,159 @@
+// HTTP layer for the local intelligence engine. Binds to loopback only; every /api call needs the install token.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openDb, backup, ensureToken } from './db.js';
+import { seedCurriculum } from './engine/curriculum.js';
+import * as S from './engine/services.js';
+import { generateMission, getMission, setTaskDone } from './engine/missions.js';
+import { AnkiClient, syncAnki, addCard, ankiSummary } from './engine/anki.js';
+import { indexVault, searchVault, readNote, coverage } from './engine/vault.js';
+import { askTutor, routeModel } from './engine/tutor.js';
+import { generateQuestion, listGenerated, revealKey } from './engine/generator.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+
+export function createApp({ dataDir = path.join(ROOT, 'data'), vaultDir = process.env.ASCEND_VAULT || path.join(ROOT, 'vault'), dbFile, anki, fetchImpl } = {}) {
+  const db = openDb(dbFile || path.join(dataDir, 'ascend.sqlite'));
+  seedCurriculum(db);
+  const token = ensureToken(db);
+  const secretsFile = path.join(dataDir, 'secrets.json');
+  const readSecrets = () => { try { return JSON.parse(fs.readFileSync(secretsFile, 'utf8')); } catch { return {}; } };
+  const apiKey = () => process.env.ANTHROPIC_API_KEY || readSecrets().anthropic;
+  const ankiClient = anki || new AnkiClient(process.env.ANKICONNECT_URL);
+  try { indexVault(db, vaultDir); } catch (e) { console.warn('vault index:', e.message); }
+
+  const routes = [];
+  const on = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn });
+  const today = () => S.today();
+
+  on('GET', '/api/profile', () => S.getProfile(db));
+  on('PUT', '/api/profile', ({ body }) => S.updateProfile(db, body));
+  on('GET', '/api/dashboard', () => {
+    const p = S.getProfile(db);
+    const mastery = S.conceptMastery(db);
+    const tested = mastery.filter(m => m.n > 0);
+    const attempts = db.prepare(`SELECT count(*) n, sum(correct) k, sum(date(attempted_at)>=date('now','-6 days')) week FROM question_attempt`).get();
+    const studyMin = db.prepare(`SELECT coalesce(sum((julianday(ended_at)-julianday(started_at))*1440),0) m, sum(date(started_at)>=date('now','-6 days')) week FROM study_session WHERE ended_at IS NOT NULL`).get();
+    return {
+      profile: p, days_to_exam: p.exam_date ? Math.ceil(S.daysBetween(today(), p.exam_date)) : null,
+      mission: getMission(db, today()), sections: S.sectionSummary(db), calibration: S.calibration(db),
+      weakest: tested.filter(m => m.n >= 2).sort((a, b) => a.accuracy_smoothed - b.accuracy_smoothed).slice(0, 5),
+      concepts_tested: tested.length, concepts_total: mastery.length,
+      attempts, study_minutes: Math.round(studyMin.m), resources: S.listResources(db), exams: S.examTrajectory(db),
+      anki: ankiSummary(db), streak: S.streakInfo(db), patterns: S.errorPatterns(db),
+      open_missed: db.prepare("SELECT count(*) n FROM missed_review WHERE status='open'").get().n,
+    };
+  });
+  on('GET', '/api/resources', () => S.listResources(db));
+  on('POST', '/api/resources', ({ body }) => ({ id: S.saveResource(db, body) }));
+  on('DELETE', '/api/resources/:id', ({ params }) => ({ deleted: db.prepare('DELETE FROM resource WHERE id=?').run(+params.id).changes }));
+  on('GET', '/api/curriculum', () => {
+    const topics = db.prepare('SELECT * FROM topic ORDER BY section, foundational_concept, id').all();
+    const m = S.conceptMastery(db);
+    return topics.map(t => ({ ...t, concepts: m.filter(c => c.topic_id === t.id) }));
+  });
+  on('GET', '/api/meta', () => ({ error_categories: S.ERROR_CATEGORIES, sources: S.SOURCES }));
+  on('POST', '/api/attempts', ({ body }) => S.recordAttempt(db, body));
+  on('GET', '/api/missed', ({ query }) => S.listMissed(db, { status: query.get('status') || undefined }));
+  on('PUT', '/api/missed/:id', ({ params, body }) => S.reviewMissed(db, +params.id, body));
+  on('GET', '/api/patterns', () => S.errorPatterns(db));
+  on('GET', '/api/mission', () => generateMission(db));
+  on('POST', '/api/mission/regenerate', () => generateMission(db, new Date(), { force: true }));
+  on('PUT', '/api/mission/task/:id', ({ params, body }) => setTaskDone(db, +params.id, !!body.done) || err(404, 'task not found'));
+  on('GET', '/api/exams', () => S.examTrajectory(db));
+  on('POST', '/api/exams', ({ body }) => ({ id: S.saveExam(db, body) }));
+  on('POST', '/api/sessions', ({ body }) => ({ id: S.saveSession(db, body) }));
+  on('GET', '/api/streak', () => S.streakInfo(db));
+  on('GET', '/api/anki', () => ankiSummary(db));
+  on('POST', '/api/anki/sync', async ({ body }) => syncAnki(db, ankiClient, { query: body.query || 'deck:*' }));
+  on('POST', '/api/anki/card', async ({ body }) => addCard(ankiClient, body));
+  on('GET', '/api/vault/search', ({ query }) => searchVault(db, query.get('q') || '', 10));
+  on('POST', '/api/vault/reindex', () => indexVault(db, vaultDir));
+  on('GET', '/api/vault/note', ({ query }) => ({ path: query.get('path'), content: readNote(vaultDir, query.get('path')) }));
+  on('GET', '/api/vault/coverage', () => ({ vault: vaultDir, notes: db.prepare('SELECT count(*) n FROM vault_note').get().n, topics: coverage(db) }));
+  on('GET', '/api/ai', () => ({ configured: !!apiKey(), source: process.env.ANTHROPIC_API_KEY ? 'env' : readSecrets().anthropic ? 'local file' : null,
+    usage: db.prepare("SELECT model, count(*) n, sum(input_tokens) input, sum(output_tokens) output, avg(latency_first_ms) first_ms FROM tutor_message WHERE role='assistant' GROUP BY model").all() }));
+  on('PUT', '/api/ai', ({ body }) => {
+    if (body.anthropic != null && !/^(sk-ant-[\w-]{20,})?$/.test(body.anthropic)) err(400, 'key format not recognised');
+    const s = readSecrets(); if (body.anthropic) s.anthropic = body.anthropic; else delete s.anthropic;
+    fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(secretsFile, JSON.stringify(s), { mode: 0o600 });
+    return { configured: !!apiKey() };
+  });
+  on('GET', '/api/tutor/route', ({ query }) => ({ tier: routeModel(query.get('q') || '') }));
+  on('POST', '/api/generate', async ({ body }) => generateQuestion(db, body, { apiKey: apiKey(), fetchImpl }));
+  on('GET', '/api/generated', ({ query }) => listGenerated(db, { concept_id: query.get('concept') || undefined, status: query.get('status') || 'verified' }));
+  on('POST', '/api/generated/:id/answer', ({ params, body }) => {
+    const key = revealKey(db, +params.id); if (!key) err(404, 'not found');
+    const g = db.prepare('SELECT concept_id FROM generated_question WHERE id=?').get(+params.id);
+    const correct = body.choice === key.answer;
+    const rec = S.recordAttempt(db, { source: 'generated', external_id: String(params.id), concept_id: g.concept_id, correct, confidence: body.confidence, seconds: body.seconds, my_answer: body.choice, correct_answer: key.answer });
+    return { correct, ...key, distractor_notes: JSON.parse(key.distractor_notes || '{}'), ...rec };
+  });
+  on('POST', '/api/backup', () => ({ file: path.basename(backup(db, path.join(dataDir, 'backups'), 'manual')) }));
+  on('GET', '/api/export', () => {
+    const out = {};
+    for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'vault_fts%' AND name NOT LIKE 'sqlite_%'").all())
+      out[name] = name === 'app_meta' ? db.prepare("SELECT * FROM app_meta WHERE key!='api_token'").all() : db.prepare(`SELECT * FROM "${name}"`).all();
+    return { exported_at: new Date().toISOString(), tables: out };
+  });
+
+  const err = (status, message) => { throw Object.assign(new Error(message), { status }); };
+
+  async function handle(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    const host = (req.headers.host || '').split(':')[0];
+    if (!['127.0.0.1', 'localhost'].includes(host)) { res.writeHead(421).end('bad host'); return; } // DNS-rebinding guard
+    if (!url.pathname.startsWith('/api/')) return serveStatic(url.pathname, res);
+    if (req.headers['x-ascend-token'] !== token) return json(res, 401, { error: 'missing or invalid token' });
+    const route = routes.find(r => r.method === req.method && r.re.test(url.pathname));
+    if (url.pathname === '/api/tutor' && req.method === 'POST') return tutorStream(req, res);
+    if (!route) return json(res, 404, { error: 'not found' });
+    try {
+      const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
+      const result = await route.fn({ params: route.re.exec(url.pathname).groups || {}, query: url.searchParams, body });
+      json(res, 200, result ?? null);
+    } catch (e) {
+      json(res, e.status || (e instanceof S.ValidationError ? 400 : /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500), { error: e.message });
+    }
+  }
+
+  async function tutorStream(req, res) {
+    let body; try { body = await readBody(req); } catch (e) { return json(res, 400, { error: e.message }); }
+    if (!body.question?.trim()) return json(res, 400, { error: 'question required' });
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+    const send = (ev, d) => res.write(`event: ${ev}\ndata: ${JSON.stringify(d)}\n\n`);
+    try {
+      const r = await askTutor({ db, vaultDir, question: body.question, ctx: body.context || {}, history: body.history || [], apiKey: apiKey(), fetchImpl,
+        onText: t => send('text', t) });
+      send('done', { model: r.model, tier: r.tier, citations: r.citations, firstTokenMs: r.firstTokenMs, offline: !!r.offline });
+    } catch (e) { send('error', { error: e.message }); }
+    res.end();
+  }
+
+  function serveStatic(p, res) {
+    if (p === '/') p = '/index.html';
+    const file = path.resolve(ROOT, 'web', '.' + p);
+    if (!file.startsWith(path.join(ROOT, 'web')) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end('not found'); return; }
+    let data = fs.readFileSync(file);
+    if (p === '/index.html') data = data.toString().replace('__ASCEND_TOKEN__', token);
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream',
+      'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src https://www.youtube-nocookie.com",
+      'x-content-type-options': 'nosniff' });
+    res.end(data);
+  }
+
+  const server = http.createServer((req, res) => handle(req, res).catch(e => { try { json(res, 500, { error: e.message }); } catch {} }));
+  return { server, db, token, vaultDir, dataDir };
+}
+
+function json(res, status, obj) { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); }
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > 4_000_000) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { if (!chunks.length) return resolve({}); try { resolve(JSON.parse(Buffer.concat(chunks).toString())); } catch { reject(Object.assign(new Error('invalid JSON'), { status: 400 })); } });
+  });
+}

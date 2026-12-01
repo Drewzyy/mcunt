@@ -1,0 +1,14 @@
+{
+  "name": "mcat-ascend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first adaptive MCAT training system",
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --no-warnings server/index.js",
+    "test": "node --no-warnings --test tests/*.test.js",
+    "e2e": "node --no-warnings scripts/e2e.mjs"
+  },
+  "license": "UNLICENSED"
+}

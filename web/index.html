@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCAT Ascend</title>
+<meta name="ascend-token" content="__ASCEND_TOKEN__">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" aria-label="Main navigation">
+    <div class="brand"><span class="logo" aria-hidden="true">▲</span> MCAT Ascend</div>
+    <div class="countdown" id="countdown" data-tour="countdown"></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <div id="pomo" class="pomo" data-tour="pomodoro"></div>
+    </div>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<button class="tutor-fab" id="tutorFab" title="Ask the tutor (Ctrl+/)" data-tour="tutor">Ask tutor</button>
+<section class="drawer" id="drawer" aria-label="AI tutor" hidden></section>
+<div class="modal-back" id="modal" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="tour"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

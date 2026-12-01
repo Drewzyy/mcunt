@@ -1,0 +1,100 @@
+// Daily mission planner. Candidates come only from stored data; each task carries its reason.
+import { tx } from '../db.js';
+import { getProfile, listResources, listMissed, conceptMastery, examTrajectory, today, daysBetween, awardXp } from './services.js';
+import { ankiSummary } from './anki.js';
+
+export function buildCandidates(db, now = new Date()) {
+  const p = getProfile(db), c = [];
+  const daysToExam = p.exam_date ? Math.ceil(daysBetween(today(now), p.exam_date)) : null;
+
+  const anki = ankiSummary(db, now);
+  if (anki.due_today > 0) {
+    const secPer = anki.avg_seconds || 10;
+    c.push({ kind: 'anki', priority: 1, title: `Clear ${anki.due_today} due Anki reviews`,
+      minutes: Math.max(5, Math.round(anki.due_today * secPer / 60)), question_count: anki.due_today, resource: 'Anki',
+      objective: 'Keep scheduled retention on track', success_criteria: 'Due count reaches 0; note any card you fail twice',
+      reason: `${anki.due_today} cards due per last Anki sync${anki.avg_seconds ? `; your average is ${anki.avg_seconds.toFixed(1)}s/card` : ''}. Skipping reviews compounds tomorrow's load.` });
+  }
+
+  const open = listMissed(db, { status: 'open' });
+  if (open.length) {
+    const n = Math.min(open.length, 6);
+    c.push({ kind: 'missed_review', priority: 1, title: `Diagnose ${n} unreviewed missed question${n > 1 ? 's' : ''}`,
+      minutes: n * 6, question_count: n, resource: 'Missed Questions',
+      objective: 'Classify each error and write the corrected understanding',
+      success_criteria: 'Each entry has error categories, why-wrong, and corrected understanding',
+      reason: `${open.length} missed/guessed question${open.length > 1 ? 's are' : ' is'} still undiagnosed. Undiagnosed misses tend to repeat.` });
+  }
+
+  const mastery = conceptMastery(db, now);
+  const due = mastery.filter(m => m.due_now).sort((a, b) => (a.retrievability ?? 1) - (b.retrievability ?? 1)).slice(0, 3);
+  for (const m of due) c.push({ kind: 'retrieval', priority: 2, concept_id: m.id, title: `Retrieval check: ${m.name}`,
+    minutes: 12, question_count: 5, resource: 'Generated questions or your qbank (tag this concept)',
+    objective: 'Answer without notes first, then check', success_criteria: '4/5 correct with confidence ≥ 3',
+    reason: `Estimated recall has decayed to ${Math.round((m.retrievability ?? 0) * 100)}% since ${m.last_review?.slice(0, 10)}; reviewing at this point strengthens memory most.` });
+
+  const weak = mastery.filter(m => m.n >= 3 && m.accuracy_smoothed < 0.6 && !due.find(d => d.id === m.id))
+    .sort((a, b) => a.accuracy_smoothed - b.accuracy_smoothed).slice(0, 2);
+  for (const m of weak) c.push({ kind: 'remediate', priority: 2, concept_id: m.id, title: `Rebuild: ${m.name}`,
+    minutes: 30, question_count: 8, resource: 'AI Tutor + targeted practice',
+    objective: 'Re-learn the concept, then prove transfer on new question formats',
+    success_criteria: 'Explain it back to the tutor, then ≥ 6/8 on varied questions',
+    reason: `${m.k}/${m.n} correct (${Math.round(m.raw_accuracy * 100)}%)${m.overconfident ? `, ${m.overconfident} confident miss${m.overconfident > 1 ? 'es' : ''} (misconception risk)` : ''}.` });
+
+  for (const r of listResources(db, now)) if (r.per_day_needed && !r.expired && r.kind === 'qbank') c.push({
+    kind: 'resource', priority: r.expiring_soon ? 1 : 3, title: `${r.provider}: ${r.per_day_needed} questions`,
+    minutes: Math.round(r.per_day_needed * 1.6 + r.per_day_needed * 1.5), question_count: r.per_day_needed, resource: `${r.provider} ${r.name}`,
+    objective: 'Stay on pace to finish before access expires', success_criteria: 'Log each attempt with confidence; send misses to review',
+    reason: `${r.remaining} left, ${r.days_left} days until ${r.expires_on}.` });
+
+  const traj = examTrajectory(db);
+  const lastFL = traj.exams.at(-1)?.taken_on;
+  if (daysToExam != null && daysToExam > 7 && (!lastFL || daysBetween(lastFL, today(now)) >= 14) && [0, 6].includes(now.getUTCDay()))
+    c.push({ kind: 'full_length', priority: 2, title: 'Full-length practice exam', minutes: 450, resource: 'AAMC or third-party FL',
+      objective: 'Measure under test conditions', success_criteria: 'Complete all four sections in one sitting and log scores',
+      reason: lastFL ? `Last full-length was ${lastFL}; ${daysToExam} days to the exam.` : `No full-length logged yet; a baseline is needed to plan the remaining ${daysToExam} days.` });
+
+  const attempts = db.prepare('SELECT count(*) n FROM question_attempt').get().n;
+  if (attempts < 20) c.push({ kind: 'diagnostic', priority: 1, title: 'Build your baseline: log practice questions',
+    minutes: 60, question_count: 20, resource: 'Any qbank you own',
+    objective: 'Give the engine enough data to find weaknesses', success_criteria: '20 attempts logged with confidence and concept',
+    reason: `Only ${attempts} attempts logged. Recommendations stay generic until there is real performance data.` });
+  return { candidates: c, profile: p, daysToExam };
+}
+
+export function generateMission(db, now = new Date(), { force = false } = {}) {
+  const date = today(now);
+  const existing = db.prepare('SELECT * FROM daily_mission WHERE date=?').get(date);
+  if (existing && !force) return getMission(db, date);
+  const { candidates, profile } = buildCandidates(db, now);
+  const rest = profile.rest_days.includes(now.getUTCDay());
+  let budget = rest ? 0 : Math.round((profile.daily_hours || 0) * 60);
+  candidates.sort((a, b) => a.priority - b.priority);
+  const chosen = [];
+  for (const t of candidates) {
+    if (rest) break;
+    if (t.minutes <= budget || (t.kind === 'anki' && budget > 0)) { chosen.push(t); budget -= t.minutes; }
+  }
+  return tx(db, () => {
+    // preserve completion state for tasks already done today when regenerating
+    const done = new Set(db.prepare('SELECT title FROM mission_task WHERE mission_date=? AND done=1').all(date).map(r => r.title));
+    db.prepare('DELETE FROM daily_mission WHERE date=?').run(date);
+    const summary = rest ? 'Rest day. Recovery is part of the plan.' : chosen.length ? `${chosen.length} tasks, ~${chosen.reduce((a, t) => a + t.minutes, 0)} min` : 'Nothing data-driven to schedule yet.';
+    db.prepare('INSERT INTO daily_mission(date,generated_at,summary) VALUES (?,?,?)').run(date, new Date().toISOString(), summary);
+    const ins = db.prepare('INSERT INTO mission_task(mission_date,kind,title,objective,reason,resource,minutes,question_count,success_criteria,concept_id,priority,done) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+    for (const t of chosen) ins.run(date, t.kind, t.title, t.objective, t.reason, t.resource, t.minutes, t.question_count ?? null, t.success_criteria, t.concept_id ?? null, t.priority, done.has(t.title) ? 1 : 0);
+    return getMission(db, date);
+  });
+}
+
+export function getMission(db, date) {
+  const m = db.prepare('SELECT * FROM daily_mission WHERE date=?').get(date);
+  if (!m) return null;
+  return { ...m, tasks: db.prepare('SELECT * FROM mission_task WHERE mission_date=? ORDER BY priority, id').all(date) };
+}
+export function setTaskDone(db, id, done) {
+  const r = db.prepare("UPDATE mission_task SET done=?, done_at=CASE WHEN ? THEN datetime('now') END WHERE id=?").run(done ? 1 : 0, done ? 1 : 0, id);
+  if (!r.changes) return null;
+  if (done) awardXp(db, 'mission_task', 5, `task:${id}`);
+  return db.prepare('SELECT * FROM mission_task WHERE id=?').get(id);
+}

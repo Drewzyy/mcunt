@@ -1,0 +1,539 @@
+// MCAT Ascend UI. No framework; DOM built with h() so user text is never parsed as HTML.
+const TOKEN = document.querySelector('meta[name=ascend-token]').content;
+const $ = s => document.querySelector(s);
+const api = async (path, opts = {}) => {
+  const r = await fetch('/api' + path, { ...opts, headers: { 'content-type': 'application/json', 'x-ascend-token': TOKEN, ...(opts.headers || {}) },
+    body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
+};
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k instanceof Node ? k : String(k));
+  return el;
+}
+const pct = (x, d = 0) => x == null ? '—' : `${(x * 100).toFixed(d)}%`;
+const fmtDate = s => s ? new Date(s.length === 10 ? s + 'T12:00:00' : s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—';
+const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); };
+const fail = e => toast(e.message || String(e));
+const SECTION_NAMES = { CP: 'Chem/Phys', CARS: 'CARS', BB: 'Bio/Biochem', PS: 'Psych/Soc', ALL: 'Reasoning skills' };
+let META = { error_categories: [], sources: [] }, PROFILE = {}, CONCEPTS = [];
+
+// ---------- contextual help ----------
+const INFO = {
+  dashboard: ['Dashboard', 'Your command center. Every number here is computed from records you logged or synced: question attempts, Anki reviews, exams, sessions. Empty cards mean no data yet, never a guess.'],
+  mission: ["Today's mission", 'Built each morning from your data: due Anki reviews, undiagnosed misses, concepts whose estimated recall has decayed, weak concepts, and resource pace. Each task states why it is there. It fits your daily hours and skips rest days. Regenerate after logging new work.'],
+  readiness: ['Score trajectory', 'Full-length scores over time with a 3-exam rolling average. A trend line is only shown after three scored exams, and it is descriptive, not a prediction.'],
+  sections: ['Section accuracy', 'Share of your logged attempts answered correctly, per MCAT section. Small samples are noisy; the n shows how many attempts back each number.'],
+  weakest: ['Weakest concepts', 'Concepts with at least 2 attempts, ranked by smoothed accuracy (correct+1)/(attempts+2). Smoothing stops a single attempt from reading as 0% or 100%.'],
+  calibration: ['Confidence calibration', 'How accurate you are at each confidence level (1 = guess, 4 = certain). Well calibrated: accuracy rises with confidence. High-confidence misses usually mean a misconception, not a gap.'],
+  streak: ['Streak and XP', 'A day counts if you logged questions, Anki reviews, or a completed focus session. XP rewards confident correct answers, diagnosed and resolved misses, completed tasks, and full-lengths. Daily caps stop farming trivial actions.'],
+  resources: ['Resource tracker', 'Track each paid resource. The app computes how many items per day you need to finish before access expires and warns you inside 14 days.'],
+  missed: ['Missed questions', 'Every miss, and every correct answer you marked as a guess, lands here. Diagnose it: what was tested, why you missed it, the corrected understanding, and error types. It is only marked resolved after you later answer the same concept correctly with confidence on a different day. Reading the explanation is not enough.'],
+  blind: ['Blind review', 'Before checking the answer, re-answer the question untimed. If you get it right on blind review, the issue was likely timing or test conditions; if not, it is a knowledge or reasoning gap.'],
+  patterns: ['Error patterns', 'Counts of your error categories in the last 60 days, and concepts you have missed more than once. This is what the planner uses to pick remediation.'],
+  questions: ['Question lab', 'Log attempts from any qbank (metadata and your own notes only, not copyrighted question text), or practice original questions generated for your weak concepts. Generated questions are only shown if an independent model solved them blind and agreed with the key.'],
+  anki: ['Anki and retention', 'Syncs cards and full review history from Anki through the AnkiConnect add-on (code 2055492159). Retention = share of mature/young review answers not pressed Again in 30 days. Read-only: Ascend never reschedules cards.'],
+  curriculum: ['Curriculum', 'The AAMC content outline: foundational concepts and content categories, with a starting set of concepts under each. Coverage shows which concepts have notes in your vault and whether they are verified.'],
+  exams: ['Full-length exams', 'Log every full-length. Section scores must be 118-132 and must sum to the total.'],
+  tutor: ['AI tutor', 'Ask anything from any screen (Ctrl+/). The tutor searches your vault, sees your weak concepts and error patterns, and knows which screen you are on. Simple questions go to a fast model; passage, calculation and multi-step questions escalate. Requires an Anthropic API key in Settings.'],
+  obsidian: ['Obsidian vault', 'Markdown notes are the source of truth. Ascend keeps a local search index and re-indexes only changed files. It never overwrites an existing note.'],
+  pomodoro: ['Focus timer', 'Completed focus blocks of 20+ minutes count toward your streak and study time. Interruptions are tracked so you can see focus quality.'],
+  analytics: ['Analytics', 'Deeper cuts of the same records: timing, calibration, patterns, and per-concept mastery estimates combining accuracy with modeled recall decay (FSRS).'],
+};
+const info = key => h('button', { class: 'info', 'aria-label': `About ${INFO[key]?.[0]}`, title: 'What is this?', onclick: () => modal(INFO[key][0], h('p', {}, INFO[key][1])) }, 'i');
+function modal(title, ...body) {
+  const back = $('#modal'); back.replaceChildren(h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', {}, title), ...body,
+    h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '14px' } }, h('button', { onclick: () => (back.hidden = true) }, 'Close'))));
+  back.hidden = false; back.onclick = e => { if (e.target === back) back.hidden = true; };
+  back.querySelector('button:last-child').focus();
+}
+
+// ---------- routing ----------
+const ROUTES = [
+  ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Missions', '☑'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Question Lab', '?'],
+  ['missed', 'Missed Questions', '✕'], ['anki', 'Anki & Retention', '↻'], ['curriculum', 'Curriculum', '≡'], ['exams', 'Full-Length Exams', '◷'],
+  ['videos', 'Video Library', '▶'], ['analytics', 'Analytics', '∿'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
+];
+const VIEWS = {};
+let current = 'dashboard';
+async function go(route) {
+  current = VIEWS[route] ? route : 'dashboard';
+  if (location.hash.slice(1) !== current) history.replaceState(null, '', '#' + current);
+  renderNav();
+  const main = $('#main');
+  main.replaceChildren(h('p', { class: 'skel' }, 'Loading…'));
+  try { main.replaceChildren(await VIEWS[current]()); } catch (e) { main.replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Something went wrong'), h('p', { class: 'bad' }, e.message), h('button', { onclick: () => go(current) }, 'Retry'))); }
+  main.focus({ preventScroll: true });
+  renderCountdown();
+}
+let openMissed = 0;
+function renderNav() {
+  $('#nav').replaceChildren(...ROUTES.map(([id, label, icon]) => h('a', { href: '#' + id, class: id === current ? 'active' : '', 'data-tour': 'nav-' + id, 'aria-current': id === current ? 'page' : null },
+    h('span', { 'aria-hidden': 'true', style: { width: '16px', textAlign: 'center' } }, icon), label, id === 'missed' && openMissed ? h('span', { class: 'badge' }, openMissed) : null)));
+}
+function renderCountdown() {
+  const el = $('#countdown');
+  if (!PROFILE.exam_date) { el.replaceChildren(h('div', { class: 'muted' }, 'No exam date'), h('a', { href: '#settings' }, 'Set it')); return; }
+  const d = Math.ceil((new Date(PROFILE.exam_date + 'T08:00:00') - new Date()) / 86400000);
+  el.replaceChildren(h('div', { class: 'big' }, d >= 0 ? d : 0, h('small', { class: 'muted', style: { fontSize: '13px', fontWeight: 500 } }, ' days')),
+    h('div', { class: 'muted' }, `to ${fmtDate(PROFILE.exam_date)}${PROFILE.target_score ? ` · target ${PROFILE.target_score}` : ''}`));
+}
+window.addEventListener('hashchange', () => go(location.hash.slice(1)));
+const page = (title, key, sub, ...body) => h('div', {}, h('h1', {}, title, key ? info(key) : null), sub ? h('p', { class: 'sub' }, sub) : null, ...body);
+
+// ---------- charts (inline SVG) ----------
+function lineChart(points, { w = 520, hgt = 160, min, max, label = v => v } = {}) {
+  if (!points.length) return h('div', { class: 'empty' }, 'No data yet');
+  const ys = points.map(p => p.y), lo = min ?? Math.min(...ys) - 2, hi = max ?? Math.max(...ys) + 2;
+  const x = i => 30 + (points.length === 1 ? (w - 40) / 2 : i * (w - 40) / (points.length - 1)), y = v => 10 + (hgt - 30) * (1 - (v - lo) / (hi - lo || 1));
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${hgt}`); svg.setAttribute('width', '100%'); svg.setAttribute('role', 'img');
+  const add = (t, a, txt) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.append(e); return e; };
+  for (const v of [lo, (lo + hi) / 2, hi]) { add('line', { x1: 30, x2: w - 10, y1: y(v), y2: y(v), stroke: 'currentColor', 'stroke-opacity': .1 }); add('text', { x: 0, y: y(v) + 3 }, Math.round(v)); }
+  const series = (key, color, dash) => { const pts = points.filter(p => p[key] != null); if (!pts.length) return;
+    add('polyline', { points: pts.map(p => `${x(points.indexOf(p))},${y(p[key])}`).join(' '), fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-dasharray': dash || '' });
+    for (const p of pts) add('circle', { cx: x(points.indexOf(p)), cy: y(p[key]), r: 3, fill: color }); };
+  series('y', 'var(--accent)'); series('y2', 'var(--faint)', '4 4');
+  points.forEach((p, i) => { if (points.length < 9 || i % Math.ceil(points.length / 8) === 0) add('text', { x: x(i) - 12, y: hgt - 4 }, label(p.x)); });
+  svg.setAttribute('aria-label', `Line chart, ${points.length} points`);
+  return svg;
+}
+function bars(items) {
+  if (!items.length) return h('div', { class: 'empty' }, 'No data yet');
+  return h('div', {}, items.map(it => h('div', { style: { margin: '8px 0' } },
+    h('div', { class: 'row between' }, h('span', {}, it.label), h('span', { class: 'muted' }, it.value)),
+    h('div', { class: 'bar' }, h('i', { style: { width: `${Math.max(2, Math.min(100, it.frac * 100))}%`, background: it.color || '' } })))));
+}
+
+// ---------- Dashboard ----------
+VIEWS.dashboard = async () => {
+  await api('/mission'); // ensures today's mission exists
+  const dash = await api('/dashboard');
+  openMissed = dash.open_missed; renderNav();
+  const a = dash.attempts, s = dash.streak, ex = dash.exams, anki = dash.anki;
+  const latest = ex.exams.filter(e => e.total).at(-1);
+  const coach = PROFILE.coach_image ? h('img', { src: PROFILE.coach_image, alt: '' }) : null;
+  const nextTask = dash.mission?.tasks.find(t => !t.done);
+  return page(greeting(), 'dashboard', null,
+    h('div', { class: 'card', style: { marginBottom: '16px' } }, h('div', { class: 'coach' }, coach,
+      h('div', { class: 'grow' }, h('div', { class: 'muted', style: { fontSize: '12px' } }, `${PROFILE.coach_name || 'Coach'} · highest-value next step`),
+        h('div', { style: { fontSize: '16px', fontWeight: 600 } }, nextTask ? nextTask.title : dash.mission?.tasks.length ? 'All tasks done today. Log what you did and rest.' : 'Set your exam date and daily hours in Settings, then log some practice.'),
+        nextTask ? h('div', { class: 'why' }, nextTask.reason) : null),
+      h('button', { class: 'primary', onclick: () => go('missions') }, 'Open mission'))),
+    h('div', { class: 'grid' },
+      h('div', { class: 'card c3' }, h('h2', {}, 'Latest full-length', info('readiness')), h('div', { class: 'stat' }, latest ? latest.total : '—', latest ? h('small', {}, fmtDate(latest.taken_on)) : null),
+        h('div', { class: 'muted' }, PROFILE.target_score && latest ? `${PROFILE.target_score - latest.total > 0 ? PROFILE.target_score - latest.total + ' below' : 'at or above'} target` : `${ex.exams.length} logged`)),
+      h('div', { class: 'card c3' }, h('h2', {}, 'Questions'), h('div', { class: 'stat' }, a.n || 0, h('small', {}, a.n ? pct(a.k / a.n) + ' correct' : '')), h('div', { class: 'muted' }, `${a.week || 0} this week`)),
+      h('div', { class: 'card c3' }, h('h2', {}, 'Anki retention', info('anki')), h('div', { class: 'stat' }, pct(anki.retention_30d), h('small', {}, '30d')), h('div', { class: 'muted' }, anki.total ? `${anki.due_today} due · ${anki.total} cards` : 'Not synced')),
+      h('div', { class: 'card c3' }, h('h2', {}, 'Streak', info('streak')), h('div', { class: 'stat' }, s.streak, h('small', {}, `days · L${s.level}`)),
+        h('div', { class: 'week', style: { marginTop: '6px' } }, s.last7.map(x => h('span', { class: x.active ? 'on' : '', title: x.date }, 'SMTWTFS'[new Date(x.date + 'T12:00:00').getDay()])))),
+      h('div', { class: 'card c7' }, h('h2', {}, 'Score trajectory', info('readiness')),
+        lineChart(ex.exams.filter(e => e.total).map((e, i) => ({ x: e.taken_on, y: e.total, y2: ex.rolling[i]?.avg3 })), { min: 472, max: 528, label: fmtDate }),
+        h('div', { class: 'muted', style: { fontSize: '12px' } }, ex.enough_data ? `Trend ${ex.trend_per_30d >= 0 ? '+' : ''}${ex.trend_per_30d.toFixed(1)} pts / 30 days · SD ${ex.sd.toFixed(1)} (descriptive, not a prediction)` : 'Trend appears after 3 scored exams.')),
+      h('div', { class: 'card c5' }, h('h2', {}, 'Section accuracy', info('sections')),
+        bars(dash.sections.filter(x => x.section !== '?').map(x => ({ label: SECTION_NAMES[x.section] || x.section, value: `${pct(x.accuracy)} · n=${x.n}`, frac: x.accuracy })))),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Weakest concepts', info('weakest')), dash.weakest.length ? h('table', {}, h('tr', {}, h('th', {}, 'Concept'), h('th', {}, 'Record'), h('th', {}, 'Recall est.')),
+        dash.weakest.map(w => h('tr', {}, h('td', {}, w.name), h('td', {}, `${w.k}/${w.n}`), h('td', {}, pct(w.retrievability))))) : h('div', { class: 'empty' }, 'Need at least 2 attempts on a concept.')),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Resources', info('resources')), dash.resources.length ? h('table', {}, dash.resources.map(r => h('tr', {},
+        h('td', {}, h('div', {}, `${r.provider} · ${r.name}`), h('div', { class: 'bar', style: { marginTop: '6px' } }, h('i', { style: { width: pct(r.completion ?? 0) } }))),
+        h('td', { class: r.expired ? 'bad' : r.expiring_soon ? 'warn' : 'muted', style: { whiteSpace: 'nowrap' } }, r.expires_on ? (r.expired ? 'Expired' : `${r.days_left}d left`) : 'No expiry'),
+        h('td', { class: 'muted', style: { whiteSpace: 'nowrap' } }, r.per_day_needed ? `${r.per_day_needed}/day` : '')))) : h('div', { class: 'empty' }, 'Add resources in Settings.')),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Study activity'), h('div', { class: 'stat' }, Math.round(dash.study_minutes / 60 * 10) / 10, h('small', {}, 'focus hours')),
+        h('div', { class: 'muted' }, `${s.xp} XP · ${dash.concepts_tested}/${dash.concepts_total} concepts practiced`)),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Open misses', info('missed')), h('div', { class: 'stat' }, dash.open_missed), h('a', { href: '#missed' }, 'Review now')),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Top error types', info('patterns')), dash.patterns.byCategory.length ? bars(dash.patterns.byCategory.slice(0, 4).map(x => ({ label: x.category.replace(/_/g, ' '), value: x.n, frac: x.n / dash.patterns.byCategory[0].n }))) : h('div', { class: 'empty' }, 'No classified errors yet.')),
+    ));
+};
+function greeting() { const hr = new Date().getHours(); return `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}${PROFILE.name ? ', ' + PROFILE.name : ''}`; }
+
+// ---------- Missions ----------
+VIEWS.missions = async () => {
+  const m = await api('/mission');
+  const done = m.tasks.filter(t => t.done).length;
+  const list = h('div', {}, m.tasks.length ? m.tasks.map(t => h('div', { class: 'task' + (t.done ? ' done' : '') },
+    h('input', { type: 'checkbox', checked: !!t.done, 'aria-label': `Mark ${t.title} done`, onchange: async e => { try { await api(`/mission/task/${t.id}`, { method: 'PUT', body: { done: e.target.checked } }); go('missions'); } catch (er) { fail(er); } } }),
+    h('div', {}, h('div', { class: 'ttl' }, t.title), h('div', { class: 'why' }, h('b', {}, 'Why: '), t.reason), h('div', { class: 'why' }, h('b', {}, 'Done when: '), t.success_criteria),
+      h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { class: 'tag' }, t.resource), t.question_count ? h('span', { class: 'tag' }, `${t.question_count} items`) : null,
+        t.concept_id ? h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${t.title.split(': ')[1] || t.title}. Start with ELI5, then build up.`, { screen: 'mission', detail: t.title }) }, 'Teach me') : null)),
+    h('div', { class: 'muted', style: { whiteSpace: 'nowrap' } }, `${t.minutes} min`))) : h('div', { class: 'empty' }, m.summary));
+  return page("Today's mission", 'mission', `${m.summary}${m.tasks.length ? ` · ${done}/${m.tasks.length} done` : ''}`,
+    h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, fmtDate(m.date)), h('button', { onclick: async () => { await api('/mission/regenerate', { method: 'POST' }); toast('Mission rebuilt from latest data'); go('missions'); } }, 'Regenerate')), list));
+};
+
+// ---------- Tutor ----------
+const tutorState = { history: [], conversation: 'c' + Date.now() };
+VIEWS.tutor = async () => {
+  const ai = await api('/ai');
+  return page('AI Tutor', 'tutor', ai.configured ? 'Ask anything. The tutor uses your vault and your performance history.' : 'No API key configured: the tutor will only list matching vault notes. Add a key in Settings.',
+    h('div', { class: 'grid' }, h('div', { class: 'card c8' }, h('h2', {}, 'Start a session'),
+      h('div', { class: 'chips' }, ['Explain enzyme inhibition with ELI5 first', 'Quiz me Socratically on buffers, one question at a time', 'Why is negative reinforcement not punishment?', 'Give me a brutal but accurate mnemonic for anode vs cathode']
+        .map(q => h('span', { class: 'chip', role: 'button', tabindex: 0, onclick: () => openTutor(q, { screen: 'tutor' }) }, q))),
+      h('p', { class: 'muted' }, 'Open the tutor from any screen with the button at bottom right or Ctrl+/. It sees which screen you are on.')),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Usage'), ai.usage.length ? h('table', {}, h('tr', {}, h('th', {}, 'Model'), h('th', {}, 'Calls'), h('th', {}, 'First token')),
+        ai.usage.map(u => h('tr', {}, h('td', {}, u.model || 'offline'), h('td', {}, u.n), h('td', {}, u.first_ms ? `${Math.round(u.first_ms)} ms` : '—')))) : h('div', { class: 'empty' }, 'No calls yet'))));
+};
+function openTutor(prefill = '', ctx = {}) {
+  const d = $('#drawer'); d.hidden = false;
+  if (!d.firstChild) {
+    const msgs = h('div', { class: 'msgs', id: 'msgs' });
+    const ta = h('textarea', { id: 'tq', placeholder: 'Ask the tutor…', 'aria-label': 'Question for tutor' });
+    const depth = h('select', { id: 'tdepth', 'aria-label': 'Depth' }, h('option', { value: '' }, 'Auto model'), h('option', { value: 'deep' }, 'Deep reasoning'));
+    const form = h('form', { onsubmit: e => { e.preventDefault(); sendTutor(ta.value, { ...(d._ctx || {}), depth: depth.value || undefined }); ta.value = ''; } },
+      ta, h('div', { class: 'row' }, depth, h('button', { class: 'primary', type: 'submit' }, 'Send')));
+    ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    d.append(h('header', { class: 'row between' }, h('b', {}, 'Tutor'), h('span', { class: 'muted', id: 'tctx' }), h('button', { class: 'ghost', onclick: () => (d.hidden = true), 'aria-label': 'Close tutor' }, '✕')), msgs, form);
+  }
+  d._ctx = { screen: current, ...ctx };
+  $('#tctx').textContent = `on ${d._ctx.screen}`;
+  if (prefill) sendTutor(prefill, d._ctx); else $('#tq').focus();
+}
+async function sendTutor(q, ctx) {
+  if (!q.trim()) return;
+  const msgs = $('#msgs');
+  msgs.append(h('div', { class: 'msg user' }, q));
+  const out = h('div', { class: 'msg' }, ''), meta = h('div', { class: 'meta' }, 'thinking…');
+  msgs.append(h('div', {}, out, meta)); msgs.scrollTop = msgs.scrollHeight;
+  const t0 = performance.now(); let first = null, text = '';
+  try {
+    const r = await fetch('/api/tutor', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ascend-token': TOKEN },
+      body: JSON.stringify({ question: q, context: { ...ctx, conversation: tutorState.conversation }, history: tutorState.history }) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true }); let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const ev = buf.slice(0, i); buf = buf.slice(i + 2);
+        const type = /^event: (\w+)/m.exec(ev)?.[1], data = JSON.parse(/^data: (.*)$/m.exec(ev)?.[1] || 'null');
+        if (type === 'text') { if (first == null) first = performance.now() - t0; text += data; out.textContent = text; msgs.scrollTop = msgs.scrollHeight; }
+        if (type === 'error') throw new Error(data.error);
+        if (type === 'done') meta.replaceChildren(`${data.offline ? 'offline' : data.model}${first ? ` · first text ${Math.round(first)} ms` : ''}`,
+          ...(data.citations || []).map(c => h('button', { class: 'ghost', style: { fontSize: '11px', padding: '2px 6px' }, onclick: () => showNote(c.path) }, `📄 ${c.title}`)));
+      }
+    }
+    tutorState.history.push({ role: 'user', content: q }, { role: 'assistant', content: text });
+  } catch (e) { meta.textContent = ''; out.replaceChildren(h('span', { class: 'bad' }, e.message)); }
+}
+async function showNote(p) { try { const n = await api('/vault/note?path=' + encodeURIComponent(p)); modal(p, h('div', { class: 'note-body' }, n.content)); } catch (e) { fail(e); } }
+$('#tutorFab').onclick = () => openTutor();
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === '/') { e.preventDefault(); openTutor(); } if (e.key === 'Escape') { $('#drawer').hidden = true; $('#modal').hidden = true; } });
+
+// ---------- Question lab ----------
+function conceptSelect(id, value) {
+  const bySection = {}; for (const c of CONCEPTS) (bySection[`${c.topic_id} ${c.topic_name}`] ||= []).push(c);
+  return h('select', { id }, h('option', { value: '' }, 'Choose concept…'), Object.entries(bySection).map(([t, cs]) => h('optgroup', { label: t.slice(0, 70) }, cs.map(c => h('option', { value: c.id, selected: c.id === value }, c.name)))));
+}
+VIEWS.questions = async () => {
+  const gen = await api('/generated');
+  const cats = new Set();
+  const catChips = h('div', { class: 'chips' }, META.error_categories.map(c => h('span', { class: 'chip', role: 'button', tabindex: 0, onclick: e => { cats.has(c) ? cats.delete(c) : cats.add(c); e.target.classList.toggle('on'); } }, c.replace(/_/g, ' '))));
+  const v = id => document.getElementById(id).value;
+  const logForm = h('form', { onsubmit: async e => { e.preventDefault();
+    try {
+      const correct = v('l-correct') === '1';
+      const r = await api('/attempts', { method: 'POST', body: { source: v('l-src'), external_id: v('l-ext') || undefined, concept_id: v('l-concept') || undefined, correct,
+        confidence: +v('l-conf'), seconds: +v('l-sec') || undefined, my_answer: v('l-mine') || undefined, correct_answer: v('l-key') || undefined, reasoning: v('l-why') || undefined, stem_note: v('l-note') || undefined, error_categories: [...cats] } });
+      toast(r.missed_id ? 'Logged. Sent to Missed Questions for diagnosis.' : 'Logged.'); go('questions');
+    } catch (er) { fail(er); } } },
+    h('div', { class: 'form' },
+      h('div', {}, h('label', { for: 'l-src' }, 'Source'), h('select', { id: 'l-src' }, META.sources.filter(s => s !== 'generated').map(s => h('option', {}, s)))),
+      h('div', {}, h('label', { for: 'l-ext' }, 'Question ID (optional)'), h('input', { id: 'l-ext', placeholder: 'e.g. UW 12345' })),
+      h('div', {}, h('label', { for: 'l-concept' }, 'Concept'), conceptSelect('l-concept')),
+      h('div', {}, h('label', { for: 'l-correct' }, 'Result'), h('select', { id: 'l-correct' }, h('option', { value: '0' }, 'Incorrect'), h('option', { value: '1' }, 'Correct'))),
+      h('div', {}, h('label', { for: 'l-conf' }, 'Confidence'), h('select', { id: 'l-conf' }, h('option', { value: 1 }, '1 · guess'), h('option', { value: 2 }, '2 · unsure'), h('option', { value: 3, selected: true }, '3 · fairly sure'), h('option', { value: 4 }, '4 · certain'))),
+      h('div', {}, h('label', { for: 'l-sec' }, 'Seconds spent'), h('input', { id: 'l-sec', type: 'number', min: 0 })),
+      h('div', {}, h('label', { for: 'l-mine' }, 'My answer'), h('input', { id: 'l-mine', maxlength: 4 })),
+      h('div', {}, h('label', { for: 'l-key' }, 'Correct answer'), h('input', { id: 'l-key', maxlength: 4 }))),
+    h('label', { for: 'l-why' }, 'My reasoning at the time'), h('textarea', { id: 'l-why' }),
+    h('label', { for: 'l-note' }, 'Your own note on what it tested (no copied question text)'), h('input', { id: 'l-note' }),
+    h('label', {}, 'Error types (if missed)'), catChips,
+    h('div', { style: { marginTop: '12px' } }, h('button', { class: 'primary', type: 'submit' }, 'Log attempt')));
+  const genForm = h('div', { class: 'row' }, conceptSelect('g-concept'), h('select', { id: 'g-mode', style: { width: 'auto' } }, ['discrete', 'passage', 'experimental', 'calculation', 'data'].map(m => h('option', {}, m))),
+    h('select', { id: 'g-diff', style: { width: 'auto' } }, [1, 2, 3, 4, 5].map(n => h('option', { value: n, selected: n === 3 }, `difficulty ${n}`))),
+    h('button', { class: 'primary', onclick: async e => { const b = e.target; if (!v('g-concept')) return toast('Pick a concept');
+      b.disabled = true; b.textContent = 'Generating + verifying…';
+      try { const r = await api('/generate', { method: 'POST', body: { concept_id: v('g-concept'), mode: v('g-mode'), difficulty: +v('g-diff') } });
+        toast(r.status === 'verified' ? 'Verified question added' : `Rejected by verifier: ${[...r.verifier.errors, ...r.verifier.ambiguities].join('; ') || 'answer mismatch'}`); go('questions');
+      } catch (er) { fail(er); b.disabled = false; b.textContent = 'Generate'; } } }, 'Generate'));
+  return page('Question Lab', 'questions', 'Log practice from any resource, or drill original verified questions.',
+    h('div', { class: 'grid' },
+      h('div', { class: 'card c6' }, h('h2', {}, 'Log an attempt'), logForm),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Original practice'), genForm,
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Requires an API key. Each question is solved blind by a second model; disagreements are discarded.'),
+        gen.length ? gen.slice(0, 20).map(q => practiceItem(q)) : h('div', { class: 'empty' }, 'No verified questions yet.'))));
+};
+function practiceItem(q) {
+  const start = Date.now(); let conf = 3;
+  const box = h('div', { class: 'card', style: { margin: '10px 0', background: 'var(--panel-2)' } });
+  const choices = Object.entries(q.choices).map(([k, t]) => h('button', { class: 'choice', onclick: async () => {
+    try {
+      const r = await api(`/generated/${q.id}/answer`, { method: 'POST', body: { choice: k, confidence: conf, seconds: Math.round((Date.now() - start) / 1000) } });
+      choices.forEach(b => { b.disabled = true; const key = b.dataset.k; if (key === r.answer) b.classList.add('correct'); else if (key === k) b.classList.add('wrong'); });
+      box.append(h('p', {}, h('b', {}, r.correct ? 'Correct. ' : 'Not quite. '), r.explanation), ...Object.entries(r.distractor_notes).map(([dk, dn]) => h('div', { class: 'why' }, `${dk}: ${dn}`)));
+    } catch (e) { fail(e); } }, 'data-k': k }, `${k}. ${t}`));
+  box.append(h('div', { class: 'row between' }, h('span', { class: 'tag' }, q.concept_name), h('span', { class: 'tag' }, `${q.mode} · d${q.difficulty}`)),
+    q.passage ? h('p', { class: 'note-body' }, q.passage) : null, h('p', { style: { fontWeight: 560 } }, q.stem),
+    h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Confidence'), h('select', { style: { width: 'auto' }, onchange: e => (conf = +e.target.value) }, [1, 2, 3, 4].map(n => h('option', { value: n, selected: n === 3 }, n)))), choices);
+  return box;
+}
+
+// ---------- Missed ----------
+VIEWS.missed = async () => {
+  const [items, pat] = await Promise.all([api('/missed'), api('/patterns')]);
+  openMissed = items.filter(i => i.status === 'open').length; renderNav();
+  const filter = h('div', { class: 'chips', style: { marginBottom: '12px' } });
+  const listEl = h('div', {});
+  const draw = st => { filter.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.s === st)); listEl.replaceChildren(...(items.filter(i => !st || i.status === st).map(missedCard)), items.length ? '' : h('div', { class: 'empty' }, 'No missed questions logged.')); };
+  for (const [s, l] of [['open', 'To diagnose'], ['reviewed', 'Awaiting proof'], ['resolved', 'Resolved'], ['', 'All']]) filter.append(h('span', { class: 'chip', 'data-s': s, role: 'button', tabindex: 0, onclick: () => draw(s) }, `${l} (${s ? items.filter(i => i.status === s).length : items.length})`));
+  draw(openMissed ? 'open' : '');
+  return page('Missed Questions', 'missed', 'Diagnose every miss. A miss is resolved only when you later get the same concept right, confidently, on another day.',
+    h('div', { class: 'grid' }, h('div', { class: 'c8' }, filter, listEl),
+      h('div', { class: 'c4' }, h('div', { class: 'card' }, h('h2', {}, 'Error patterns', info('patterns')),
+        pat.byCategory.length ? bars(pat.byCategory.map(x => ({ label: x.category.replace(/_/g, ' '), value: x.n, frac: x.n / pat.byCategory[0].n }))) : h('div', { class: 'empty' }, 'None yet'),
+        h('h3', {}, 'Recurring concepts'), pat.recurringConcepts.length ? pat.recurringConcepts.map(r => h('div', { class: 'row between' }, h('span', {}, r.name), h('span', { class: 'muted' }, `${r.misses} misses · ${r.resolved} resolved`))) : h('div', { class: 'muted' }, 'None'),
+        h('h3', {}, 'Blind review', info('blind')), h('div', {}, pat.blindReview.reviewed ? `${pat.blindReview.corrected}/${pat.blindReview.reviewed} corrected on blind review` : 'Not used yet')))));
+};
+function missedCard(m) {
+  const cats = new Set(m.categories);
+  const f = (k, label, ph) => h('div', {}, h('label', {}, label), h('textarea', { 'data-k': k, placeholder: ph || '' }, m[k] || ''));
+  const body = h('div', { hidden: true },
+    h('div', { class: 'form' }, h('div', {}, h('label', {}, 'Blind review answer'), h('input', { 'data-k': 'blind_review_answer', value: m.blind_review_answer || '', maxlength: 4 })),
+      h('div', {}, h('label', {}, 'Blind review correct?'), h('select', { 'data-k': 'blind_review_correct' }, h('option', { value: '' }, '—'), h('option', { value: '1', selected: m.blind_review_correct === 1 }, 'Yes'), h('option', { value: '0', selected: m.blind_review_correct === 0 }, 'No')))),
+    f('testing_what', 'What was it testing?'), f('asking_what', 'What was it actually asking?'),
+    f('why_wrong', 'Why was my answer wrong? (required)', 'Passage misread, concept gap, distractor…'), f('path_to_correct', 'What would have led me to the right answer?'),
+    f('corrected_understanding', 'Corrected understanding (required)'), f('takeaway', 'One-line takeaway'),
+    h('label', {}, 'Error types (required, pick all that apply)'),
+    h('div', { class: 'chips' }, META.error_categories.map(c => h('span', { class: 'chip' + (cats.has(c) ? ' on' : ''), role: 'button', tabindex: 0, onclick: e => { cats.has(c) ? cats.delete(c) : cats.add(c); e.target.classList.toggle('on'); } }, c.replace(/_/g, ' ')))),
+    h('div', { class: 'row', style: { marginTop: '12px' } },
+      h('button', { class: 'primary', onclick: async () => {
+        const b = { categories: [...cats] };
+        body.querySelectorAll('[data-k]').forEach(el => { b[el.dataset.k] = el.value; });
+        if (b.blind_review_answer === '') delete b.blind_review_answer; else b.blind_review_correct = b.blind_review_correct === '1';
+        try { const r = await api(`/missed/${m.id}`, { method: 'PUT', body: b }); toast(r.status === 'reviewed' ? 'Diagnosed. Now prove it on a later day.' : 'Saved (needs why-wrong, corrected understanding, and an error type to count as diagnosed)'); go('missed'); } catch (e) { fail(e); } } }, 'Save diagnosis'),
+      h('button', { onclick: () => openTutor(`I missed a ${m.concept_name || 'question'} question. My reasoning: ${m.reasoning || '(not recorded)'}. I chose ${m.my_answer || '?'}, correct was ${m.correct_answer || '?'}. Diagnose my misconception and teach the fix.`, { screen: 'missed', concept_name: m.concept_name }) }, 'Ask tutor')));
+  const st = { open: ['bad', 'To diagnose'], reviewed: ['warn', 'Awaiting proof'], resolved: ['good', 'Resolved'] }[m.status];
+  return h('div', { class: 'card', style: { marginBottom: '10px' } },
+    h('div', { class: 'row between', style: { cursor: 'pointer' }, onclick: () => (body.hidden = !body.hidden) },
+      h('div', {}, h('b', {}, m.concept_name || 'Unassigned concept'), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${m.source}${m.external_id ? ' · ' + m.external_id : ''} · ${fmtDate(m.attempted_at)} · ${m.correct ? 'guessed correct' : `chose ${m.my_answer || '?'}, key ${m.correct_answer || '?'}`} · conf ${m.confidence ?? '—'}`)),
+      h('div', { class: 'row' }, m.categories.map(c => h('span', { class: 'tag' }, c.replace(/_/g, ' '))), h('span', { class: 'tag ' + st[0] }, st[1]))), body);
+}
+
+// ---------- Anki ----------
+VIEWS.anki = async () => {
+  const a = await api('/anki');
+  const syncBtn = h('button', { class: 'primary', onclick: async e => { e.target.disabled = true; e.target.textContent = 'Syncing…';
+    try { const r = await api('/anki/sync', { method: 'POST', body: {} }); toast(`Synced ${r.cards} cards, ${r.new_reviews} new reviews`); go('anki'); }
+    catch (er) { modal('Could not reach Anki', h('p', {}, er.message), h('p', { class: 'muted' }, 'Open Anki desktop with the AnkiConnect add-on (code 2055492159) installed. Ascend talks to it on 127.0.0.1:8765.')); e.target.disabled = false; e.target.textContent = 'Sync now'; } } }, 'Sync now');
+  const front = h('textarea', { placeholder: 'Front: one atomic question' }), back = h('textarea', { placeholder: 'Back: shortest correct answer' });
+  return page('Anki & Retention', 'anki', a.connected ? `Last due count ${a.due_as_of ? 'from ' + new Date(a.due_as_of).toLocaleString() : 'unknown'}` : 'Not synced yet.',
+    h('div', { class: 'row', style: { marginBottom: '16px' } }, syncBtn),
+    h('div', { class: 'grid' },
+      ...[['Due', a.due_today], ['Total cards', a.total], ['Mature', a.mature ?? 0], ['Young', a.young ?? 0], ['Learning', a.learning ?? 0], ['New', a.new_cards ?? 0]].map(([l, v]) => h('div', { class: 'card c2', style: { gridColumn: 'span 2' } }, h('div', { class: 'muted' }, l), h('div', { class: 'stat' }, v ?? 0))),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Retention (30d)'), h('div', { class: 'stat' }, pct(a.retention_30d, 1)), h('div', { class: 'muted' }, `${a.reviews_30d} reviews · ${a.avg_seconds ? a.avg_seconds.toFixed(1) + 's avg' : '—'}`),
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Flashcard retention measures recall of cards, not MCAT application. Compare with Question Lab accuracy.')),
+      h('div', { class: 'card c8' }, h('h2', {}, 'Daily reviews'), lineChart(a.daily.map(d => ({ x: d.d, y: d.n })), { min: 0, label: fmtDate })),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Retention by deck'), bars(a.byDeck.map(d => ({ label: d.deck, value: `${pct(d.retention)} · n=${d.n}`, frac: d.retention || 0 })))),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Leeches (4+ lapses)'), a.leeches.length ? h('table', {}, a.leeches.map(l => h('tr', {}, h('td', {}, l.front), h('td', { class: 'bad' }, l.lapses),
+        h('td', {}, h('button', { class: 'ghost', onclick: () => openTutor(`This Anki card keeps failing (${l.lapses} lapses): "${l.front}". Is the card badly written or is this a real concept gap? Suggest a better card if needed.`, { screen: 'anki' }) }, 'Diagnose'))))) : h('div', { class: 'empty' }, 'None')),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Slowest cards'), a.slow.length ? h('table', {}, a.slow.map(l => h('tr', {}, h('td', {}, l.front), h('td', { class: 'muted' }, `${(l.avg_ms / 1000).toFixed(1)}s`)))) : h('div', { class: 'empty' }, 'Needs 3+ reviews per card'),
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Times over 60 s are capped as idle. Slow is not automatically bad.')),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Add a card'), front, back, h('button', { class: 'primary', style: { marginTop: '8px' }, onclick: async () => {
+        try { const r = await api('/anki/card', { method: 'POST', body: { front: front.value, back: back.value } }); toast(r.added ? 'Added to "MCAT Ascend" deck' : `Not added: ${r.reason}`); } catch (e) { fail(e); } } }, 'Add to Anki'),
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Duplicate-checked. Never overwrites existing notes.'))));
+};
+
+// ---------- Curriculum ----------
+VIEWS.curriculum = async () => {
+  const topics = await api('/curriculum');
+  const q = h('input', { placeholder: 'Filter concepts…', 'aria-label': 'Filter', oninput: () => draw() });
+  const wrap = h('div', {});
+  const draw = () => { const f = q.value.toLowerCase(); wrap.replaceChildren(...topics.map(t => {
+    const cs = t.concepts.filter(c => !f || c.name.toLowerCase().includes(f) || t.name.toLowerCase().includes(f)); if (!cs.length) return '';
+    return h('div', { class: 'card', style: { marginBottom: '12px' } }, h('h2', {}, h('span', { class: 'tag' }, t.id), t.name, h('span', { class: 'tag' }, t.section)),
+      h('table', {}, cs.map(c => h('tr', {}, h('td', {}, c.name), h('td', {}, c.n ? `${c.k}/${c.n}` : h('span', { class: 'faint' }, 'untested')),
+        h('td', {}, c.retrievability != null ? `recall ${pct(c.retrievability)}` : ''),
+        h('td', {}, h('span', { class: 'tag ' + ({ verified: 'good', drafted: 'warn' }[c.verification] || '') }, c.verification === 'outline-only' ? 'no note' : c.verification)),
+        h('td', { style: { textAlign: 'right' } }, h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${c.name} (AAMC ${t.id}). Layer it from ELI5 to MCAT level and end with a retrieval question.`, { screen: 'curriculum', concept_name: c.name }) }, 'Teach'))))));
+  })); };
+  draw();
+  const total = topics.reduce((a, t) => a + t.concepts.length, 0), noted = topics.reduce((a, t) => a + t.concepts.filter(c => c.verification !== 'outline-only').length, 0);
+  return page('Curriculum', 'curriculum', `${topics.length} AAMC content categories · ${total} concepts · ${noted} with vault notes`, q, h('div', { style: { height: '12px' } }), wrap);
+};
+
+// ---------- Exams ----------
+VIEWS.exams = async () => {
+  const t = await api('/exams');
+  const v = id => document.getElementById(id).value;
+  const form = h('form', { class: 'form', onsubmit: async e => { e.preventDefault();
+    try { await api('/exams', { method: 'POST', body: { taken_on: v('e-date'), provider: v('e-prov'), name: v('e-name'), total: v('e-total') || undefined, cp: v('e-cp'), cars: v('e-cars'), bb: v('e-bb'), ps: v('e-ps'), notes: v('e-notes') } });
+      toast('Exam logged'); go('exams'); } catch (er) { fail(er); } } },
+    ...[['e-date', 'Date', 'date'], ['e-prov', 'Provider', 'text', 'AAMC'], ['e-name', 'Exam name', 'text', 'FL 1'], ['e-total', 'Total (auto if sections given)', 'number'], ['e-cp', 'C/P', 'number'], ['e-cars', 'CARS', 'number'], ['e-bb', 'B/B', 'number'], ['e-ps', 'P/S', 'number'], ['e-notes', 'Notes', 'text']]
+      .map(([id, l, type, ph]) => h('div', {}, h('label', { for: id }, l), h('input', { id, type, placeholder: ph || '', value: id === 'e-prov' ? 'AAMC' : null, min: type === 'number' ? (id === 'e-total' ? 472 : 118) : null, max: type === 'number' ? (id === 'e-total' ? 528 : 132) : null }))),
+    h('div', { style: { alignSelf: 'end' } }, h('button', { class: 'primary', type: 'submit' }, 'Log exam')));
+  return page('Full-Length Exams', 'exams', null, h('div', { class: 'grid' },
+    h('div', { class: 'card c12' }, h('h2', {}, 'Trajectory', info('readiness')), lineChart(t.exams.filter(e => e.total).map((e, i) => ({ x: e.taken_on, y: e.total, y2: t.rolling[i]?.avg3 })), { min: 472, max: 528, label: fmtDate })),
+    h('div', { class: 'card c12' }, h('h2', {}, 'Log an exam'), form),
+    h('div', { class: 'card c12' }, t.exams.length ? h('table', {}, h('tr', {}, ['Date', 'Provider', 'Name', 'Total', 'C/P', 'CARS', 'B/B', 'P/S', 'Notes'].map(x => h('th', {}, x))),
+      [...t.exams].reverse().map(e => h('tr', {}, [fmtDate(e.taken_on), e.provider, e.name, e.total, e.cp, e.cars, e.bb, e.ps, e.notes].map(x => h('td', {}, x ?? '—'))))) : h('div', { class: 'empty' }, 'No exams yet.'))));
+};
+
+// ---------- Analytics ----------
+VIEWS.analytics = async () => {
+  const [d, cur] = await Promise.all([api('/dashboard'), api('/curriculum')]);
+  const tested = cur.flatMap(t => t.concepts).filter(c => c.n);
+  return page('Analytics', 'analytics', null, h('div', { class: 'grid' },
+    h('div', { class: 'card c6' }, h('h2', {}, 'Confidence calibration', info('calibration')), d.calibration.length ? h('table', {}, h('tr', {}, h('th', {}, 'Confidence'), h('th', {}, 'Attempts'), h('th', {}, 'Accuracy')),
+      d.calibration.map(c => h('tr', {}, h('td', {}, ['', 'guess', 'unsure', 'fairly sure', 'certain'][c.confidence]), h('td', {}, c.n), h('td', {}, pct(c.accuracy)))))
+      : h('div', { class: 'empty' }, 'Log attempts with confidence.')),
+    h('div', { class: 'card c6' }, h('h2', {}, 'Timing by section'), d.sections.length ? h('table', {}, d.sections.map(s => h('tr', {}, h('td', {}, s.section), h('td', {}, s.avg_sec ? `${Math.round(s.avg_sec)} s avg` : '—'), h('td', {}, `n=${s.n}`)))) : h('div', { class: 'empty' }, 'No data')),
+    h('div', { class: 'card c12' }, h('h2', {}, 'Concept mastery estimates'), tested.length ? h('table', {}, h('tr', {}, ['Concept', 'Record', 'Smoothed acc.', 'Recall est.', 'Confident misses', 'Next review'].map(x => h('th', {}, x))),
+      tested.sort((a, b) => (a.mastery ?? 1) - (b.mastery ?? 1)).map(c => h('tr', {}, h('td', {}, c.name), h('td', {}, `${c.k}/${c.n}`), h('td', {}, pct(c.accuracy_smoothed)), h('td', {}, pct(c.retrievability)), h('td', { class: c.overconfident ? 'bad' : '' }, c.overconfident), h('td', {}, fmtDate(c.due)))))
+      : h('div', { class: 'empty' }, 'Assign concepts when logging attempts to see estimates.'))));
+};
+
+// ---------- Obsidian ----------
+VIEWS.obsidian = async () => {
+  const cov = await api('/vault/coverage');
+  const res = h('div', {});
+  const q = h('input', { placeholder: 'Search your vault…', 'aria-label': 'Search vault', oninput: async () => {
+    if (q.value.length < 2) return res.replaceChildren();
+    const t0 = performance.now(); const hits = await api('/vault/search?q=' + encodeURIComponent(q.value)); const ms = performance.now() - t0;
+    res.replaceChildren(h('div', { class: 'muted', style: { fontSize: '12px', margin: '6px 0' } }, `${hits.length} results · ${Math.round(ms)} ms`), ...hits.map(x => h('div', { class: 'task', style: { gridTemplateColumns: '1fr auto' } },
+      h('div', {}, h('a', { href: '#obsidian', onclick: e => { e.preventDefault(); showNote(x.path); } }, x.title), h('div', { class: 'why' }, x.snippet)), h('span', { class: 'tag' }, x.verification)))); } });
+  return page('Obsidian', 'obsidian', `Vault: ${cov.vault} · ${cov.notes} indexed notes`,
+    h('div', { class: 'row', style: { marginBottom: '14px' } }, h('div', { class: 'grow' }, q), h('button', { onclick: async () => { const r = await api('/vault/reindex', { method: 'POST' }); toast(`${r.indexed} notes, ${r.changed} changed`); go('obsidian'); } }, 'Re-index')),
+    res, h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Knowledge coverage'),
+      h('table', {}, h('tr', {}, ['Category', '', 'Concepts', 'Drafted', 'Verified'].map(x => h('th', {}, x))), cov.topics.map(t => h('tr', {}, h('td', {}, t.topic), h('td', {}, t.name), h('td', {}, t.concepts), h('td', { class: t.drafted ? 'warn' : 'faint' }, t.drafted), h('td', { class: t.verified ? 'good' : 'faint' }, t.verified))))));
+};
+
+// ---------- Videos (not built) ----------
+VIEWS.videos = async () => page('Video Library', null, null, h('div', { class: 'card' }, h('h2', {}, 'Not built yet'),
+  h('p', {}, 'Recommendations will only list videos whose links and timestamps have been verified. That pipeline does not exist yet, so nothing is shown rather than unverified links.'),
+  h('p', { class: 'muted' }, 'Planned in Stage 6. See FEATURE_ROADMAP.md.')));
+
+// ---------- Settings ----------
+VIEWS.settings = async () => {
+  const [p, ai, res] = await Promise.all([api('/profile'), api('/ai'), api('/resources')]);
+  const field = (k, l, type = 'text', extra = {}) => h('div', {}, h('label', { for: 's-' + k }, l), h('input', { id: 's-' + k, type, value: p[k] ?? '', ...extra }));
+  const days = new Set(p.rest_days);
+  const save = async body => { try { PROFILE = await api('/profile', { method: 'PUT', body }); applyTheme(); renderCountdown(); toast('Saved'); } catch (e) { fail(e); } };
+  const val = id => document.getElementById(id).value;
+  const resForm = h('form', { class: 'form', onsubmit: async e => { e.preventDefault(); try { await api('/resources', { method: 'POST', body: { provider: val('r-prov'), name: val('r-name'), kind: val('r-kind'), start_date: val('r-start'), expires_on: val('r-exp'), total_items: val('r-total'), completed_items: val('r-done'), priority: val('r-pri') } }); toast('Resource added'); go('settings'); } catch (er) { fail(er); } } },
+    ...[['r-prov', 'Provider', 'text', 'UWorld'], ['r-name', 'Name', 'text', 'Qbank'], ['r-start', 'Start', 'date'], ['r-exp', 'Expires', 'date'], ['r-total', 'Total items', 'number'], ['r-done', 'Completed', 'number']].map(([id, l, t, ph]) => h('div', {}, h('label', { for: id }, l), h('input', { id, type: t, placeholder: ph || '', min: t === 'number' ? 0 : null }))),
+    h('div', {}, h('label', { for: 'r-kind' }, 'Kind'), h('select', { id: 'r-kind' }, ['qbank', 'full-length', 'content', 'video', 'other'].map(k => h('option', {}, k)))),
+    h('div', {}, h('label', { for: 'r-pri' }, 'Priority'), h('select', { id: 'r-pri' }, [1, 2, 3].map(n => h('option', { value: n, selected: n === 2 }, n)))),
+    h('div', { style: { alignSelf: 'end' } }, h('button', { class: 'primary' }, 'Add resource')));
+  const keyIn = h('input', { type: 'password', placeholder: ai.configured ? `Configured (${ai.source})` : 'sk-ant-…', autocomplete: 'off' });
+  return page('Settings', null, null, h('div', { class: 'grid' },
+    h('div', { class: 'card c6' }, h('h2', {}, 'Profile'), h('div', { class: 'form' }, field('name', 'Name'), field('exam_date', 'Exam date', 'date'), field('target_score', 'Target score', 'number', { min: 472, max: 528 }), field('daily_hours', 'Study hours / day', 'number', { min: 0, max: 16, step: 0.5 })),
+      h('label', {}, 'Rest days'), h('div', { class: 'chips' }, 'Sun Mon Tue Wed Thu Fri Sat'.split(' ').map((d, i) => h('span', { class: 'chip' + (days.has(i) ? ' on' : ''), role: 'button', tabindex: 0, onclick: e => { days.has(i) ? days.delete(i) : days.add(i); e.target.classList.toggle('on'); } }, d))),
+      h('button', { class: 'primary', style: { marginTop: '12px' }, onclick: () => save({ name: val('s-name'), exam_date: val('s-exam_date'), target_score: val('s-target_score') || null, daily_hours: +val('s-daily_hours') || 0, rest_days: [...days] }) }, 'Save profile')),
+    h('div', { class: 'card c6' }, h('h2', {}, 'Appearance'), h('label', {}, 'Theme'),
+      h('div', { class: 'chips' }, ['system', 'light', 'dark'].map(t => h('span', { class: 'chip' + (p.theme === t ? ' on' : ''), role: 'button', tabindex: 0, onclick: () => save({ theme: t }).then(() => go('settings')) }, t))),
+      h('label', { for: 's-accent' }, 'Accent'), h('input', { id: 's-accent', type: 'color', value: p.accent, style: { width: '60px', padding: '2px' }, onchange: e => save({ accent: e.target.value }) }),
+      h('h3', {}, 'Coach'), field('coach_name', 'Coach name'),
+      h('label', {}, 'Coach image (PNG/JPG, under 2 MB)'), h('input', { type: 'file', accept: 'image/png,image/jpeg', onchange: e => { const f = e.target.files[0]; if (!f) return; if (f.size > 2_000_000) return toast('Image too large');
+        const r = new FileReader(); r.onload = () => save({ coach_image: r.result }); r.readAsDataURL(f); } }),
+      h('button', { style: { marginTop: '10px' }, onclick: () => save({ coach_name: val('s-coach_name') }) }, 'Save coach name')),
+    h('div', { class: 'card c12' }, h('h2', {}, 'Resources', info('resources')), resForm,
+      res.length ? h('table', { style: { marginTop: '12px' } }, res.map(r => h('tr', {}, h('td', {}, `${r.provider} · ${r.name}`), h('td', {}, `${r.completed_items}/${r.total_items}`), h('td', {}, r.expires_on || '—'),
+        h('td', {}, h('button', { class: 'ghost', onclick: async () => { if (confirm(`Delete ${r.provider} ${r.name}?`)) { await api('/resources/' + r.id, { method: 'DELETE' }); go('settings'); } } }, 'Delete'))))) : null),
+    h('div', { class: 'card c6' }, h('h2', {}, 'AI'), h('p', { class: 'muted' }, 'Key is stored locally in data/secrets.json (mode 600) or read from ANTHROPIC_API_KEY. It never leaves this machine except to call api.anthropic.com.'),
+      keyIn, h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async () => { try { await api('/ai', { method: 'PUT', body: { anthropic: keyIn.value.trim() } }); toast('Saved'); go('settings'); } catch (e) { fail(e); } } }, 'Save key'),
+        h('button', { onclick: async () => { await api('/ai', { method: 'PUT', body: { anthropic: '' } }); toast('Removed'); go('settings'); } }, 'Remove'))),
+    h('div', { class: 'card c6' }, h('h2', {}, 'Data'), h('p', { class: 'muted' }, 'A backup is made automatically once a day at launch (last 20 kept).'),
+      h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api('/backup', { method: 'POST' }); toast('Backup: ' + r.file); } }, 'Back up now'),
+        h('button', { onclick: async () => { const j = await api('/export'); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })), download: `mcat-ascend-export-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); } }, 'Export JSON'))),
+    h('div', { class: 'card c12' }, h('h2', {}, 'Integrations'), h('table', {},
+      [['Anki (AnkiConnect)', 'Working: read cards and review history, add cards', '#anki'], ['Obsidian vault', 'Working: index, search, read; new notes only', '#obsidian'],
+        ['Chrome extension', 'Not built', null], ['Discord bot', 'Not built', null], ['GitHub updater', 'Not built', null]]
+        .map(([n, s, l]) => h('tr', {}, h('td', {}, n), h('td', { class: s.startsWith('Working') ? 'good' : s.startsWith('Early') ? 'warn' : 'muted' }, s), h('td', {}, l ? h('a', { href: l }, 'Open') : '')))))));
+};
+
+// ---------- Help center ----------
+VIEWS.help = async () => {
+  const q = h('input', { placeholder: 'Search help…', 'aria-label': 'Search help', oninput: () => draw() }), list = h('div', {});
+  const draw = () => { const f = q.value.toLowerCase(); list.replaceChildren(...Object.entries(INFO).filter(([, [t, b]]) => !f || (t + b).toLowerCase().includes(f)).map(([, [t, b]]) => h('div', { class: 'card', style: { marginBottom: '10px' } }, h('h2', {}, t), h('p', { class: 'muted', style: { margin: 0 } }, b)))); };
+  draw();
+  return page('Help Center', null, 'Every metric and feature, explained.', h('div', { class: 'row', style: { marginBottom: '14px' } }, h('div', { class: 'grow' }, q), h('button', { class: 'primary', onclick: () => startTour(0) }, 'Start guided tour')),
+    h('div', { class: 'card', style: { marginBottom: '10px' } }, h('h2', {}, 'Keyboard'), h('p', { class: 'muted', style: { margin: 0 } }, 'Ctrl+/ open tutor · Esc close panels · Enter send in tutor, Shift+Enter newline')), list);
+};
+
+// ---------- Guided tour ----------
+const TOUR = [
+  ['countdown', 'Exam countdown', 'Always visible. Set your exam date and target in Settings.', 'dashboard'],
+  ['nav-missions', 'Daily missions', 'Your plan for today, rebuilt from your data with a reason for every task.', 'dashboard'],
+  ['tutor', 'AI tutor', 'Ask anything from any screen. It knows where you are and what you struggle with.', 'dashboard'],
+  ['nav-questions', 'Question Lab', 'Log every practice question with confidence. This is what makes the system smart.', 'dashboard'],
+  ['nav-missed', 'Missed questions', 'Diagnose misses here. They resolve only when you prove it later.', 'dashboard'],
+  ['nav-anki', 'Anki', 'Sync review history to measure real retention.', 'dashboard'],
+  ['nav-obsidian', 'Obsidian', 'Your permanent knowledge vault, searchable by you and the tutor.', 'dashboard'],
+  ['pomodoro', 'Focus timer', 'Run focus blocks; completed ones count toward your streak.', 'dashboard'],
+  ['nav-settings', 'Settings', 'Exam date, study hours, resources, theme, coach, API key, backups.', 'dashboard'],
+];
+function startTour(i) {
+  const root = $('#tour');
+  const ob = PROFILE.onboarding || {};
+  const end = async (completed) => { root.replaceChildren(); await api('/profile', { method: 'PUT', body: { onboarding: { ...ob, tour: completed ? 'done' : 'skipped', tour_step: i } } }).then(p => (PROFILE = p)).catch(() => {}); };
+  if (i >= TOUR.length) return end(true);
+  const [sel, title, text] = TOUR[i];
+  const target = document.querySelector(`[data-tour="${sel}"]`);
+  if (!target || !target.offsetParent) return startTour(i + 1);
+  const r = target.getBoundingClientRect();
+  const pop = h('div', { class: 'tour-pop', role: 'dialog', 'aria-label': title, style: { top: `${Math.min(innerHeight - 180, Math.max(10, r.top))}px`, left: `${r.right + 316 < innerWidth ? r.right + 14 : Math.max(10, r.left - 314)}px` } },
+    h('div', { class: 'muted', style: { fontSize: '11px' } }, `${i + 1} of ${TOUR.length}`), h('h2', {}, title), h('p', { style: { margin: '0 0 12px' } }, text),
+    h('div', { class: 'row between' }, h('button', { class: 'ghost', onclick: () => end(false) }, 'Skip tour'),
+      h('div', { class: 'row' }, i ? h('button', { onclick: () => startTour(i - 1) }, 'Back') : null, h('button', { class: 'primary', onclick: () => startTour(i + 1) }, i === TOUR.length - 1 ? 'Finish' : 'Next'))));
+  root.replaceChildren(h('div', { class: 'tour-hl', style: { top: `${r.top - 4}px`, left: `${r.left - 4}px`, width: `${r.width + 8}px`, height: `${r.height + 8}px` } }), pop);
+  pop.querySelector('button.primary').focus();
+}
+
+// ---------- Pomodoro ----------
+const pomo = { presets: [[25, 5], [50, 10], [90, 15]], preset: 0, phase: 'idle', end: 0, started: null, interruptions: 0, timer: null };
+function renderPomo() {
+  const el = $('#pomo'), [f, b] = pomo.presets[pomo.preset];
+  const left = pomo.phase === 'idle' ? f * 60 : Math.max(0, Math.round((pomo.end - Date.now()) / 1000));
+  el.replaceChildren(h('div', { class: 'row between' }, h('span', { class: 'muted', style: { fontSize: '12px' } }, pomo.phase === 'break' ? 'Break: stand up, look far away' : pomo.phase === 'focus' ? 'Focus' : 'Focus timer'), info('pomodoro')),
+    h('div', { class: 'time' }, `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`),
+    pomo.phase === 'idle' ? h('div', { class: 'row' }, h('select', { style: { width: 'auto', padding: '4px' }, 'aria-label': 'Interval', onchange: e => { pomo.preset = +e.target.value; renderPomo(); } },
+      pomo.presets.map(([a, c], i) => h('option', { value: i, selected: i === pomo.preset }, `${a}/${c}`))), h('button', { class: 'primary', onclick: startFocus }, 'Start'))
+      : h('div', { class: 'row' }, pomo.phase === 'focus' ? h('button', { onclick: () => { pomo.interruptions++; toast(`Interruption noted (${pomo.interruptions})`); } }, '+ Interrupt') : null, h('button', { onclick: () => stopFocus(false) }, 'Stop')));
+}
+function startFocus() { pomo.phase = 'focus'; pomo.started = new Date().toISOString(); pomo.interruptions = 0; pomo.end = Date.now() + pomo.presets[pomo.preset][0] * 60000; pomo.timer = setInterval(tick, 1000); renderPomo(); }
+async function stopFocus(completed) {
+  clearInterval(pomo.timer);
+  if (pomo.phase === 'focus' && pomo.started) await api('/sessions', { method: 'POST', body: { started_at: pomo.started, ended_at: new Date().toISOString(), kind: 'focus', planned_minutes: pomo.presets[pomo.preset][0], interruptions: pomo.interruptions, completed } }).catch(fail);
+  pomo.phase = 'idle'; pomo.started = null; renderPomo();
+}
+async function tick() {
+  if (Date.now() < pomo.end) return renderPomo();
+  if (pomo.phase === 'focus') { await stopFocus(true); toast('Focus block done. Take the break away from screens.'); pomo.phase = 'break'; pomo.end = Date.now() + pomo.presets[pomo.preset][1] * 60000; pomo.timer = setInterval(tick, 1000); }
+  else { clearInterval(pomo.timer); pomo.phase = 'idle'; toast('Break over'); }
+  renderPomo();
+}
+
+// ---------- theme & boot ----------
+function applyTheme() {
+  const r = document.documentElement;
+  if (PROFILE.theme === 'system') r.removeAttribute('data-theme'); else r.dataset.theme = PROFILE.theme;
+  r.style.setProperty('--accent', PROFILE.accent || '#3b6cf6');
+}
+(async function boot() {
+  try {
+    [PROFILE, META] = await Promise.all([api('/profile'), api('/meta')]);
+    const cur = await api('/curriculum');
+    CONCEPTS = cur.flatMap(t => t.concepts.map(c => ({ ...c, topic_name: t.name })));
+  } catch (e) { $('#main').replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Cannot reach the local engine'), h('p', {}, e.message))); return; }
+  applyTheme(); renderPomo();
+  await go(location.hash.slice(1) || 'dashboard');
+  if (!PROFILE.onboarding?.tour) setTimeout(() => startTour(0), 400);
+})();
