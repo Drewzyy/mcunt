@@ -36,7 +36,7 @@ Chrome extension, Anki add-on, Discord bot, video/audio recommendations, GitHub 
 
 ## Session 1b: Windows release
 - Single-file executable via Node SEA (`scripts/build-sea.mjs`); web UI + starter vault embedded as assets.
-- Packaged app keeps data in `~/MCAT Ascend/data`, seeds `~/MCAT Ascend/vault` on first run, opens the browser.
+- Packaged app is portable: data in `MCAT Ascend Data/` beside the exe (v0.1.1), opens the browser.
 - Vault location settable in-app (Obsidian → Vault location); starter notes added without overwriting.
 - `.github/workflows/release.yml`: on push, builds on windows-latest, smoke-tests the exe, publishes release `v<package.json version>`. Bump the version in package.json to cut a new release.
 - Verified: Linux build runs, serves UI, seeds vault, links vault by path. Windows verified by CI smoke test. Not code-signed (SmartScreen warns).

@@ -46,6 +46,6 @@ jobs:
           body: |
             Download **MCAT-Ascend.exe** below and double-click it. A console window opens and your browser goes to http://127.0.0.1:4317. Keep the window open while studying.
 
-            - Your data is stored in `C:\Users\<you>\MCAT Ascend\data`; updating the exe never touches it.
+            - Portable: data is stored in a `MCAT Ascend Data` folder next to the exe. Put the exe on D: and everything stays on D:. To update, replace only the exe.
             - Link your Obsidian vault: Obsidian screen, Vault location, paste the folder path.
             - Windows SmartScreen will warn because the exe is not code-signed: More info, Run anyway.

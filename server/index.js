@@ -16,6 +16,7 @@ app.server.on('error', e => {
 });
 app.server.listen(port, '127.0.0.1', () => {
   console.log(`MCAT Ascend running at http://127.0.0.1:${port}`);
+  console.log(`Data: ${app.dataDir}`);
   console.log('Keep this window open while you study. Close it to quit.');
   if (IS_SEA && !process.env.ASCEND_NO_BROWSER) {
     const url = `http://127.0.0.1:${port}`;

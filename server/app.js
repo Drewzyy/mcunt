@@ -20,7 +20,13 @@ import { seedVault } from './engine/vault.js';
 export const IS_SEA = (() => { try { return sea.isSea(); } catch { return false; } })();
 const ROOT = IS_SEA ? path.dirname(process.execPath) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Packaged app keeps user data in the home folder so updates never touch it.
-export const DEFAULT_HOME = IS_SEA ? path.join(os.homedir(), 'MCAT Ascend') : ROOT;
+// Portable: the packaged app keeps everything in a folder beside the exe (same drive). ASCEND_HOME overrides.
+export const DEFAULT_HOME = process.env.ASCEND_HOME || (IS_SEA ? portableHome() : ROOT);
+function portableHome() {
+  const dir = path.join(path.dirname(process.execPath), 'MCAT Ascend Data');
+  try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
+  catch { return path.join(os.homedir(), 'MCAT Ascend'); } // exe folder not writable
+}
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
 export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir: vaultArg, dbFile, anki, fetchImpl } = {}) {
