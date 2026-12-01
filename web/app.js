@@ -411,9 +411,20 @@ VIEWS.obsidian = async () => {
       h('div', {}, h('a', { href: '#obsidian', onclick: e => { e.preventDefault(); showNote(x.path); } }, x.title), h('div', { class: 'why' }, x.snippet)), h('span', { class: 'tag' }, x.verification)))); } });
   return page('Obsidian', 'obsidian', `Vault: ${cov.vault} · ${cov.notes} indexed notes`,
     h('div', { class: 'row', style: { marginBottom: '14px' } }, h('div', { class: 'grow' }, q), h('button', { onclick: async () => { const r = await api('/vault/reindex', { method: 'POST' }); toast(`${r.indexed} notes, ${r.changed} changed`); go('obsidian'); } }, 'Re-index')),
-    res, h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Knowledge coverage'),
+    res, vaultPathCard(cov.vault), h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Knowledge coverage'),
       h('table', {}, h('tr', {}, ['Category', '', 'Concepts', 'Drafted', 'Verified'].map(x => h('th', {}, x))), cov.topics.map(t => h('tr', {}, h('td', {}, t.topic), h('td', {}, t.name), h('td', {}, t.concepts), h('td', { class: t.drafted ? 'warn' : 'faint' }, t.drafted), h('td', { class: t.verified ? 'good' : 'faint' }, t.verified))))));
 };
+
+function vaultPathCard(current) {
+  const inp = h('input', { value: current, 'aria-label': 'Vault folder path', placeholder: 'D:\\Obsidian\\MyVault' });
+  const starter = h('input', { type: 'checkbox', checked: true, style: { width: 'auto' } });
+  return h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Vault location'),
+    h('p', { class: 'muted', style: { marginTop: 0 } }, 'Paste the full path of your Obsidian vault folder. Starter notes and templates are added only where no file with that name exists.'),
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, inp), h('button', { class: 'primary', onclick: async () => {
+      try { const r = await api('/vault/path', { method: 'PUT', body: { path: inp.value, add_starter_notes: starter.checked } });
+        toast(`Linked. ${r.indexed} notes indexed, ${r.starter_notes_added} starter files added.`); go('obsidian'); } catch (e) { fail(e); } } }, 'Link vault')),
+    h('label', { class: 'row', style: { gap: '6px' } }, starter, 'Add starter notes and templates'));
+}
 
 // ---------- Videos (not built) ----------
 VIEWS.videos = async () => page('Video Library', null, null, h('div', { class: 'card' }, h('h2', {}, 'Not built yet'),

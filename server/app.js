@@ -12,11 +12,21 @@ import { indexVault, searchVault, readNote, coverage } from './engine/vault.js';
 import { askTutor, routeModel } from './engine/tutor.js';
 import { generateQuestion, listGenerated, revealKey } from './engine/generator.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+import os from 'node:os';
+import * as sea from 'node:sea';
+import { getMeta, setMeta } from './db.js';
+import { seedVault } from './engine/vault.js';
+
+export const IS_SEA = (() => { try { return sea.isSea(); } catch { return false; } })();
+const ROOT = IS_SEA ? path.dirname(process.execPath) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Packaged app keeps user data in the home folder so updates never touch it.
+export const DEFAULT_HOME = IS_SEA ? path.join(os.homedir(), 'MCAT Ascend') : ROOT;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
-export function createApp({ dataDir = path.join(ROOT, 'data'), vaultDir = process.env.ASCEND_VAULT || path.join(ROOT, 'vault'), dbFile, anki, fetchImpl } = {}) {
+export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir: vaultArg, dbFile, anki, fetchImpl } = {}) {
   const db = openDb(dbFile || path.join(dataDir, 'ascend.sqlite'));
+  let vaultDir = vaultArg || process.env.ASCEND_VAULT || getMeta(db, 'vault_path') || path.join(DEFAULT_HOME, 'vault');
+  if (IS_SEA && !fs.existsSync(vaultDir)) seedVault(vaultDir, readSeaVault());
   seedCurriculum(db);
   const token = ensureToken(db);
   const secretsFile = path.join(dataDir, 'secrets.json');
@@ -72,6 +82,15 @@ export function createApp({ dataDir = path.join(ROOT, 'data'), vaultDir = proces
   on('POST', '/api/anki/card', async ({ body }) => addCard(ankiClient, body));
   on('GET', '/api/vault/search', ({ query }) => searchVault(db, query.get('q') || '', 10));
   on('POST', '/api/vault/reindex', () => indexVault(db, vaultDir));
+  on('PUT', '/api/vault/path', ({ body }) => {
+    const p = String(body.path || '').trim().replace(/^"|"$/g, '');
+    if (!p || !path.isAbsolute(p)) err(400, 'give the full folder path, e.g. D:\\Obsidian\\MyVault');
+    if (!fs.existsSync(p) || !fs.statSync(p).isDirectory()) err(400, 'folder not found: ' + p);
+    const added = body.add_starter_notes ? seedVault(p, IS_SEA ? readSeaVault() : readDirFiles(path.join(ROOT, 'vault'))) : 0;
+    vaultDir = p; setMeta(db, 'vault_path', p);
+    db.exec('DELETE FROM vault_note; DELETE FROM vault_fts;');
+    return { vault: p, starter_notes_added: added, ...indexVault(db, vaultDir) };
+  });
   on('GET', '/api/vault/note', ({ query }) => ({ path: query.get('path'), content: readNote(vaultDir, query.get('path')) }));
   on('GET', '/api/vault/coverage', () => ({ vault: vaultDir, notes: db.prepare('SELECT count(*) n FROM vault_note').get().n, topics: coverage(db) }));
   on('GET', '/api/ai', () => ({ configured: !!apiKey(), source: process.env.ANTHROPIC_API_KEY ? 'env' : readSecrets().anthropic ? 'local file' : null,
@@ -136,8 +155,12 @@ export function createApp({ dataDir = path.join(ROOT, 'data'), vaultDir = proces
   function serveStatic(p, res) {
     if (p === '/') p = '/index.html';
     const file = path.resolve(ROOT, 'web', '.' + p);
-    if (!file.startsWith(path.join(ROOT, 'web')) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end('not found'); return; }
-    let data = fs.readFileSync(file);
+    let data;
+    if (IS_SEA) { try { data = Buffer.from(sea.getAsset('web' + path.posix.normalize(p))); } catch { res.writeHead(404).end('not found'); return; } }
+    else {
+      if (!file.startsWith(path.join(ROOT, 'web')) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end('not found'); return; }
+      data = fs.readFileSync(file);
+    }
     if (p === '/index.html') data = data.toString().replace('__ASCEND_TOKEN__', token);
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream',
       'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src https://www.youtube-nocookie.com",
@@ -148,6 +171,18 @@ export function createApp({ dataDir = path.join(ROOT, 'data'), vaultDir = proces
   const server = http.createServer((req, res) => handle(req, res).catch(e => { try { json(res, 500, { error: e.message }); } catch {} }));
   return { server, db, token, vaultDir, dataDir };
 }
+
+function readSeaVault() {
+  try { return JSON.parse(Buffer.from(sea.getAsset('vault.json')).toString()); } catch { return {}; }
+}
+function readDirFiles(dir, base = dir, out = {}) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) readDirFiles(p, base, out); else if (e.name.endsWith('.md')) out[path.relative(base, p).split(path.sep).join('/')] = fs.readFileSync(p, 'utf8');
+  }
+  return out;
+}
+export { readDirFiles };
 
 function json(res, status, obj) { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); }
 function readBody(req) {

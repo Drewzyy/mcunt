@@ -94,3 +94,15 @@ export function coverage(db) {
   return db.prepare(`SELECT t.section, t.id topic, t.name, count(c.id) concepts, sum(c.verification='verified') verified, sum(c.verification='drafted') drafted
     FROM topic t LEFT JOIN concept c ON c.topic_id=t.id GROUP BY t.id ORDER BY t.section, t.id`).all();
 }
+
+/** Copy starter notes into a vault; never overwrites existing files. Returns count added. */
+export function seedVault(vaultDir, files) {
+  let n = 0;
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = path.resolve(vaultDir, rel);
+    if (!abs.startsWith(path.resolve(vaultDir) + path.sep) || fs.existsSync(abs)) continue;
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, content, { flag: 'wx' }); n++;
+  }
+  return n;
+}

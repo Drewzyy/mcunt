@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - run: npm test
+      - run: node --no-warnings scripts/build-sea.mjs
+      - name: Smoke test the exe
+        shell: pwsh
+        run: |
+          $env:ASCEND_NO_BROWSER = "1"; $env:PORT = "4399"
+          $p = Start-Process dist\MCAT-Ascend.exe -PassThru -WindowStyle Hidden
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) { try { $r = Invoke-WebRequest http://127.0.0.1:4399/ -UseBasicParsing; if ($r.Content -match 'MCAT Ascend') { $ok = $true; break } } catch {}; Start-Sleep 1 }
+          Stop-Process $p.Id -Force
+          if (-not $ok) { throw "exe did not serve the app" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MCAT-Ascend-windows
+          path: dist/MCAT-Ascend.exe
+      - if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MCAT-Ascend.exe
+          body: |
+            Download **MCAT-Ascend.exe** below and double-click it. A console window opens and your browser goes to http://127.0.0.1:4317. Keep the window open while studying.
+
+            - Your data is stored in `C:\Users\<you>\MCAT Ascend\data`; updating the exe never touches it.
+            - Link your Obsidian vault: Obsidian screen, Vault location, paste the folder path.
+            - Windows SmartScreen will warn because the exe is not code-signed: More info, Run anyway.

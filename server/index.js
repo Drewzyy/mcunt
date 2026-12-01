@@ -1,5 +1,6 @@
 import path from 'node:path';
-import { createApp } from './app.js';
+import { exec } from 'node:child_process';
+import { createApp, IS_SEA } from './app.js';
 import { backup, getMeta, setMeta } from './db.js';
 
 const port = +process.env.PORT || 4317;
@@ -9,7 +10,15 @@ if (getMeta(app.db, 'last_auto_backup') !== new Date().toISOString().slice(0, 10
   backup(app.db, path.join(app.dataDir, 'backups'));
   setMeta(app.db, 'last_auto_backup', new Date().toISOString().slice(0, 10));
 }
+app.server.on('error', e => {
+  console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. MCAT Ascend may already be running: open http://127.0.0.1:${port}` : e.message);
+  setTimeout(() => process.exit(1), 8000);
+});
 app.server.listen(port, '127.0.0.1', () => {
   console.log(`MCAT Ascend running at http://127.0.0.1:${port}`);
-  console.log(`Vault: ${app.vaultDir}`);
+  console.log('Keep this window open while you study. Close it to quit.');
+  if (IS_SEA && !process.env.ASCEND_NO_BROWSER) {
+    const url = `http://127.0.0.1:${port}`;
+    exec(process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open ${url}` : `xdg-open ${url}`);
+  }
 });
