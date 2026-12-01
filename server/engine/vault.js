@@ -106,3 +106,32 @@ export function seedVault(vaultDir, files) {
   }
   return n;
 }
+
+/** Guess curriculum concepts for a block of page text: exact concept-name mentions, plus vault notes that match. */
+export function guessConcepts(db, text, limit = 3) {
+  const t = String(text || '').toLowerCase().slice(0, 8000);
+  if (t.length < 20) return [];
+  const score = new Map();
+  const add = (id, s) => score.set(id, (score.get(id) || 0) + s);
+  const stem = w => w.replace(/(ations?|ions?|ors?|ers?|ing|ed|ies|es|s|ic|al)$/, '').slice(0, 6);
+  const STOP = new Set(['and', 'the', 'of', 'to', 'in', 'its', 'their', 'with', 'from', 'for', 'system', 'systems', 'structure', 'function', 'types', 'basic']);
+  const textStems = new Set((t.match(/[a-z][a-z0-9-]{2,}/g) || []).map(stem));
+  for (const c of db.prepare('SELECT id, name FROM concept').all()) {
+    const n = c.name.toLowerCase().replace(/\s*\(.*?\)/g, '').replace(/[:,]/g, '');
+    if (n.length > 4 && t.includes(n)) { add(c.id, 5); continue; }
+    // the concept's own name words, matched by stem ("inhibitor" ~ "inhibition"): strongest signal short of an exact phrase
+    const words = (n.match(/[a-z][a-z0-9-]{2,}/g) || []).filter(w => !STOP.has(w));
+    if (!words.length) continue;
+    const hit = words.filter(w => textStems.has(stem(w))).length / words.length;
+    if (hit === 1) add(c.id, 3.5 + Math.min(words.length, 3) * 0.3); else if (hit >= 0.5 && words.length >= 2) add(c.id, 1.2 * hit);
+  }
+  const words = (t.match(/[a-z][a-z0-9-]{3,}/g) || []).slice(0, 400);
+  const freq = {}; for (const w of words) freq[w] = (freq[w] || 0) + 1;
+  const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([w]) => w).join(' ');
+  searchVault(db, top, 6).forEach((h, i) => {
+    const c = db.prepare('SELECT id FROM concept WHERE vault_path=?').get(h.path);
+    if (c) add(c.id, 3 - i * 0.4);
+  });
+  return [...score.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit)
+    .map(([id, sc]) => ({ ...db.prepare('SELECT id, name, topic_id FROM concept WHERE id=?').get(id), score: Math.round(sc * 10) / 10 }));
+}

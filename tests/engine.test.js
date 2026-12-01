@@ -193,3 +193,15 @@ test('generator stores verified only when blind verifier agrees; key hidden from
   const list = listGenerated(db);
   assert.equal(list.length, 1); assert.equal(list[0].answer, undefined);
 });
+
+test('concept guess from page text picks the right concept for typical question stems', async () => {
+  const { guessConcepts } = await import('../server/engine/vault.js');
+  const db = fresh();
+  indexVault(db, path.resolve('vault'));
+  const top = t => guessConcepts(db, t)[0]?.id;
+  assert.equal(top('A researcher adds compound X to an enzyme assay. Maximum rate unchanged, half-maximal substrate concentration rises. A competitive inhibitor? A noncompetitive inhibitor?'), 'enzyme-inhibition');
+  assert.equal(top('A lens with focal length 20 cm forms an image of an object placed 30 cm away. Is the image real or virtual?'), 'geometric-optics-mirrors-and-lenses');
+  assert.equal(top('Under operant conditioning, a rat presses a lever more often when the lever press removes a loud noise.'), 'operant-conditioning');
+  assert.equal(top('Glucose is converted to pyruvate yielding net 2 ATP and 2 NADH; hexokinase and phosphofructokinase are regulated.'), 'glycolysis');
+  assert.deepEqual(guessConcepts(db, 'hi'), []);
+});

@@ -15,7 +15,7 @@ import { generateQuestion, listGenerated, revealKey } from './engine/generator.j
 import os from 'node:os';
 import * as sea from 'node:sea';
 import { getMeta, setMeta } from './db.js';
-import { seedVault } from './engine/vault.js';
+import { seedVault, guessConcepts } from './engine/vault.js';
 import { importCommandCenter, importProgress, planToday, planSchedule, setItemDone, COACH_DIR } from './engine/plan.js';
 import { checkForUpdate, stageUpdate } from './engine/updater.js';
 import { importTracker } from './engine/trackerImport.js';
@@ -107,6 +107,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     setTimeout(() => { spawn(process.execPath, [], { detached: true, stdio: 'ignore', env: { ...process.env, ASCEND_RESTARTED: '1' } }).unref(); process.exit(0); }, 300);
     return { restarting: true };
   });
+  on('POST', '/api/concept/guess', ({ body }) => guessConcepts(db, body.text));
   on('GET', '/api/ext/info', () => ({ app: 'MCAT Ascend', version: VERSION }));
   on('GET', '/api/vault/search', ({ query }) => searchVault(db, query.get('q') || '', 10));
   on('POST', '/api/vault/reindex', () => indexVault(db, vaultDir));

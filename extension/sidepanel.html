@@ -26,14 +26,24 @@
       <div class="meter"><i id="todaybar"></i></div>
     </div>
 
-    <!-- page context -->
-    <div class="context">
+    <!-- what the panel sees on the page -->
+    <section class="page" id="page">
       <div class="context-top">
         <span id="site" class="chip">—</span>
-        <button id="grab" class="btn ghost sm" title="Use the text you highlighted on the page">⤓ Use selection</button>
+        <span class="row-gap">
+          <span id="kind" class="kind">Reading page…</span>
+          <button id="reread" class="btn ghost sm" title="Read the page again">↻</button>
+        </span>
       </div>
-      <blockquote id="selection" class="sel empty">Highlight text on the page, then tap <b>Use selection</b>.</blockquote>
-    </div>
+      <div id="detected" class="detected"></div>
+      <div id="actions" class="quick" hidden>
+        <button class="btn sm" data-ask="teach">Teach me this</button>
+        <button class="btn sm" data-ask="wrong" id="whywrong" hidden>Why was I wrong?</button>
+        <button class="btn sm" data-ask="distractors">Break down the choices</button>
+        <button class="btn sm" data-ask="cards">Suggest Anki cards</button>
+      </div>
+      <blockquote id="selection" class="sel" hidden></blockquote>
+    </section>
 
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="card" aria-selected="true">Card</button>
@@ -81,8 +91,8 @@
         <textarea id="ask" placeholder="Why isn't this competitive inhibition?"></textarea>
         <button id="asktutor" class="btn primary" aria-label="Ask">↑</button>
       </div>
-      <label class="check"><input type="checkbox" id="sendsel"> Include highlighted text</label>
-      <p class="hint">Included text is sent to the AI. Only include content you're allowed to share.</p>
+      <label class="check"><input type="checkbox" id="sendpage" checked> Include this page as context</label>
+      <p class="hint">When on, the page text (up to ~12k characters) is sent to the AI with your question. Turn it off for pages you're not allowed to share.</p>
     </section>
 
     <footer class="foot">
@@ -91,6 +101,6 @@
     </footer>
   </main>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="sidepanel.js"></script>
+  <script type="module" src="sidepanel.js"></script>
 </body>
 </html>

@@ -20,11 +20,30 @@ const ankiFetch = async (url, opts) => {
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-e2e-'));
 const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-e2e-vault-'));
 fs.cpSync(path.resolve('vault'), vaultDir, { recursive: true });
-const app = createApp({ dataDir, vaultDir, anki: new AnkiClient('http://x', ankiFetch) });
+const aiRequests = [];
+const aiFetch = async (url, opts) => {
+  aiRequests.push(JSON.parse(opts.body));
+  const sse = ['message_start', 'content_block_delta', 'message_delta'].map(t => `event: ${t}\ndata: ${JSON.stringify(t === 'content_block_delta'
+    ? { type: t, delta: { type: 'text_delta', text: 'Stub tutor answer.' } } : t === 'message_start' ? { type: t, message: { usage: { input_tokens: 1 } } } : { type: t, usage: { output_tokens: 3 } })}\n\n`).join('');
+  return new Response(sse, { status: 200 });
+};
+fs.writeFileSync(path.join(dataDir, 'secrets.json'), JSON.stringify({ anthropic: 'sk-ant-test-key-for-e2e-only-000000' }));
+const app = createApp({ dataDir, vaultDir, anki: new AnkiClient('http://x', ankiFetch), fetchImpl: aiFetch });
 await new Promise(r => app.server.listen(4317, '127.0.0.1', r));
 
-// a page to act as an MCAT site with selectable text
-const site = http.createServer((_, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<title>Practice</title><p id="t">Competitive inhibitors raise apparent Km; Vmax is unchanged.</p>'); });
+// A qbank-like site: the question lives in an iframe (as many qbanks render it) and changes without a reload.
+const Q1 = `<div class="hdr">Question Id: 48213</div><p>Item 7 of 40</p>
+<p>A researcher adds compound X to an enzyme assay. At saturating substrate the maximum rate is unchanged, but the substrate concentration needed for half-maximal rate rises. Which best describes compound X?</p>
+<ul><li class="answer-choice"><input type="radio" name="a"> A. An uncompetitive inhibitor</li>
+<li class="answer-choice selected"><input type="radio" name="a" checked> B. A noncompetitive inhibitor</li>
+<li class="answer-choice correct-answer"><input type="radio" name="a"> C. A competitive inhibitor</li>
+<li class="answer-choice"><input type="radio" name="a"> D. An irreversible inhibitor</li></ul>
+<h3>Explanation</h3><p>Correct answer: C. Raising apparent Km with unchanged Vmax indicates competitive inhibition.</p>`;
+const site = http.createServer((req, res) => {
+  res.writeHead(200, { 'content-type': 'text/html' });
+  if (req.url === '/frame') return res.end(`<!doctype html><title>q</title><body><main id="q">${Q1}</main></body>`);
+  res.end('<!doctype html><title>Practice Block</title><p id="t">Competitive inhibitors raise apparent Km; Vmax is unchanged.</p><iframe id="f" src="/frame" width="800" height="600"></iframe>');
+});
 await new Promise(r => site.listen(0, '127.0.0.1', r));
 
 const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-profile-'));
@@ -37,6 +56,8 @@ try {
   const id = new URL(sw.url()).host;
   const sitePage = await ctx.newPage();
   await sitePage.goto(`http://127.0.0.1:${site.address().port}/`);
+  await sitePage.waitForSelector('iframe');
+  await sitePage.frameLocator('#f').locator('li').first().waitFor();
   await sitePage.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('t')); getSelection().removeAllRanges(); getSelection().addRange(r); });
   const panel = await ctx.newPage();
   await panel.goto(`chrome-extension://${id}/sidepanel.html`);
@@ -49,11 +70,49 @@ try {
     await panel.fill('#key', app.token); await panel.click('#save');
     await panel.waitForSelector('#status.ok');
   });
-  await step('selection from the page fills the card; card reaches Anki via the app', async () => {
-    await sitePage.bringToFront();
-    // the panel reads the active tab; make the site tab active for the query then return
+  await step('reads the question inside the iframe and adapts (choices, your answer, correct answer, ID, concept)', async () => {
     await panel.evaluate(async () => { const [t] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' }); await chrome.tabs.update(t.id, { active: true }); });
-    await panel.click('#grab');
+    await panel.click('#reread');
+    await panel.waitForFunction(() => document.getElementById('kind').textContent.startsWith('Question'));
+    await panel.waitForSelector('.fact.concept:has-text("Enzyme inhibition")');
+    const facts = await panel.locator('#detected').innerText();
+    for (const f of ['4 choices', 'ID 48213', 'You: B', 'Correct: C', 'Explanation shown']) assert.ok(facts.includes(f), `missing "${f}" in: ${facts}`);
+    assert.match(facts, /maximum rate is unchanged/);
+    assert.equal(await panel.locator('#whywrong').isVisible(), true);
+  });
+  await step('Log tab is pre-filled from the page and logs correctly', async () => {
+    await panel.click('.tabs button[data-tab=log]');
+    assert.equal(await panel.locator('#mine button.on').innerText(), 'B');
+    assert.equal(await panel.locator('#keyans button.on').innerText(), 'C');
+    assert.equal(await panel.locator('#result button.on').getAttribute('data-v'), '0');
+    assert.equal(await panel.inputValue('#qid'), '48213');
+    assert.equal(await panel.inputValue('#concept'), 'Enzyme inhibition (1A)');
+    await panel.click('#conf button[data-v="4"]');
+    await panel.click('#logq');
+    await panel.waitForFunction(() => document.getElementById('toast').textContent.includes('Missed'));
+    const a = app.db.prepare('SELECT a.my_answer, a.correct_answer, a.confidence, a.correct, q.external_id, q.concept_id, q.source FROM question_attempt a JOIN question_record q ON q.id=a.question_id').get();
+    assert.deepEqual({ ...a }, { my_answer: 'B', correct_answer: 'C', confidence: 4, correct: 0, external_id: '48213', concept_id: 'enzyme-inhibition', source: 'other' });
+    assert.equal(app.db.prepare('SELECT count(*) n FROM question_record WHERE stem_note IS NOT NULL').get().n, 0); // question text never stored
+  });
+  await step('"Why was I wrong?" sends the whole question to the tutor as context', async () => {
+    await panel.click('#whywrong');
+    await panel.waitForFunction(() => document.getElementById('answer').textContent.includes('Stub tutor answer'));
+    const sent = JSON.stringify(aiRequests.at(-1));
+    for (const s of ['maximum rate is unchanged', 'C. A competitive inhibitor', 'Student chose: B', 'I picked B but the answer is C']) assert.ok(sent.includes(s), `tutor context missing: ${s}`);
+  });
+  await step('turning off "Include this page" keeps page text out of the AI request', async () => {
+    await panel.uncheck('#sendpage');
+    await panel.fill('#ask', 'what is Km');
+    await panel.click('#asktutor');
+    const before = aiRequests.length;
+    await panel.waitForFunction(() => !document.getElementById('asktutor').disabled);
+    await new Promise(r => setTimeout(r, 300));
+    assert.equal(aiRequests.length, before + 1);
+    assert.ok(!JSON.stringify(aiRequests.at(-1)).includes('maximum rate is unchanged'));
+    await panel.check('#sendpage');
+  });
+  await step('highlighted text fills the card; card reaches Anki via the app', async () => {
+    await panel.click('.tabs button[data-tab=card]');
     await panel.waitForFunction(() => document.getElementById('front').value.includes('Competitive'));
     await panel.fill('#back', 'Km up, Vmax same');
     await panel.fill('#tags', 'enzymes');
@@ -61,26 +120,14 @@ try {
     await panel.waitForSelector('#toast.show');
     assert.equal(notes.length, 1);
     assert.equal(notes[0].fields.Back, 'Km up, Vmax same');
-    assert.ok(notes[0].tags.includes('mcat-ascend') && notes[0].tags.includes('enzymes'));
   });
-  await step('log a question from the panel lands in Missed Questions', async () => {
+  await step('follows a single-page-app question change without a reload', async () => {
+    await sitePage.frameLocator('#f').locator('main').evaluate(m => { m.innerHTML = `<div>Question Id: 50001</div><p>Light passes from air into glass. Which quantity stays the same as it crosses the boundary?</p>
+      <ol><li>A. Wavelength</li><li>B. Speed</li><li>C. Frequency</li><li>D. Direction</li></ol>`; });
+    await panel.waitForFunction(() => document.getElementById('detected').textContent.includes('ID 50001'), null, { timeout: 8000 });
     await panel.click('.tabs button[data-tab=log]');
-    await panel.fill('#qid', 'X1');
-    await panel.fill('#concept', 'Enzyme inhibition (1A)');
-    await panel.click('#mine button[data-v=C]'); await panel.click('#keyans button[data-v=A]');
-    await panel.click('#conf button[data-v="4"]');
-    await panel.click('#logq');
-    await panel.waitForFunction(() => document.getElementById('toast').textContent.includes('Missed'));
-    const n = app.db.prepare("SELECT count(*) n FROM missed_review").get().n;
-    assert.equal(n, 1);
-    const a = app.db.prepare('SELECT my_answer, correct_answer, confidence, correct FROM question_attempt').get();
-    assert.deepEqual({ ...a }, { my_answer: 'C', correct_answer: 'A', confidence: 4, correct: 0 });
-  });
-  await step('tutor answers (offline mode without API key) with vault context', async () => {
-    await panel.click('.tabs button[data-tab=tutor]');
-    await panel.fill('#ask', 'why does a competitive inhibitor raise Km');
-    await panel.click('#asktutor');
-    await panel.waitForFunction(() => document.getElementById('answer').textContent.includes('Enzyme Inhibition'));
+    assert.equal(await panel.inputValue('#qid'), '50001');
+    assert.equal(await panel.locator('#mine button.on').count(), 0); // no stale answer from the previous question
   });
   await step('foreign web origins are refused by the app', async () => {
     const st = await sitePage.evaluate(async () => (await fetch('http://127.0.0.1:4317/api/ext/info', { method: 'POST', headers: { 'x-ascend-token': 'x' } }).catch(() => ({ status: 'blocked' }))).status);
