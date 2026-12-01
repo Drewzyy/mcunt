@@ -106,6 +106,16 @@ try {
     await page.waitForSelector('main h1:has-text("Daily Schedule")');
   });
 
+  await step('import question tracker xlsx from Settings', async () => {
+    await page.click('nav >> text=Settings');
+    await page.setInputFiles('input[type=file][accept^=".xlsx"]', path.resolve('tests/fixtures/q-tracker.xlsx'));
+    await page.locator('.card:has-text("Import your question tracker") button:has-text("Import")').click();
+    await page.waitForSelector('text=6 graded questions read');
+    const t = await page.locator('main').innerText();
+    assert.match(t, /Skipped 1 row/); assert.match(t, /Not matched/);
+    await page.screenshot({ path: `${shots}/10-tracker-import.png`, fullPage: true });
+  });
+
   await step('exam logging validates section sums', async () => {
     await page.click('nav >> text=Full-Length Exams');
     await page.fill('#e-date', '2026-11-15'); await page.fill('#e-cp', '127'); await page.fill('#e-cars', '126'); await page.fill('#e-bb', '128'); await page.fill('#e-ps', '129');

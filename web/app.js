@@ -48,6 +48,7 @@ const INFO = {
   obsidian: ['Obsidian vault', 'Markdown notes are the source of truth. Ascend keeps a local search index and re-indexes only changed files. It never overwrites an existing note.'],
   pomodoro: ['Focus timer', 'Completed focus blocks of 20+ minutes count toward your streak and study time. Interruptions are tracked so you can see focus quality.'],
   sync: ['Sync across devices', 'Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: your API key, Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
+  weaktopics: ['Weakest topics', 'Your own topic labels from logged questions (including your imported tracker), merged regardless of capitalization, ranked by accuracy. Needs at least 2 attempts. Unlike Weakest concepts, this works even when a label is too broad to map to one curriculum concept.'],
   analytics: ['Analytics', 'Deeper cuts of the same records: timing, calibration, patterns, and per-concept mastery estimates combining accuracy with modeled recall decay (FSRS).'],
 };
 const info = key => h('button', { class: 'info', 'aria-label': `About ${INFO[key]?.[0]}`, title: 'What is this?', onclick: () => modal(INFO[key][0], h('p', {}, INFO[key][1])) }, 'i');
@@ -162,14 +163,16 @@ VIEWS.dashboard = async () => {
         bars(dash.sections.filter(x => x.section !== '?').map(x => ({ label: SECTION_NAMES[x.section] || x.section, value: `${pct(x.accuracy)} · n=${x.n}`, frac: x.accuracy })))),
       h('div', { class: 'card c6' }, h('h2', {}, 'Weakest concepts', info('weakest')), dash.weakest.length ? h('table', {}, h('tr', {}, h('th', {}, 'Concept'), h('th', {}, 'Record'), h('th', {}, 'Recall est.')),
         dash.weakest.map(w => h('tr', {}, h('td', {}, w.name), h('td', {}, `${w.k}/${w.n}`), h('td', {}, pct(w.retrievability))))) : h('div', { class: 'empty' }, 'Need at least 2 attempts on a concept.')),
-      h('div', { class: 'card c6' }, h('h2', {}, 'Resources', info('resources')), dash.resources.length ? h('table', {}, dash.resources.map(r => h('tr', {},
+      dash.weak_topics.length ? h('div', { class: 'card c6' }, h('h2', {}, 'Weakest topics', info('weaktopics')), h('table', {}, h('tr', {}, h('th', {}, 'Topic (your label)'), h('th', {}, 'Missed'), h('th', {}, 'Correct')),
+        dash.weak_topics.map(w => h('tr', {}, h('td', {}, w.label), h('td', {}, `${w.missed}/${w.n}`), h('td', { class: w.accuracy < 0.5 ? 'bad' : w.accuracy < 0.7 ? 'warn' : '' }, pct(w.accuracy)))))) : null,
+      h('div', { class: 'card c12' }, h('h2', {}, 'Resources', info('resources')), dash.resources.length ? h('table', {}, dash.resources.map(r => h('tr', {},
         h('td', {}, h('div', {}, `${r.provider} · ${r.name}`), h('div', { class: 'bar', style: { marginTop: '6px' } }, h('i', { style: { width: pct(r.completion ?? 0) } }))),
         h('td', { class: r.expired ? 'bad' : r.expiring_soon ? 'warn' : 'muted', style: { whiteSpace: 'nowrap' } }, r.expires_on ? (r.expired ? 'Expired' : `${r.days_left}d left`) : 'No expiry'),
         h('td', { class: 'muted', style: { whiteSpace: 'nowrap' } }, r.per_day_needed ? `${r.per_day_needed}/day` : '')))) : h('div', { class: 'empty' }, 'Add resources in Settings.')),
       h('div', { class: 'card c4' }, h('h2', {}, 'Study activity'), h('div', { class: 'stat' }, Math.round(dash.study_minutes / 60 * 10) / 10, h('small', {}, 'focus hours')),
         h('div', { class: 'muted' }, `${s.xp} XP · ${dash.concepts_tested}/${dash.concepts_total} concepts practiced`)),
       h('div', { class: 'card c4' }, h('h2', {}, 'Open misses', info('missed')), h('div', { class: 'stat' }, dash.open_missed), h('a', { href: '#missed' }, 'Review now')),
-      h('div', { class: 'card c4' }, h('h2', {}, 'Top error types', info('patterns')), dash.patterns.byCategory.length ? bars(dash.patterns.byCategory.slice(0, 4).map(x => ({ label: x.category.replace(/_/g, ' '), value: x.n, frac: x.n / dash.patterns.byCategory[0].n }))) : h('div', { class: 'empty' }, 'No classified errors yet.')),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Top error types', h('span', { class: 'muted', style: { fontSize: '12px', fontWeight: 400, fontFamily: 'Inter' } }, 'last 60 days'), info('patterns')), dash.patterns.byCategory.length ? bars(dash.patterns.byCategory.slice(0, 4).map(x => ({ label: x.category.replace(/_/g, ' '), value: x.n, frac: x.n / dash.patterns.byCategory[0].n }))) : h('div', { class: 'empty' }, 'No classified errors yet.')),
     ));
 };
 function greeting() { const hr = new Date().getHours(); return `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}${PROFILE.name ? ', ' + PROFILE.name : ''}`; }
@@ -544,6 +547,7 @@ VIEWS.settings = async () => {
       res.length ? h('table', { style: { marginTop: '12px' } }, res.map(r => h('tr', {}, h('td', {}, `${r.provider} · ${r.name}`), h('td', {}, `${r.completed_items}/${r.total_items}`), h('td', {}, r.expires_on || '—'),
         h('td', {}, h('button', { class: 'ghost', onclick: async () => { if (confirm(`Delete ${r.provider} ${r.name}?`)) { await api('/resources/' + r.id, { method: 'DELETE' }); go('settings'); } } }, 'Delete'))))) : null),
     importCard(),
+    trackerCard(),
     h('div', { class: 'card c6' }, h('h2', {}, 'Browser extension'),
       h('p', { class: 'muted', style: { marginTop: 0 } }, 'The Chrome extension adds Anki cards, logs questions, and opens the tutor from any MCAT site. Paste this key into the extension once to connect it.'),
       h('div', { class: 'row' }, h('code', { class: 'snippet' }, TOKEN), h('button', { class: 'ghost', onclick: () => navigator.clipboard?.writeText(TOKEN).then(() => toast('Key copied')) }, 'Copy key')),
@@ -570,6 +574,32 @@ function updateInfo() {
       u.status === 'ready' ? h('button', { class: 'primary', onclick: () => api('/restart', { method: 'POST' }).then(() => toast('Restarting…')) }, 'Restart now') : null));
   api('/update').then(draw).catch(() => box.replaceChildren('Unavailable'));
   return box;
+}
+
+function trackerCard() {
+  const file = h('input', { type: 'file', accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const out = h('div', {});
+  return h('div', { class: 'card c12' }, h('h2', {}, 'Import your question tracker'),
+    h('p', { class: 'muted', style: { marginTop: 0 } }, 'Brings in every logged question from your MCAT Q Tracker spreadsheet (Question Review sheet): results, time, your logic, the correct logic, miss category, error and fix. Safe to re-import after you add rows: nothing is duplicated, and diagnoses you edited in the app are never overwritten.'),
+    h('div', { class: 'row' }, file, h('button', { class: 'primary', onclick: async e => {
+      const f = file.files[0]; if (!f) return toast('Choose the .xlsx file first');
+      e.target.disabled = true; e.target.textContent = 'Importing…';
+      try {
+        const bytes = new Uint8Array(await f.arrayBuffer()); let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        const r = await api('/import/tracker', { method: 'POST', body: { data: btoa(bin) } });
+        out.replaceChildren(h('div', { class: 'card', style: { background: 'var(--panel-2)', marginTop: '10px' } }, h('b', {}, 'Import report'), h('ul', {},
+          h('li', {}, `${r.graded} graded questions read: ${r.by_result.Y} correct, ${r.by_result.G} guessed, ${r.by_result.N} incorrect`),
+          h('li', {}, `${r.added} new, ${r.already_present} already in the app`),
+          h('li', {}, `Sources: ${Object.entries(r.by_source).map(([k, v]) => `${k} ${v}`).join(', ')}`),
+          h('li', {}, `${r.misses} misses and shaky answers in Missed Questions; ${r.diagnosed} already diagnosed from your sheet`),
+          h('li', {}, `Matched to a specific concept: ${r.concept_mapped}; to an AAMC category only: ${r.topic_only}. Your topic label is kept on every question.`),
+          r.unmapped.length ? h('li', { class: 'warn' }, `Not matched (too broad or ambiguous): ${r.unmapped.map(u => `${u.label} (${u.n})`).join(', ')}`) : null,
+          r.skipped.length ? h('li', { class: 'warn' }, `Skipped ${r.skipped.length} row(s) with no Y/G/N result: ${r.skipped.slice(0, 8).join('; ')}`) : null,
+          r.time_warnings.length ? h('li', { class: 'warn' }, `Times not read: ${r.time_warnings.join('; ')}`) : null,
+          r.strategies_note ? h('li', {}, `Exam strategies → vault: ${r.strategies_note}`) : null)));
+        toast('Tracker imported');
+      } catch (er) { fail(er); } finally { e.target.disabled = false; e.target.textContent = 'Import'; } } }, 'Import')), out);
 }
 
 function importCard() {

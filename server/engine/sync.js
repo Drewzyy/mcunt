@@ -36,7 +36,7 @@ export function exportSnapshot(db) {
     format: FORMAT, device: dev.id, name: dev.name, exported_at: new Date().toISOString(),
     profile: { ...profile, updated_at: iso(profile.updated_at) },
     resources: all('SELECT uid,provider,name,kind,start_date,expires_on,total_items,completed_items,priority,subjects,created_at,updated_at FROM resource'),
-    questions: all('SELECT uid,source,external_id,concept_id,topic_id,section,question_type,stem_note,created_at,updated_at FROM question_record'),
+    questions: all('SELECT uid,source,external_id,concept_id,topic_id,section,question_type,stem_note,topic_label,created_at,updated_at FROM question_record'),
     attempts: all(`SELECT a.uid, q.uid question_uid, a.attempted_at, a.correct, a.confidence, a.seconds, a.my_answer, a.correct_answer,
       a.blind_review_answer, a.blind_review_correct, a.reasoning, a.updated_at FROM question_attempt a JOIN question_record q ON q.id=a.question_id`),
     missed: missed.map(({ id, attempt_id, resolved_by_attempt, ...m }) => ({ ...m,
@@ -129,8 +129,8 @@ export function mergeSnapshot(db, s) {
       if (!l && q.external_id) l = db.prepare('SELECT id FROM question_record WHERE source=? AND external_id=?').get(q.source, q.external_id);
       if (!l) {
         const okConcept = !q.concept_id || db.prepare('SELECT 1 FROM concept WHERE id=?').get(q.concept_id);
-        l = { id: Number(db.prepare('INSERT INTO question_record(source,external_id,concept_id,topic_id,section,question_type,stem_note,created_at,uid,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-          .run(q.source, q.external_id, okConcept ? q.concept_id : null, q.topic_id, q.section, q.question_type, q.stem_note, q.created_at, q.uid, q.updated_at).lastInsertRowid) };
+        l = { id: Number(db.prepare('INSERT INTO question_record(source,external_id,concept_id,topic_id,section,question_type,stem_note,topic_label,created_at,uid,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+          .run(q.source, q.external_id, okConcept ? q.concept_id : null, q.topic_id, q.section, q.question_type, q.stem_note, q.topic_label ?? null, q.created_at, q.uid, q.updated_at).lastInsertRowid) };
         c.added++;
       }
       qid.set(q.uid, l.id);

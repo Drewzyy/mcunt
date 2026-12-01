@@ -4,7 +4,7 @@ import { nextState, gradeFromAttempt, retrievability, intervalFor } from './fsrs
 
 export const ERROR_CATEGORIES = ['content_gap', 'retrieval_failure', 'conceptual_misunderstanding', 'passage_comprehension',
   'experimental_reasoning', 'data_interpretation', 'mathematics', 'equation_selection', 'unit_conversion', 'misreading',
-  'distractor_selection', 'overthinking', 'timing', 'fatigue', 'carelessness', 'guessing'];
+  'distractor_selection', 'overthinking', 'timing', 'fatigue', 'carelessness', 'guessing', 'logic_reasoning', 'question_comprehension'];
 export const SOURCES = ['aamc', 'uworld', 'blueprint', 'jackwestin', 'khan', 'kaplan', 'princeton', 'generated', 'manual', 'other'];
 
 // Local calendar date: the engine runs on the user's own machine, so "today" is their day, not UTC's.
@@ -186,6 +186,14 @@ export function conceptMastery(db, now = new Date()) {
     return { ...r, accuracy_smoothed: acc, raw_accuracy: r.n ? r.k / r.n : null, retrievability: R,
       mastery: acc == null ? null : acc * (R ?? 1), due_now: r.due ? parseUTC(r.due) <= now : false };
   });
+}
+
+/** Weak topics by the user's own labels (case/space-insensitive), like their tracker's Weak Topic Tracker. Min 2 attempts. */
+export function weakTopics(db, limit = 8) {
+  return db.prepare(`SELECT min(q.topic_label) label, lower(trim(q.topic_label)) k, count(*) n, sum(1 - a.correct) missed, avg(a.correct) accuracy,
+      max(q.topic_id) topic_id FROM question_attempt a JOIN question_record q ON q.id=a.question_id
+    WHERE q.topic_label IS NOT NULL AND lower(trim(q.topic_label)) NOT IN ('', 'n/a', 'na') GROUP BY k HAVING n >= 2
+    ORDER BY accuracy ASC, missed DESC LIMIT ?`).all(limit);
 }
 
 export function sectionSummary(db) {

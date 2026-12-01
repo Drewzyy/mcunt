@@ -1,0 +1,124 @@
+// Imports the user's "MCAT Q Tracker" spreadsheet (Question Review sheet) as real attempts and miss diagnoses.
+// Idempotent and sync-safe: every row gets a deterministic uid, so re-importing (or importing on two devices) never duplicates.
+// Never invents data: Y/N rows have no confidence; G = correct but guessed (confidence 1). No XP for history.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { tx } from '../db.js';
+import { readWorkbook, serialToDate } from './xlsx.js';
+import { mapTopic, normalizeLabel } from './topicMap.js';
+import { rebuildConceptStates } from './services.js';
+
+const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 32);
+const MISS = { content: 'content_gap', logic: 'logic_reasoning', 'logic reasoning': 'logic_reasoning', 'passage comprehension': 'passage_comprehension',
+  'question comprehension': 'question_comprehension', equation: 'equation_selection', time: 'timing', timing: 'timing',
+  'careless silly error': 'carelessness', careless: 'carelessness', 'silly error': 'carelessness', misread: 'misreading', guess: 'guessing' };
+const SUBJ_SECTION = { B: 'BB', BC: 'BB', GC: 'CP', OC: 'CP', P: 'CP', PS: 'PS' };
+function sourceCode(s) {
+  const u = String(s || '').toUpperCase();
+  return /^UW/.test(u) ? 'uworld' : /^BP|BLUEPRINT/.test(u) ? 'blueprint' : /AAMC/.test(u) ? 'aamc' : /^JW|JACK/.test(u) ? 'jackwestin' : /KHAN/.test(u) ? 'khan' : /KAP/.test(u) ? 'kaplan' : 'other';
+}
+const clean = v => v == null ? null : String(v).trim() || null;
+
+export function parseTracker(buf) {
+  const wb = readWorkbook(buf);
+  const rows = wb.sheet('Question Review');
+  if (!rows) throw Object.assign(new Error('no "Question Review" sheet found'), { status: 400 });
+  const head = rows[0].map(h => String(h || '').toUpperCase().replace(/\s+/g, ' ').trim());
+  const col = name => head.findIndex(h => h.startsWith(name));
+  const C = { n: col('#'), date: col('DATE'), source: col('SOURCE'), section: col('SECTION'), q: col('Q #'), subject: col('SUBJECT'), topic: col('TOPIC'),
+    correct: col('CORRECT'), time: col('TIME'), mine: col('MY LOGIC'), key: col('AAMC / UW LOGIC') >= 0 ? col('AAMC / UW LOGIC') : col('AAMC'),
+    miss: col('MISS CATEGORY'), err: col('SPECIFIC ERROR'), fix: col('ACTION'), effSource: col('EFFSOURCE'), effSection: col('EFFSECTION') };
+  for (const k of ['date', 'source', 'topic', 'correct']) if (C[k] < 0) throw Object.assign(new Error(`column "${k}" not found in Question Review`), { status: 400 });
+  const out = [], skipped = [], timeWarnings = [];
+  let date = null, source = null, section = null;
+  const lastQ = {}, block = {};
+  rows.slice(1).forEach((r, i) => {
+    const rowNo = i + 2;
+    if (!r || r.every(v => v == null || v === '')) return;
+    if (r[C.date] != null && r[C.date] !== '') date = typeof r[C.date] === 'number' ? serialToDate(r[C.date], wb.date1904) : clean(r[C.date]);
+    source = clean(C.effSource >= 0 ? r[C.effSource] : null) || clean(r[C.source]) || source;
+    section = clean(C.effSection >= 0 ? r[C.effSection] : null) || clean(r[C.section]) || (clean(r[C.source]) ? null : section);
+    const result = clean(r[C.correct])?.toUpperCase();
+    if (!['Y', 'G', 'N'].includes(result)) { if (clean(r[C.topic]) || clean(r[C.subject])) skipped.push(`row ${rowNo}: no result (Y/G/N)`); return; }
+    if (!date || !source) { skipped.push(`row ${rowNo}: no date or source`); return; }
+    const q = typeof r[C.q] === 'number' ? r[C.q] : null;
+    const bk = `${source}|${date}`;
+    if (q != null) { if (lastQ[bk] != null && q <= lastQ[bk]) block[bk] = (block[bk] || 1) + 1; lastQ[bk] = q; }
+    const b = block[bk] || 1;
+    let seconds = null;
+    if (typeof r[C.time] === 'number') {
+      const total = Math.round(r[C.time] * 86400), h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), s = total % 60;
+      if (s === 0) seconds = h * 60 + m; // typed "1:42" meaning 1 min 42 s; Excel stored it as 1 h 42 min
+      else timeWarnings.push(`row ${rowNo}: time ${h}:${m}:${s} not interpreted`);
+    }
+    const subject = clean(r[C.subject])?.toUpperCase();
+    out.push({ rowNo, date, source, code: sourceCode(source), block: b, q, key: `xlsx|${source}|${date}|b${b}|q${q ?? 'r' + rowNo}`,
+      section: section || SUBJ_SECTION[subject] || (/CARS/i.test(source) ? 'CARS' : null), subject, topic: clean(r[C.topic]),
+      result, seconds, mine: clean(r[C.mine]), keyLogic: clean(r[C.key]), miss: clean(r[C.miss]), err: clean(r[C.err]), fix: clean(r[C.fix]) });
+  });
+  let strategies = null;
+  const st = wb.sheet('Exam Strats');
+  if (st) strategies = st.map(r => (r || []).map(c => c == null ? '' : String(c)).filter(Boolean).join(' ')).filter(Boolean);
+  return { rows: out, skipped, timeWarnings, strategies };
+}
+
+export function importTracker(db, buf, { vaultDir } = {}) {
+  const p = parseTracker(buf);
+  const rep = { graded: p.rows.length, added: 0, already_present: 0, concept_mapped: 0, topic_only: 0, unmapped: {}, misses: 0, diagnosed: 0,
+    by_source: {}, by_result: { Y: 0, G: 0, N: 0 }, categories: {}, skipped: p.skipped, time_warnings: p.timeWarnings, strategies_note: null };
+  tx(db, () => {
+    for (const r of p.rows) {
+      rep.by_source[r.source] = (rep.by_source[r.source] || 0) + 1; rep.by_result[r.result]++;
+      const m = r.topic ? mapTopic(r.topic, db) : { topic_id: null, concept_id: null, matched: false };
+      if (m.concept_id) rep.concept_mapped++; else if (m.topic_id) rep.topic_only++;
+      else if (r.topic) { const k = normalizeLabel(r.topic) ? r.topic : '(blank)'; rep.unmapped[k] = (rep.unmapped[k] || 0) + 1; }
+      const section = r.section || (m.topic_id ? db.prepare('SELECT section FROM topic WHERE id=?').get(m.topic_id)?.section : null);
+      const qUid = sha(r.key + '|q'), aUid = sha(r.key + '|a'), mUid = sha(r.key + '|m');
+      const ext = `${r.date} B${r.block} Q${r.q ?? 'r' + r.rowNo}`;
+      let q = db.prepare('SELECT id FROM question_record WHERE uid=?').get(qUid);
+      if (!q) {
+        q = { id: Number(db.prepare(`INSERT INTO question_record(source,external_id,concept_id,topic_id,section,topic_label,stem_note,uid,updated_at)
+          VALUES (?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))`).run(r.code, `${r.source} ${ext}`, m.concept_id, m.topic_id, section, r.topic, null, qUid).lastInsertRowid) };
+      }
+      const at = `${r.date}T12:00:00.000Z`;
+      const existing = db.prepare('SELECT id FROM question_attempt WHERE uid=?').get(aUid);
+      let aid;
+      if (existing) { aid = existing.id; rep.already_present++; }
+      else {
+        aid = Number(db.prepare(`INSERT INTO question_attempt(question_id,attempted_at,correct,confidence,seconds,reasoning,uid,updated_at) VALUES (?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))`)
+          .run(q.id, at, r.result === 'N' ? 0 : 1, r.result === 'G' ? 1 : null, r.seconds, r.mine, aUid).lastInsertRowid);
+        rep.added++;
+      }
+      if (r.result === 'Y' && !r.miss) continue; // correct rows you still tagged with a miss category are shaky: review them too
+      rep.misses++;
+      const cats = (r.miss || '').split(/[,/;]+/).map(x => MISS[normalizeLabel(x)] || MISS[normalizeLabel(r.miss)]).filter(Boolean);
+      for (const c of new Set(cats)) rep.categories[c] = (rep.categories[c] || 0) + 1;
+      let mr = db.prepare('SELECT * FROM missed_review WHERE uid=? OR attempt_id=?').get(mUid, aid);
+      if (!mr) {
+        const id = Number(db.prepare(`INSERT INTO missed_review(attempt_id,uid,updated_at) VALUES (?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))`).run(aid, mUid).lastInsertRowid);
+        mr = db.prepare('SELECT * FROM missed_review WHERE id=?').get(id);
+      }
+      // fill only empty fields: never overwrite a diagnosis edited in the app
+      const why = mr.why_wrong || r.err, fix = mr.corrected_understanding || r.keyLogic, take = mr.takeaway || r.fix;
+      const hasCats = db.prepare('SELECT 1 FROM error_classification WHERE missed_id=?').get(mr.id);
+      if (!hasCats) for (const c of new Set(cats)) db.prepare('INSERT OR IGNORE INTO error_classification VALUES (?,?)').run(mr.id, c);
+      const diagnosed = why && fix && (hasCats || cats.length);
+      const status = mr.status === 'resolved' ? 'resolved' : diagnosed ? 'reviewed' : mr.status;
+      db.prepare('UPDATE missed_review SET why_wrong=?, corrected_understanding=?, takeaway=?, status=?, reviewed_at=coalesce(reviewed_at, CASE WHEN ?=\'reviewed\' THEN ? END) WHERE id=?')
+        .run(why, fix, take, status, status, at, mr.id);
+      if (status === 'reviewed') rep.diagnosed++;
+    }
+    rebuildConceptStates(db);
+  });
+  if (vaultDir && p.strategies?.length) {
+    const rel = 'Question Strategies/My Exam Strategies.md', abs = path.join(vaultDir, rel);
+    if (!fs.existsSync(abs)) {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      fs.writeFileSync(abs, `---\nid: my-exam-strategies\ntitle: My Exam Strategies\nknowledge_type: strategy\nprovenance: personal\nverification: n/a\nsource: MCAT Q Tracker (Exam Strats sheet)\n---\n# My Exam Strategies\n\n${p.strategies.map(l => /^[A-Z][A-Za-z ]{0,30}$/.test(l) ? `\n## ${l}` : `- ${l}`).join('\n')}\n`, { flag: 'wx' });
+      rep.strategies_note = rel;
+    } else rep.strategies_note = 'already exists (left unchanged)';
+  }
+  rep.unmapped = Object.entries(rep.unmapped).map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n);
+  return rep;
+}

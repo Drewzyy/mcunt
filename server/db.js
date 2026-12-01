@@ -288,6 +288,11 @@ export const MIGRATIONS = [
   );
   CREATE INDEX idx_plan_item_date ON plan_item(date, idx);
   `,
+  // 4: keep the user's own topic label from imported trackers (e.g. "Electricity and Magnetism").
+  `
+  ALTER TABLE question_record ADD COLUMN topic_label TEXT;
+  CREATE INDEX idx_question_topic_label ON question_record(topic_label);
+  `,
 ];
 
 export function openDb(file) {

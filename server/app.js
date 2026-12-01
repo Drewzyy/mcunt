@@ -18,6 +18,7 @@ import { getMeta, setMeta } from './db.js';
 import { seedVault } from './engine/vault.js';
 import { importCommandCenter, importProgress, planToday, planSchedule, setItemDone, COACH_DIR } from './engine/plan.js';
 import { checkForUpdate, stageUpdate } from './engine/updater.js';
+import { importTracker } from './engine/trackerImport.js';
 import { spawn } from 'node:child_process';
 import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
@@ -64,6 +65,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     return {
       profile: p, days_to_exam: p.exam_date ? Math.ceil(S.daysBetween(today(), p.exam_date)) : null,
       mission: getMission(db, today()), sections: S.sectionSummary(db), calibration: S.calibration(db),
+      weak_topics: S.weakTopics(db),
       weakest: tested.filter(m => m.n >= 2).sort((a, b) => a.accuracy_smoothed - b.accuracy_smoothed).slice(0, 5),
       concepts_tested: tested.length, concepts_total: mastery.length,
       attempts, study_minutes: Math.round(studyMin.m), resources: S.listResources(db), exams: S.examTrajectory(db),
@@ -124,6 +126,12 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('POST', '/api/plan/import', ({ body }) => {
     if (typeof body.html !== 'string' || body.html.length < 100) err(400, 'choose your Command Center .html file');
     return importCommandCenter(db, body.html, { vaultDir, progressJson: body.progress || null });
+  });
+  on('POST', '/api/import/tracker', ({ body }) => {
+    if (typeof body.data !== 'string' || !body.data) err(400, 'choose your tracker .xlsx file');
+    const buf = Buffer.from(body.data, 'base64');
+    if (buf.length < 100) err(400, 'file is empty');
+    return importTracker(db, buf, { vaultDir });
   });
   on('POST', '/api/plan/progress', ({ body }) => importProgress(db, body.progress));
   on('GET', '/api/plan/today', () => planToday(db, vaultDir));
@@ -266,7 +274,7 @@ function json(res, status, obj) { res.writeHead(status, { 'content-type': 'appli
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > 4_000_000) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > 16_000_000) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { if (!chunks.length) return resolve({}); try { resolve(JSON.parse(Buffer.concat(chunks).toString())); } catch { reject(Object.assign(new Error('invalid JSON'), { status: 400 })); } });
   });
 }
