@@ -16,6 +16,7 @@ import os from 'node:os';
 import * as sea from 'node:sea';
 import { getMeta, setMeta } from './db.js';
 import { seedVault } from './engine/vault.js';
+import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
 export const IS_SEA = (() => { try { return sea.isSea(); } catch { return false; } })();
 const ROOT = IS_SEA ? path.dirname(process.execPath) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,6 +102,13 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/vault/coverage', () => ({ vault: vaultDir, notes: db.prepare('SELECT count(*) n FROM vault_note').get().n, topics: coverage(db) }));
   on('GET', '/api/ai', () => ({ configured: !!apiKey(), source: process.env.ANTHROPIC_API_KEY ? 'env' : readSecrets().anthropic ? 'local file' : null,
     usage: db.prepare("SELECT model, count(*) n, sum(input_tokens) input, sum(output_tokens) output, avg(latency_first_ms) first_ms FROM tutor_message WHERE role='assistant' GROUP BY model").all() }));
+  on('GET', '/api/sync', () => syncStatus(db, vaultDir));
+  on('POST', '/api/sync/now', () => { const imported = importSyncFiles(db, vaultDir, { force: true }); const written = writeSyncFile(db, vaultDir); return { imported, written, ...syncStatus(db, vaultDir) }; });
+  on('PUT', '/api/sync', ({ body }) => {
+    if ('enabled' in body) setMeta(db, 'sync_enabled', body.enabled ? '1' : '0');
+    if (body.device_name != null) { const n = String(body.device_name).trim().slice(0, 40); if (!n) err(400, 'name required'); setMeta(db, 'device_name', n); }
+    sync?.runNow(); return syncStatus(db, vaultDir);
+  });
   on('PUT', '/api/ai', ({ body }) => {
     if (body.anthropic != null && !/^(sk-ant-[\w-]{20,})?$/.test(body.anthropic)) err(400, 'key format not recognised');
     const s = readSecrets(); if (body.anthropic) s.anthropic = body.anthropic; else delete s.anthropic;
@@ -139,6 +147,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     try {
       const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
       const result = await route.fn({ params: route.re.exec(url.pathname).groups || {}, query: url.searchParams, body });
+      if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync')) sync?.markDirty();
       json(res, 200, result ?? null);
     } catch (e) {
       json(res, e.status || (e instanceof S.ValidationError ? 400 : /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500), { error: e.message });
@@ -175,7 +184,10 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   }
 
   const server = http.createServer((req, res) => handle(req, res).catch(e => { try { json(res, 500, { error: e.message }); } catch {} }));
-  return { server, db, token, vaultDir, dataDir };
+  let sync = null;
+  const app = { server, db, token, dataDir, getVaultDir: () => vaultDir, get vaultDir() { return vaultDir; },
+    startSync: opts => (sync = startSyncLoop(app, opts)), stopSync: () => sync?.stop() };
+  return app;
 }
 
 function readSeaVault() {

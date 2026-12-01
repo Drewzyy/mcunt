@@ -40,3 +40,13 @@ Chrome extension, Anki add-on, Discord bot, video/audio recommendations, GitHub 
 - Vault location settable in-app (Obsidian → Vault location); starter notes added without overwriting.
 - `.github/workflows/release.yml`: on push, builds on windows-latest, smoke-tests the exe, publishes release `v<package.json version>`. Bump the version in package.json to cut a new release.
 - Verified: Linux build runs, serves UI, seeds vault, links vault by path. Windows verified by CI smoke test. Not code-signed (SmartScreen warns).
+
+## Session 1c: multi-device sync (v0.2.0)
+- Migration 2: global uids + updated_at on user records, resource tombstones, sync_device table. Pre-migration DB backup taken automatically.
+- `server/engine/sync.js`: each device writes `<vault>/MCAT Ascend Sync/<device>.md` (single writer, so no sync conflicts) and merges others every 20 s and 3 s after any change. Newest edit wins; never-edited profile never overwrites; concept memory rebuilt after merge.
+- UI: Obsidian screen → Sync across devices (device name, Sync now, auto-sync toggle, other devices seen).
+- Not synced: API key, Anki data (per device), mission checkmarks.
+- Tests: 21 unit/integration, 20 e2e, all passing.
+
+### Next: import the user's Command Center HTML
+Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 scheduled tasks Oct 8 → Feb 11) and their coach images. Plan: server-side importer (string-aware literal extraction, no eval), year inference, synced plan items with done_at, coach images stored in the vault (not the public repo), MOODS ported, then visual restyle to their palette with locally bundled OFL fonts. Checkbox progress lives in their browser localStorage, not the file.

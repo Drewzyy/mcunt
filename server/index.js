@@ -14,6 +14,7 @@ app.server.on('error', e => {
   console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. MCAT Ascend may already be running: open http://127.0.0.1:${port}` : e.message);
   setTimeout(() => process.exit(1), 8000);
 });
+app.startSync();
 app.server.listen(port, '127.0.0.1', () => {
   console.log(`MCAT Ascend running at http://127.0.0.1:${port}`);
   console.log(`Data: ${app.dataDir}`);

@@ -207,12 +207,89 @@ export const MIGRATIONS = [
   );
   CREATE TABLE app_meta (key TEXT PRIMARY KEY, value TEXT);
   `,
+  // 2: multi-device sync. Global uids, change timestamps, tombstones.
+  `
+  -- a never-edited profile must lose to any edited one during merge
+  UPDATE user_profile SET updated_at = '1970-01-01T00:00:00.000Z' WHERE updated_at = created_at;
+  ALTER TABLE resource ADD COLUMN uid TEXT;
+  ALTER TABLE resource ADD COLUMN updated_at TEXT;
+  UPDATE resource SET uid = lower(hex(randomblob(16))), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+  CREATE UNIQUE INDEX idx_resource_uid ON resource(uid);
+  CREATE TRIGGER trg_resource_uid AFTER INSERT ON resource WHEN NEW.uid IS NULL OR NEW.updated_at IS NULL BEGIN
+    UPDATE resource SET uid = coalesce(NEW.uid, lower(hex(randomblob(16)))), updated_at = coalesce(NEW.updated_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE rowid = NEW.rowid;
+  END;
+  ALTER TABLE question_record ADD COLUMN uid TEXT;
+  ALTER TABLE question_record ADD COLUMN updated_at TEXT;
+  UPDATE question_record SET uid = lower(hex(randomblob(16))), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+  CREATE UNIQUE INDEX idx_question_record_uid ON question_record(uid);
+  CREATE TRIGGER trg_question_record_uid AFTER INSERT ON question_record WHEN NEW.uid IS NULL OR NEW.updated_at IS NULL BEGIN
+    UPDATE question_record SET uid = coalesce(NEW.uid, lower(hex(randomblob(16)))), updated_at = coalesce(NEW.updated_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE rowid = NEW.rowid;
+  END;
+  ALTER TABLE question_attempt ADD COLUMN uid TEXT;
+  ALTER TABLE question_attempt ADD COLUMN updated_at TEXT;
+  UPDATE question_attempt SET uid = lower(hex(randomblob(16))), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+  CREATE UNIQUE INDEX idx_question_attempt_uid ON question_attempt(uid);
+  CREATE TRIGGER trg_question_attempt_uid AFTER INSERT ON question_attempt WHEN NEW.uid IS NULL OR NEW.updated_at IS NULL BEGIN
+    UPDATE question_attempt SET uid = coalesce(NEW.uid, lower(hex(randomblob(16)))), updated_at = coalesce(NEW.updated_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE rowid = NEW.rowid;
+  END;
+  ALTER TABLE missed_review ADD COLUMN uid TEXT;
+  ALTER TABLE missed_review ADD COLUMN updated_at TEXT;
+  UPDATE missed_review SET uid = lower(hex(randomblob(16))), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+  CREATE UNIQUE INDEX idx_missed_review_uid ON missed_review(uid);
+  CREATE TRIGGER trg_missed_review_uid AFTER INSERT ON missed_review WHEN NEW.uid IS NULL OR NEW.updated_at IS NULL BEGIN
+    UPDATE missed_review SET uid = coalesce(NEW.uid, lower(hex(randomblob(16)))), updated_at = coalesce(NEW.updated_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE rowid = NEW.rowid;
+  END;
+  ALTER TABLE exam ADD COLUMN uid TEXT;
+  ALTER TABLE exam ADD COLUMN updated_at TEXT;
+  UPDATE exam SET uid = lower(hex(randomblob(16))), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+  CREATE UNIQUE INDEX idx_exam_uid ON exam(uid);
+  CREATE TRIGGER trg_exam_uid AFTER INSERT ON exam WHEN NEW.uid IS NULL OR NEW.updated_at IS NULL BEGIN
+    UPDATE exam SET uid = coalesce(NEW.uid, lower(hex(randomblob(16)))), updated_at = coalesce(NEW.updated_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE rowid = NEW.rowid;
+  END;
+  ALTER TABLE study_session ADD COLUMN uid TEXT;
+  ALTER TABLE study_session ADD COLUMN updated_at TEXT;
+  UPDATE study_session SET uid = lower(hex(randomblob(16))), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+  CREATE UNIQUE INDEX idx_study_session_uid ON study_session(uid);
+  CREATE TRIGGER trg_study_session_uid AFTER INSERT ON study_session WHEN NEW.uid IS NULL OR NEW.updated_at IS NULL BEGIN
+    UPDATE study_session SET uid = coalesce(NEW.uid, lower(hex(randomblob(16)))), updated_at = coalesce(NEW.updated_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE rowid = NEW.rowid;
+  END;
+  ALTER TABLE generated_question ADD COLUMN uid TEXT;
+  ALTER TABLE generated_question ADD COLUMN updated_at TEXT;
+  UPDATE generated_question SET uid = lower(hex(randomblob(16))), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now');
+  CREATE UNIQUE INDEX idx_generated_question_uid ON generated_question(uid);
+  CREATE TRIGGER trg_generated_question_uid AFTER INSERT ON generated_question WHEN NEW.uid IS NULL OR NEW.updated_at IS NULL BEGIN
+    UPDATE generated_question SET uid = coalesce(NEW.uid, lower(hex(randomblob(16)))), updated_at = coalesce(NEW.updated_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER trg_resource_touch AFTER UPDATE ON resource WHEN NEW.updated_at IS OLD.updated_at BEGIN
+    UPDATE resource SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER trg_missed_review_touch AFTER UPDATE ON missed_review WHEN NEW.updated_at IS OLD.updated_at BEGIN
+    UPDATE missed_review SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER trg_exam_touch AFTER UPDATE ON exam WHEN NEW.updated_at IS OLD.updated_at BEGIN
+    UPDATE exam SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER trg_user_profile_touch AFTER UPDATE ON user_profile WHEN NEW.updated_at IS OLD.updated_at BEGIN
+    UPDATE user_profile SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TABLE sync_tombstone (uid TEXT PRIMARY KEY, kind TEXT NOT NULL, deleted_at TEXT NOT NULL);
+  CREATE TRIGGER trg_resource_tomb AFTER DELETE ON resource BEGIN
+    INSERT OR REPLACE INTO sync_tombstone VALUES (OLD.uid, 'resource', strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+  END;
+  CREATE TABLE sync_device (device TEXT PRIMARY KEY, name TEXT, file_mtime REAL, last_import TEXT, exported_at TEXT);
+  `,
 ];
 
 export function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+  const existed = file !== ':memory:' && fs.existsSync(file);
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
+  if (existed) {
+    db.exec('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)');
+    const v = db.prepare('SELECT max(version) v FROM schema_version').get()?.v ?? 0;
+    if (v < MIGRATIONS.length) backup(db, path.join(path.dirname(file), 'backups'), `pre-migration-v${v}`); // never migrate without a copy
+  }
   migrate(db);
   return db;
 }

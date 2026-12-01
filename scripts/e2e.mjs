@@ -12,7 +12,9 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = await im
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ascend-e2e-'));
 const shots = path.resolve('screenshots'); fs.mkdirSync(shots, { recursive: true });
-const app = createApp({ dataDir });
+const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ascend-e2e-vault-'));
+fs.cpSync(path.resolve('vault'), vaultDir, { recursive: true });
+const app = createApp({ dataDir, vaultDir });
 await new Promise(r => app.server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${app.server.address().port}`;
 const browser = await chromium.launch();
@@ -120,6 +122,16 @@ try {
     await page.waitForSelector('main a:has-text("Enzyme Inhibition")');
     await page.click('main a:has-text("Enzyme Inhibition")'); await page.waitForSelector('.modal .note-body');
     await page.keyboard.press('Escape');
+  });
+
+  await step('sync writes this device file into the vault', async () => {
+    await page.click('button:has-text("Sync now")');
+    await page.waitForSelector('text=Synced.');
+    const files = fs.readdirSync(path.join(vaultDir, 'MCAT Ascend Sync'));
+    assert.equal(files.filter(f => f.endsWith('.md')).length, 1);
+    const txt = fs.readFileSync(path.join(vaultDir, 'MCAT Ascend Sync', files.find(f => f.endsWith('.md'))), 'utf8');
+    assert.match(txt, /"external_id"|"attempts":\[\{/);
+    await page.screenshot({ path: `${shots}/07-sync.png`, fullPage: true });
   });
 
   await step('tutor without key streams honest offline answer with citations', async () => {

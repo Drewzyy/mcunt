@@ -35,7 +35,7 @@ export function updateProfile(db, b) {
     if (v === '') v = null;
     sets.push(`${k}=?`); vals.push(v);
   }
-  if (sets.length) db.prepare(`UPDATE user_profile SET ${sets.join(',')}, updated_at=datetime('now') WHERE id=1`).run(...vals);
+  if (sets.length) db.prepare(`UPDATE user_profile SET ${sets.join(',')}, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=1`).run(...vals);
   return getProfile(db);
 }
 
@@ -106,6 +106,14 @@ function updateConceptState(db, conceptId, grade, at) {
   db.prepare(`INSERT INTO concept_state(concept_id,stability,difficulty,last_review,due,reps,lapses) VALUES (?,?,?,?,?,1,?)
     ON CONFLICT(concept_id) DO UPDATE SET stability=excluded.stability,difficulty=excluded.difficulty,last_review=excluded.last_review,due=excluded.due,reps=reps+1,lapses=lapses+excluded.lapses`)
     .run(conceptId, n.stability, n.difficulty, at, due, grade === 1 ? 1 : 0);
+}
+
+/** Recompute every concept's memory state from all attempts in time order (needed after merging another device). */
+export function rebuildConceptStates(db) {
+  db.exec('DELETE FROM concept_state');
+  const rows = db.prepare(`SELECT q.concept_id, a.correct, a.confidence, a.attempted_at FROM question_attempt a JOIN question_record q ON q.id=a.question_id
+    WHERE q.concept_id IS NOT NULL ORDER BY a.attempted_at`).all();
+  for (const r of rows) updateConceptState(db, r.concept_id, gradeFromAttempt(r.correct, r.confidence), r.attempted_at);
 }
 
 // A miss is resolved only by a later confident, correct attempt on the same concept at least ~20h after the miss.

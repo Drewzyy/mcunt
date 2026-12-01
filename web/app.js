@@ -47,6 +47,7 @@ const INFO = {
   tutor: ['AI tutor', 'Ask anything from any screen (Ctrl+/). The tutor searches your vault, sees your weak concepts and error patterns, and knows which screen you are on. Simple questions go to a fast model; passage, calculation and multi-step questions escalate. Requires an Anthropic API key in Settings.'],
   obsidian: ['Obsidian vault', 'Markdown notes are the source of truth. Ascend keeps a local search index and re-indexes only changed files. It never overwrites an existing note.'],
   pomodoro: ['Focus timer', 'Completed focus blocks of 20+ minutes count toward your streak and study time. Interruptions are tracked so you can see focus quality.'],
+  sync: ['Sync across devices', 'Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: your API key, Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
   analytics: ['Analytics', 'Deeper cuts of the same records: timing, calibration, patterns, and per-concept mastery estimates combining accuracy with modeled recall decay (FSRS).'],
 };
 const info = key => h('button', { class: 'info', 'aria-label': `About ${INFO[key]?.[0]}`, title: 'What is this?', onclick: () => modal(INFO[key][0], h('p', {}, INFO[key][1])) }, 'i');
@@ -411,9 +412,26 @@ VIEWS.obsidian = async () => {
       h('div', {}, h('a', { href: '#obsidian', onclick: e => { e.preventDefault(); showNote(x.path); } }, x.title), h('div', { class: 'why' }, x.snippet)), h('span', { class: 'tag' }, x.verification)))); } });
   return page('Obsidian', 'obsidian', `Vault: ${cov.vault} · ${cov.notes} indexed notes`,
     h('div', { class: 'row', style: { marginBottom: '14px' } }, h('div', { class: 'grow' }, q), h('button', { onclick: async () => { const r = await api('/vault/reindex', { method: 'POST' }); toast(`${r.indexed} notes, ${r.changed} changed`); go('obsidian'); } }, 'Re-index')),
-    res, vaultPathCard(cov.vault), h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Knowledge coverage'),
+    res, vaultPathCard(cov.vault), await syncCard(), h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Knowledge coverage'),
       h('table', {}, h('tr', {}, ['Category', '', 'Concepts', 'Drafted', 'Verified'].map(x => h('th', {}, x))), cov.topics.map(t => h('tr', {}, h('td', {}, t.topic), h('td', {}, t.name), h('td', {}, t.concepts), h('td', { class: t.drafted ? 'warn' : 'faint' }, t.drafted), h('td', { class: t.verified ? 'good' : 'faint' }, t.verified))))));
 };
+
+async function syncCard() {
+  const st = await api('/sync');
+  const name = h('input', { value: st.device.name, 'aria-label': 'This device name', style: { maxWidth: '220px' } });
+  const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : fmtDate(t); };
+  return h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Sync across devices', info('sync')),
+    h('p', { class: 'muted', style: { marginTop: 0 } }, 'Your study data is saved into the vault folder "MCAT Ascend Sync". Whatever syncs your vault (Obsidian Sync, OneDrive, Google Drive, Dropbox, Syncthing) carries it to your other devices. Point each device at the same vault.'),
+    h('div', { class: 'row' }, h('span', { class: 'muted' }, 'This device'), name,
+      h('button', { onclick: async () => { try { await api('/sync', { method: 'PUT', body: { device_name: name.value } }); toast('Renamed'); } catch (e) { fail(e); } } }, 'Rename'),
+      h('button', { class: 'primary', onclick: async () => { try { const r = await api('/sync/now', { method: 'POST' }); const n = r.imported.reduce((a, x) => a + (x.added || 0) + (x.updated || 0), 0);
+        toast(`Synced. ${n} change${n === 1 ? '' : 's'} from ${r.imported.length} other device${r.imported.length === 1 ? '' : 's'}.`); go('obsidian'); } catch (e) { fail(e); } } }, 'Sync now'),
+      h('label', { class: 'row', style: { gap: '6px', margin: 0 } }, h('input', { type: 'checkbox', checked: st.enabled, style: { width: 'auto' }, onchange: async e => { await api('/sync', { method: 'PUT', body: { enabled: e.target.checked } }); toast(e.target.checked ? 'Auto-sync on' : 'Auto-sync off'); } }), 'Auto-sync')),
+    h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, `Last saved to vault: ${ago(st.last_export)}`),
+    st.last_error ? h('div', { class: 'bad', style: { fontSize: '12px' } }, 'Last error: ' + st.last_error) : null,
+    h('h3', {}, 'Other devices'), st.others.length ? h('table', {}, st.others.map(o => h('tr', {}, h('td', {}, o.name), h('td', { class: 'muted' }, `their last save ${ago(o.exported_at)}`), h('td', { class: 'muted' }, `merged ${ago(o.last_import)}`))))
+      : h('div', { class: 'muted' }, 'None seen yet. Install MCAT Ascend on another device and link it to this same vault.'));
+}
 
 function vaultPathCard(current) {
   const inp = h('input', { value: current, 'aria-label': 'Vault folder path', placeholder: 'D:\\Obsidian\\MyVault' });

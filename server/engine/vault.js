@@ -40,7 +40,7 @@ export function indexVault(db, vaultDir) {
     const get = db.prepare('SELECT hash FROM vault_note WHERE path=?');
     for (const abs of walk(vaultDir)) {
       const rel = path.relative(vaultDir, abs).split(path.sep).join('/');
-      if (rel.startsWith('Templates/')) continue;
+      if (rel.startsWith('Templates/') || rel.startsWith('MCAT Ascend Sync/')) continue;
       seen.add(rel);
       const text = fs.readFileSync(abs, 'utf8');
       const hash = crypto.createHash('sha1').update(text).digest('hex');

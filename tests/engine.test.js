@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openDb } from '../server/db.js';
+import { openDb, MIGRATIONS } from '../server/db.js';
 import { seedCurriculum } from '../server/engine/curriculum.js';
 import * as S from '../server/engine/services.js';
 import { nextState, retrievability, intervalFor, W } from '../server/engine/fsrs.js';
@@ -17,7 +17,7 @@ const fresh = () => { const db = openDb(':memory:'); seedCurriculum(db); return 
 
 test('migrations are idempotent and curriculum covers all AAMC categories', () => {
   const db = fresh();
-  assert.equal(db.prepare('SELECT max(version) v FROM schema_version').get().v, 1);
+  assert.equal(db.prepare('SELECT max(version) v FROM schema_version').get().v, MIGRATIONS.length);
   const ids = db.prepare('SELECT id FROM topic').all().map(r => r.id);
   for (const id of ['1A', '1B', '1C', '1D', '2A', '2B', '2C', '3A', '3B', '4A', '4B', '4C', '4D', '4E', '5A', '5B', '5C', '5D', '5E', '6A', '6B', '6C', '7A', '7B', '7C', '8A', '8B', '8C', '9A', '9B', '10A'])
     assert.ok(ids.includes(id), id);
