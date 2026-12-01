@@ -48,6 +48,8 @@ export function exportSnapshot(db) {
     generated: all(`SELECT g.uid,g.concept_id,g.mode,g.difficulty,g.passage,g.stem,g.choices,g.status,g.verifier_notes,g.created_at,g.updated_at,
       k.answer,k.explanation,k.distractor_notes FROM generated_question g LEFT JOIN generated_answer_key k ON k.question_id=g.id`),
     tombstones: all('SELECT * FROM sync_tombstone'),
+    plan_days: all('SELECT * FROM plan_day'),
+    plan_items: all('SELECT uid,date,idx,label,cat,source_key,done_at,updated_at FROM plan_item'),
   };
 }
 
@@ -166,6 +168,12 @@ export function mergeSnapshot(db, s) {
         .run(g.concept_id, g.mode, g.difficulty, g.passage, g.stem, g.choices, g.status, g.verifier_notes, g.created_at, g.uid, g.updated_at).lastInsertRowid);
       if (g.answer) db.prepare('INSERT INTO generated_answer_key(question_id,answer,explanation,distractor_notes) VALUES (?,?,?,?)').run(id, g.answer, g.explanation, g.distractor_notes);
       c.added++;
+    }
+    for (const d of s.plan_days || []) c.added += db.prepare('INSERT OR IGNORE INTO plan_day(date,dow,type,phase,note) VALUES (?,?,?,?,?)').run(d.date, d.dow, d.type, d.phase, d.note).changes;
+    for (const it of s.plan_items || []) {
+      const l = db.prepare('SELECT updated_at, done_at FROM plan_item WHERE uid=?').get(it.uid);
+      if (!l) { if (db.prepare('SELECT 1 FROM plan_day WHERE date=?').get(it.date)) { db.prepare('INSERT INTO plan_item(uid,date,idx,label,cat,source_key,done_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').run(it.uid, it.date, it.idx, it.label, it.cat, it.source_key, it.done_at, it.updated_at); c.added++; } }
+      else if (newer(it.updated_at, l.updated_at) || (iso(it.updated_at) === iso(l.updated_at) && it.done_at && !l.done_at)) { db.prepare('UPDATE plan_item SET done_at=?, updated_at=? WHERE uid=?').run(it.done_at, it.updated_at, it.uid); c.updated++; }
     }
     if (c.added || c.updated) rebuildConceptStates(db);
   });

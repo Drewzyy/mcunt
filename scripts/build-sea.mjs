@@ -14,7 +14,10 @@ run(npx, ['--yes', 'esbuild@0.24.0', 'server/sea-entry.cjs', '--bundle', '--plat
   '--outfile=dist/ascend.cjs', '--log-level=warning', '--log-override:empty-import-meta=silent']);
 
 const assets = {};
-for (const f of fs.readdirSync('web')) assets['web/' + f] = path.resolve('web', f);
+for (const f of fs.readdirSync('web', { recursive: true })) {
+  const abs = path.resolve('web', f);
+  if (fs.statSync(abs).isFile()) assets['web/' + f.split(path.sep).join('/')] = abs;
+}
 fs.writeFileSync('dist/vault.json', JSON.stringify(readDirFiles(path.resolve('vault'))));
 assets['vault.json'] = path.resolve('dist/vault.json');
 fs.writeFileSync('dist/sea-config.json', JSON.stringify({ main: 'dist/ascend.cjs', output: 'dist/sea-prep.blob', disableExperimentalSEAWarning: true, useCodeCache: false, assets }));

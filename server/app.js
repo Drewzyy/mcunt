@@ -16,6 +16,7 @@ import os from 'node:os';
 import * as sea from 'node:sea';
 import { getMeta, setMeta } from './db.js';
 import { seedVault } from './engine/vault.js';
+import { importCommandCenter, importProgress, planToday, planSchedule, setItemDone, COACH_DIR } from './engine/plan.js';
 import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
 export const IS_SEA = (() => { try { return sea.isSea(); } catch { return false; } })();
@@ -28,7 +29,7 @@ function portableHome() {
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
   catch { return path.join(os.homedir(), 'MCAT Ascend'); } // exe folder not writable
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
 export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir: vaultArg, dbFile, anki, fetchImpl } = {}) {
   const db = openDb(dbFile || path.join(dataDir, 'ascend.sqlite'));
@@ -102,6 +103,14 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/vault/coverage', () => ({ vault: vaultDir, notes: db.prepare('SELECT count(*) n FROM vault_note').get().n, topics: coverage(db) }));
   on('GET', '/api/ai', () => ({ configured: !!apiKey(), source: process.env.ANTHROPIC_API_KEY ? 'env' : readSecrets().anthropic ? 'local file' : null,
     usage: db.prepare("SELECT model, count(*) n, sum(input_tokens) input, sum(output_tokens) output, avg(latency_first_ms) first_ms FROM tutor_message WHERE role='assistant' GROUP BY model").all() }));
+  on('POST', '/api/plan/import', ({ body }) => {
+    if (typeof body.html !== 'string' || body.html.length < 100) err(400, 'choose your Command Center .html file');
+    return importCommandCenter(db, body.html, { vaultDir, progressJson: body.progress || null });
+  });
+  on('POST', '/api/plan/progress', ({ body }) => importProgress(db, body.progress));
+  on('GET', '/api/plan/today', () => planToday(db, vaultDir));
+  on('GET', '/api/plan/schedule', () => planSchedule(db));
+  on('PUT', '/api/plan/item/:id', ({ params, body }) => setItemDone(db, +params.id, !!body.done) || err(404, 'item not found'));
   on('GET', '/api/sync', () => syncStatus(db, vaultDir));
   on('POST', '/api/sync/now', () => { const imported = importSyncFiles(db, vaultDir, { force: true }); const written = writeSyncFile(db, vaultDir); return { imported, written, ...syncStatus(db, vaultDir) }; });
   on('PUT', '/api/sync', ({ body }) => {
@@ -139,6 +148,12 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     const url = new URL(req.url, 'http://localhost');
     const host = (req.headers.host || '').split(':')[0];
     if (!['127.0.0.1', 'localhost'].includes(host)) { res.writeHead(421).end('bad host'); return; } // DNS-rebinding guard
+    const coach = /^\/api\/coach\/(mood-\d{1,2}\.(png|jpeg|gif|webp))$/.exec(url.pathname);
+    if (coach) {
+      const f = path.join(vaultDir, COACH_DIR, coach[1]);
+      if (!fs.existsSync(f)) { res.writeHead(404).end(); return; }
+      res.writeHead(200, { 'content-type': 'image/' + coach[2], 'cache-control': 'max-age=300', 'x-content-type-options': 'nosniff' }); res.end(fs.readFileSync(f)); return;
+    }
     if (!url.pathname.startsWith('/api/')) return serveStatic(url.pathname, res);
     if (req.headers['x-ascend-token'] !== token) return json(res, 401, { error: 'missing or invalid token' });
     const route = routes.find(r => r.method === req.method && r.re.test(url.pathname));

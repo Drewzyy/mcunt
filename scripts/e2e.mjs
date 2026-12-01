@@ -78,7 +78,7 @@ try {
   });
 
   await step('mission has data-driven tasks with reasons and can be checked off', async () => {
-    await page.click('nav >> text=Daily Missions');
+    await page.click('nav >> text=Daily Checklist');
     await page.click('text=Regenerate');
     await page.waitForSelector('text=Mission rebuilt');
     await page.waitForSelector('.task .why');
@@ -87,6 +87,23 @@ try {
     await page.locator('.task input[type=checkbox]').first().check();
     await page.waitForSelector('.task.done');
     await page.screenshot({ path: `${shots}/03-mission.png` });
+  });
+
+  await step('import plan file: checklist, coach mood, schedule', async () => {
+    await page.click('nav >> text=Settings');
+    await page.setInputFiles('input[type=file][accept^=".html"]', path.resolve('tests/fixtures/command-center.html'));
+    await page.click('button:has-text("Import"):not(:has-text("plan"))');
+    await page.waitForSelector('text=Import report');
+    const rep = await page.locator('main').innerText();
+    assert.match(rep, /4 days, 7 plan items/); assert.match(rep, /2 coach images/);
+    assert.doesNotMatch(rep, /Filled in/); // exam date + target were already set by the user
+    assert.match(await page.locator('#countdown').innerText(), /Apr 24/);
+    await page.click('nav >> text=Daily Checklist');
+    await page.waitForSelector('.coach-dock .coach-name:has-text("Turtle")');
+    await page.waitForSelector('.coach-img');
+    await page.screenshot({ path: `${shots}/08-checklist.png`, fullPage: true });
+    await page.click('nav >> text=Daily Schedule');
+    await page.waitForSelector('main h1:has-text("Daily Schedule")');
   });
 
   await step('exam logging validates section sums', async () => {

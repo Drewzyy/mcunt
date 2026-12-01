@@ -278,6 +278,16 @@ export const MIGRATIONS = [
   END;
   CREATE TABLE sync_device (device TEXT PRIMARY KEY, name TEXT, file_mtime REAL, last_import TEXT, exported_at TEXT);
   `,
+  // 3: imported study plan (daily checklist). uid = hash(date, position, label) so every device derives the same ids.
+  `
+  CREATE TABLE plan_day (date TEXT PRIMARY KEY, dow TEXT, type TEXT, phase TEXT, note TEXT);
+  CREATE TABLE plan_item (
+    id INTEGER PRIMARY KEY, uid TEXT UNIQUE NOT NULL, date TEXT NOT NULL REFERENCES plan_day(date) ON DELETE CASCADE,
+    idx INTEGER NOT NULL, label TEXT NOT NULL, cat TEXT, source_key TEXT,
+    done_at TEXT, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX idx_plan_item_date ON plan_item(date, idx);
+  `,
 ];
 
 export function openDb(file) {

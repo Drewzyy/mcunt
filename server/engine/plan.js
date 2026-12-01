@@ -1,0 +1,142 @@
+// The user's imported study plan: daily checklist, rollovers, phases, and the coach mood.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { tx } from '../db.js';
+import { parseCommandCenter } from './planImport.js';
+import { getProfile, updateProfile, today as isoToday, awardXp } from './services.js';
+import { SYNC_DIR } from './sync.js';
+
+export const COACH_DIR = `${SYNC_DIR}/coach`;
+// Unchecked items in these categories carry forward to today (mirrors the original Command Center).
+const ROLLOVER_CATS = new Set(['read', 'anki', 'uworld', 'review']);
+const rolloverEligible = it => ROLLOVER_CATS.has(it.cat) && !(it.cat === 'anki' && /due reviews/i.test(it.label));
+const DEFAULT_MOODS = [
+  { min: 0, text: 'Nothing checked off yet today. Start with the first task.', water: 6 },
+  { min: 0.01, text: 'A few things done, plenty left.', water: 18 },
+  { min: 0.25, text: 'Quarter of today done.', water: 32 },
+  { min: 0.5, text: 'Halfway there.', water: 55 },
+  { min: 0.75, text: 'Almost done with today.', water: 78 },
+  { min: 1, text: 'Today: complete.', water: 100 },
+];
+
+export const itemUid = (date, idx, label) => crypto.createHash('sha1').update(`${date}|${idx}|${label}`).digest('hex').slice(0, 32);
+const legacyKey = (label, idx) => label ? `${label.replace(/\s+/g, '_')}__${idx}` : null; // original page's itemKey()
+
+/** Load parsed plan into the DB. Replaces plan structure but keeps completion state of identical items. */
+export function loadPlan(db, plan) {
+  return tx(db, () => {
+    const keep = new Map(db.prepare('SELECT uid, done_at, updated_at FROM plan_item WHERE done_at IS NOT NULL').all().map(r => [r.uid, r]));
+    db.exec('DELETE FROM plan_item; DELETE FROM plan_day;');
+    const insD = db.prepare('INSERT INTO plan_day(date,dow,type,phase,note) VALUES (?,?,?,?,?)');
+    const insI = db.prepare('INSERT INTO plan_item(uid,date,idx,label,cat,source_key,done_at,updated_at) VALUES (?,?,?,?,?,?,?,coalesce(?, strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\')))');
+    let items = 0;
+    for (const d of plan.days) {
+      insD.run(d.date, d.dow, d.type, d.phase, d.note);
+      d.items.forEach((it, i) => {
+        const uid = itemUid(d.date, i, it.label), k = keep.get(uid);
+        insI.run(uid, d.date, i, it.label, it.cat, legacyKey(d.label, i), k?.done_at ?? null, k?.updated_at ?? null);
+        items++;
+      });
+    }
+    return { days: plan.days.length, items, kept_progress: keep.size };
+  });
+}
+
+/** Full import from the Command Center HTML text. Writes coach images into the vault (not the repo). */
+export function importCommandCenter(db, html, { vaultDir, progressJson } = {}) {
+  const plan = parseCommandCenter(html);
+  // remember the original "Oct 8" labels so legacy checkbox keys can be matched
+  const labels = [...html.matchAll(/"date"\s*:\s*"([A-Z][a-z]{2} \d{1,2})"/g)].map(m => m[1]);
+  if (labels.length === plan.days.length) plan.days.forEach((d, i) => (d.label = labels[i]));
+  const report = { ...loadPlan(db, plan), exam_date: plan.examDate, first_day: plan.days[0].date, last_day: plan.days.at(-1).date, warnings: [...plan.warnings] };
+
+  // profile: only fill fields the user hasn't set
+  const p = getProfile(db), set = {};
+  if (!p.exam_date && plan.examDate) set.exam_date = plan.examDate;
+  if (!p.target_score && /Target\s+528|target[^0-9]{0,20}528/i.test(html)) set.target_score = 528;
+  if (Object.keys(set).length) updateProfile(db, set);
+  report.profile_filled = Object.keys(set);
+
+  // coach images + moods into the vault so every synced device gets them
+  report.coach_images = 0;
+  if (vaultDir && plan.images.length) {
+    const dir = path.join(vaultDir, COACH_DIR);
+    fs.mkdirSync(dir, { recursive: true });
+    plan.images.forEach((im, i) => { fs.writeFileSync(path.join(dir, `mood-${i}.${im.mime.split('/')[1]}`), Buffer.from(im.data, 'base64')); report.coach_images++; });
+    const moods = (plan.moods || DEFAULT_MOODS).map((m, i) => ({ min: +m.min || 0, text: String(m.text || ''), water: +m.water || 0,
+      image: plan.images[i] ? `mood-${i}.${plan.images[i].mime.split('/')[1]}` : null }));
+    fs.writeFileSync(path.join(dir, 'moods.json'), JSON.stringify(moods, null, 1));
+    const name = /([A-Z][a-z]+) is parched/.exec(JSON.stringify(plan.moods || ''))?.[1];
+    if (name && (!p.coach_name || p.coach_name === 'Coach')) updateProfile(db, { coach_name: name });
+  }
+  if (progressJson) report.progress = importProgress(db, progressJson);
+  return report;
+}
+
+/** Import checkmarks exported from the original page's localStorage. */
+export function importProgress(db, json) {
+  let store;
+  try { store = typeof json === 'string' ? JSON.parse(json) : json; } catch { throw Object.assign(new Error('progress is not valid JSON'), { status: 400 }); }
+  const checks = store?.checks;
+  if (!checks || typeof checks !== 'object') throw Object.assign(new Error('no "checks" object found in pasted progress'), { status: 400 });
+  let matched = 0, unmatched = 0;
+  tx(db, () => {
+    const upd = db.prepare("UPDATE plan_item SET done_at = coalesce(done_at, date || 'T23:00:00.000Z'), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE source_key = ?");
+    for (const [k, v] of Object.entries(checks)) if (v) { if (upd.run(k).changes) matched++; else unmatched++; }
+  });
+  const ignored = Object.keys(store).filter(k => k !== 'checks' && store[k] && (Array.isArray(store[k]) ? store[k].length : Object.keys(store[k]).length));
+  return { checks_imported: matched, checks_unmatched: unmatched, not_imported_fields: ignored };
+}
+
+export function setItemDone(db, id, done) {
+  const r = db.prepare("UPDATE plan_item SET done_at = CASE WHEN ? THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").run(done ? 1 : 0, id);
+  if (!r.changes) return null;
+  if (done) awardXp(db, 'mission_task', 3, `plan:${db.prepare('SELECT uid FROM plan_item WHERE id=?').get(id).uid}`);
+  return db.prepare('SELECT * FROM plan_item WHERE id=?').get(id);
+}
+
+/** "Today" = the plan day matching the real date; otherwise the first day not fully done. */
+export function todayIndex(days, items, now = new Date()) {
+  const t = isoToday(now);
+  const exact = days.findIndex(d => d.date === t);
+  if (exact >= 0) return exact;
+  if (days.length && t < days[0].date) return 0;
+  const first = days.findIndex(d => items.filter(i => i.date === d.date).some(i => !i.done_at));
+  return first >= 0 ? first : days.length - 1;
+}
+
+export function readMoods(vaultDir) {
+  try { return JSON.parse(fs.readFileSync(path.join(vaultDir, COACH_DIR, 'moods.json'), 'utf8')); } catch { return null; }
+}
+
+export function planToday(db, vaultDir, now = new Date()) {
+  const days = db.prepare('SELECT * FROM plan_day ORDER BY date').all();
+  if (!days.length) return null;
+  const items = db.prepare('SELECT * FROM plan_item ORDER BY date, idx').all();
+  const ti = todayIndex(days, items, now), day = days[ti];
+  const todays = items.filter(i => i.date === day.date);
+  const rollovers = items.filter(i => i.date < day.date && !i.done_at && rolloverEligible(i)).reverse();
+  const total = todays.length + rollovers.length, done = todays.filter(i => i.done_at).length;
+  const frac = total ? done / total : 0;
+  const moods = readMoods(vaultDir) || DEFAULT_MOODS;
+  const mood = [...moods].reverse().find(m => frac >= m.min) || moods[0];
+  const phases = {};
+  for (const d of days) {
+    const key = d.phase || 'other', its = items.filter(i => i.date === d.date && i.cat !== 'life');
+    const ph = phases[key] ||= { phase: key, label: d.type, start: d.date, end: d.date, total: 0, done: 0 };
+    ph.end = d.date; ph.total += its.length; ph.done += its.filter(i => i.done_at).length;
+    if (key === 'phase1' || key === 'phase2') ph.label = d.type.startsWith('PHASE') ? d.type : ph.label;
+  }
+  const cats = {};
+  for (const i of items) { const c = cats[i.cat] ||= { cat: i.cat, total: 0, done: 0 }; c.total++; if (i.done_at) c.done++; }
+  const remaining = items.filter(i => !i.done_at && i.cat !== 'life').length;
+  return { day, today: todays, rollovers, done, total, frac, mood: { ...mood, image: mood.image ? `/api/coach/${encodeURIComponent(mood.image)}` : null },
+    phases: Object.values(phases).filter(p => p.total), categories: Object.values(cats), remaining, all_total: items.filter(i => i.cat !== 'life').length,
+    is_real_today: day.date === isoToday(now) };
+}
+
+export function planSchedule(db) {
+  const items = db.prepare('SELECT id,date,idx,label,cat,done_at FROM plan_item ORDER BY date, idx').all();
+  return db.prepare('SELECT * FROM plan_day ORDER BY date').all().map(d => ({ ...d, items: items.filter(i => i.date === d.date) }));
+}

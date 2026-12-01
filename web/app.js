@@ -60,7 +60,7 @@ function modal(title, ...body) {
 
 // ---------- routing ----------
 const ROUTES = [
-  ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Missions', '☑'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Question Lab', '?'],
+  ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Checklist', '☑'], ['schedule', 'Daily Schedule', '▦'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Question Lab', '?'],
   ['missed', 'Missed Questions', '✕'], ['anki', 'Anki & Retention', '↻'], ['curriculum', 'Curriculum', '≡'], ['exams', 'Full-Length Exams', '◷'],
   ['videos', 'Video Library', '▶'], ['analytics', 'Analytics', '∿'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
 ];
@@ -118,14 +118,32 @@ function bars(items) {
 // ---------- Dashboard ----------
 VIEWS.dashboard = async () => {
   await api('/mission'); // ensures today's mission exists
-  const dash = await api('/dashboard');
+  const [dash, plan] = await Promise.all([api('/dashboard'), api('/plan/today')]);
   openMissed = dash.open_missed; renderNav();
   const a = dash.attempts, s = dash.streak, ex = dash.exams, anki = dash.anki;
   const latest = ex.exams.filter(e => e.total).at(-1);
   const coach = PROFILE.coach_image ? h('img', { src: PROFILE.coach_image, alt: '' }) : null;
   const nextTask = dash.mission?.tasks.find(t => !t.done);
+  const nextPlan = plan?.today.find(i => !i.done_at);
   return page(greeting(), 'dashboard', null,
-    h('div', { class: 'card', style: { marginBottom: '16px' } }, h('div', { class: 'coach' }, coach,
+    plan ? h('div', { class: 'grid', style: { marginBottom: '16px' } },
+      h('div', { class: 'card', style: { gridColumn: 'span 9' } },
+        h('div', { class: 'row', style: { gap: '28px', alignItems: 'flex-start' } },
+          h('div', {}, h('div', { class: 'stat' }, plan.remaining), h('div', { class: 'muted' }, 'plan tasks remaining')),
+          h('div', {}, h('div', { class: 'stat' }, pct(1 - plan.remaining / plan.all_total)), h('div', { class: 'muted' }, 'of plan complete')),
+          h('div', { class: 'grow' }, h('div', { class: 'muted', style: { fontSize: '12px' } }, 'Next up today'),
+            h('div', { style: { fontWeight: 600 } }, nextPlan ? nextPlan.label : plan.done === plan.total ? 'Today is done.' : 'Clear your rollovers.'),
+            h('a', { href: '#missions' }, 'Open checklist'))),
+        h('h3', {}, 'Phase progress'),
+        h('div', { class: 'phases' }, plan.phases.filter(p => p.phase !== 'exam').map(p => h('div', { class: 'phase-pill' + (plan.day.date >= p.start && plan.day.date <= p.end && p.phase !== 'fl' ? ' current' : '') },
+          h('b', {}, p.phase === 'fl' ? 'Full-lengths' : p.phase === 'taper' ? 'Taper' : p.label), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${fmtDate(p.start)} – ${fmtDate(p.end)} · ${p.done}/${p.total}`),
+          h('div', { class: 'bar', style: { marginTop: '6px' } }, h('i', { style: { width: pct(p.done / p.total) } }))))),
+        h('h3', {}, 'Resource progress'),
+        h('div', { class: 'phases' }, plan.categories.filter(c => !['life', 'fl'].includes(c.cat)).map(c => h('div', { class: 'phase-pill' },
+          h('div', { class: 'stat', style: { fontSize: '22px' } }, `${c.done}/${c.total}`), h('div', { class: 'muted', style: { fontSize: '12px' } }, `${CAT_LABEL[c.cat] || c.cat} tasks`),
+          h('div', { class: 'bar', style: { marginTop: '6px' } }, h('i', { style: { width: pct(c.done / c.total) } })))))),
+      h('div', { style: { gridColumn: 'span 3' } }, coachCard(plan))) : null,
+    h('div', { class: 'card', style: { marginBottom: '16px' } }, h('div', { class: 'coach' }, plan ? null : coach,
       h('div', { class: 'grow' }, h('div', { class: 'muted', style: { fontSize: '12px' } }, `${PROFILE.coach_name || 'Coach'} · highest-value next step`),
         h('div', { style: { fontSize: '16px', fontWeight: 600 } }, nextTask ? nextTask.title : dash.mission?.tasks.length ? 'All tasks done today. Log what you did and rest.' : 'Set your exam date and daily hours in Settings, then log some practice.'),
         nextTask ? h('div', { class: 'why' }, nextTask.reason) : null),
@@ -156,6 +174,53 @@ VIEWS.dashboard = async () => {
 };
 function greeting() { const hr = new Date().getHours(); return `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}${PROFILE.name ? ', ' + PROFILE.name : ''}`; }
 
+// ---------- Imported plan ----------
+const CAT_LABEL = { anki: 'Anki', read: 'Content', uworld: 'UWorld', review: 'Review', cars: 'CARS', fl: 'Full-length', life: 'Life' };
+function coachCard(plan, compact) {
+  const m = plan?.mood;
+  const img = m?.image ? h('img', { src: m.image, alt: `${PROFILE.coach_name || 'Coach'} mood`, class: 'coach-img' }) : PROFILE.coach_image ? h('img', { src: PROFILE.coach_image, alt: '', class: 'coach-img' }) : null;
+  return h('div', { class: 'coach-dock' + (compact ? ' compact' : '') },
+    h('div', { class: 'tank' }, h('div', { class: 'water-fill', style: { height: `${m?.water ?? 0}%` } }), img),
+    h('div', { class: 'coach-name' }, PROFILE.coach_name || 'Coach'),
+    h('div', { class: 'coach-text' }, plan ? `${m.text} (${plan.done}/${plan.total} today)` : 'Import your plan in Settings to give me something to track.'),
+    plan ? h('div', { class: 'bar', style: { marginTop: '8px' } }, h('i', { style: { width: pct(plan.frac) } })) : null);
+}
+function planItemRow(it, from) {
+  return h('label', { class: 'task' + (it.done_at ? ' done' : ''), style: { cursor: 'pointer' } },
+    h('input', { type: 'checkbox', checked: !!it.done_at, onchange: async e => { try { await api(`/plan/item/${it.id}`, { method: 'PUT', body: { done: e.target.checked } }); go(current); } catch (er) { fail(er); } } }),
+    h('div', {}, h('div', { class: 'ttl' }, it.label), from ? h('div', { class: 'why' }, `rolled over from ${fmtDate(from)}`) : null),
+    h('span', { class: 'tag cat-' + it.cat }, CAT_LABEL[it.cat] || it.cat));
+}
+function planSection(plan) {
+  if (!plan) return h('div', { class: 'card', style: { marginBottom: '16px' } }, h('h2', {}, 'Your study plan'),
+    h('p', { class: 'muted' }, 'Import your MCAT Command Center file in Settings to see your day-by-day checklist here.'), h('a', { href: '#settings' }, 'Go to Settings'));
+  const roll = plan.rollovers, MAX = 12;
+  const rollBox = h('div', {});
+  const drawRoll = all => rollBox.replaceChildren(...roll.slice(0, all ? roll.length : MAX).map(i => planItemRow(i, i.date)),
+    roll.length > MAX && !all ? h('button', { class: 'ghost', onclick: () => drawRoll(true) }, `Show all ${roll.length}`) : '');
+  drawRoll(false);
+  return h('div', { class: 'card', style: { marginBottom: '16px' } },
+    h('div', { class: 'row between' }, h('h2', {}, `${fmtDate(plan.day.date)} · ${plan.day.type}`), h('span', { class: 'muted' }, `${plan.done}/${plan.total} done`)),
+    !plan.is_real_today ? h('p', { class: 'warn', style: { marginTop: 0 } }, 'Today is outside your plan dates, so this shows the first unfinished day.') : null,
+    plan.day.note ? h('p', { class: 'muted', style: { marginTop: 0 } }, plan.day.note) : null,
+    plan.today.map(i => planItemRow(i)),
+    roll.length ? h('div', { class: 'rollover' }, h('h3', {}, `⚠ ${roll.length} rolled over from earlier days`), rollBox) : null);
+}
+VIEWS.schedule = async () => {
+  const days = await api('/plan/schedule');
+  if (!days.length) return page('Daily Schedule', null, null, h('div', { class: 'empty' }, 'No plan imported yet. Settings → Import your plan.'));
+  const t = new Date().toISOString().slice(0, 10);
+  const list = days.filter(d => d.date >= t);
+  const showPast = h('button', { class: 'ghost', onclick: () => go('schedule-all') }, 'Show past days');
+  return page('Daily Schedule', null, `${list.length} remaining days of your plan.`, list.length < days.length ? showPast : null, scheduleList(list));
+};
+VIEWS['schedule-all'] = async () => page('Daily Schedule', null, 'Every day of your plan.', scheduleList(await api('/plan/schedule')));
+function scheduleList(days) {
+  return h('div', {}, days.map(d => h('div', { class: 'card', style: { marginBottom: '10px' } },
+    h('div', { class: 'row between' }, h('b', {}, `${d.dow}, ${fmtDate(d.date)}`), h('span', { class: 'tag phase-' + d.phase }, d.type)),
+    h('div', { class: 'chips', style: { marginTop: '8px' } }, d.items.map(i => h('span', { class: 'tag cat-' + i.cat + (i.done_at ? ' good' : ''), title: i.done_at ? 'done' : '' }, (i.done_at ? '✓ ' : '') + i.label))))));
+}
+
 // ---------- Missions ----------
 VIEWS.missions = async () => {
   const m = await api('/mission');
@@ -166,8 +231,10 @@ VIEWS.missions = async () => {
       h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { class: 'tag' }, t.resource), t.question_count ? h('span', { class: 'tag' }, `${t.question_count} items`) : null,
         t.concept_id ? h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${t.title.split(': ')[1] || t.title}. Start with ELI5, then build up.`, { screen: 'mission', detail: t.title }) }, 'Teach me') : null)),
     h('div', { class: 'muted', style: { whiteSpace: 'nowrap' } }, `${t.minutes} min`))) : h('div', { class: 'empty' }, m.summary));
-  return page("Today's mission", 'mission', `${m.summary}${m.tasks.length ? ` · ${done}/${m.tasks.length} done` : ''}`,
-    h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, fmtDate(m.date)), h('button', { onclick: async () => { await api('/mission/regenerate', { method: 'POST' }); toast('Mission rebuilt from latest data'); go('missions'); } }, 'Regenerate')), list));
+  const plan = await api('/plan/today');
+  return page('Daily Checklist', 'mission', plan ? 'Your plan for today, plus adaptive tasks from your performance data.' : m.summary,
+    h('div', { class: 'grid' }, h('div', { class: 'c9', style: { gridColumn: 'span 9' } }, planSection(plan)), h('div', { style: { gridColumn: 'span 3' } }, coachCard(plan))),
+    h('div', { class: 'card' }, h('div', { class: 'row between' }, h('h2', {}, `Adaptive tasks${m.tasks.length ? ` · ${done}/${m.tasks.length}` : ''}`), h('button', { onclick: async () => { await api('/mission/regenerate', { method: 'POST' }); toast('Mission rebuilt from latest data'); go('missions'); } }, 'Regenerate')), list));
 };
 
 // ---------- Tutor ----------
@@ -476,6 +543,7 @@ VIEWS.settings = async () => {
     h('div', { class: 'card c12' }, h('h2', {}, 'Resources', info('resources')), resForm,
       res.length ? h('table', { style: { marginTop: '12px' } }, res.map(r => h('tr', {}, h('td', {}, `${r.provider} · ${r.name}`), h('td', {}, `${r.completed_items}/${r.total_items}`), h('td', {}, r.expires_on || '—'),
         h('td', {}, h('button', { class: 'ghost', onclick: async () => { if (confirm(`Delete ${r.provider} ${r.name}?`)) { await api('/resources/' + r.id, { method: 'DELETE' }); go('settings'); } } }, 'Delete'))))) : null),
+    importCard(),
     h('div', { class: 'card c6' }, h('h2', {}, 'AI'), h('p', { class: 'muted' }, 'Key is stored locally in data/secrets.json (mode 600) or read from ANTHROPIC_API_KEY. It never leaves this machine except to call api.anthropic.com.'),
       keyIn, h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async () => { try { await api('/ai', { method: 'PUT', body: { anthropic: keyIn.value.trim() } }); toast('Saved'); go('settings'); } catch (e) { fail(e); } } }, 'Save key'),
         h('button', { onclick: async () => { await api('/ai', { method: 'PUT', body: { anthropic: '' } }); toast('Removed'); go('settings'); } }, 'Remove'))),
@@ -487,6 +555,36 @@ VIEWS.settings = async () => {
         ['Chrome extension', 'Not built', null], ['Discord bot', 'Not built', null], ['GitHub updater', 'Not built', null]]
         .map(([n, s, l]) => h('tr', {}, h('td', {}, n), h('td', { class: s.startsWith('Working') ? 'good' : s.startsWith('Early') ? 'warn' : 'muted' }, s), h('td', {}, l ? h('a', { href: l }, 'Open') : '')))))));
 };
+
+function importCard() {
+  const file = h('input', { type: 'file', accept: '.html,.htm,text/html' });
+  const prog = h('textarea', { placeholder: 'Optional: paste your saved progress here (see step 2)', style: { minHeight: '48px' } });
+  const out = h('div', {});
+  const snippet = "copy(localStorage.getItem('mcat_feb12_v1'))";
+  const report = r => out.replaceChildren(h('div', { class: 'card', style: { background: 'var(--panel-2)', marginTop: '10px' } }, h('b', {}, 'Import report'),
+    h('ul', {}, r.items != null ? h('li', {}, `${r.days} days, ${r.items} plan items (${fmtDate(r.first_day)} → ${fmtDate(r.last_day)})`) : null,
+      r.kept_progress ? h('li', {}, `${r.kept_progress} existing checkmarks kept`) : null,
+      r.profile_filled?.length ? h('li', {}, `Filled in: ${r.profile_filled.join(', ')} (fields you had already set were left alone)`) : null,
+      r.coach_images != null ? h('li', {}, `${r.coach_images} coach images saved to your vault`) : null,
+      (r.progress || r).checks_imported != null ? h('li', {}, `${(r.progress || r).checks_imported} checkmarks imported, ${(r.progress || r).checks_unmatched} didn't match a plan item`) : null,
+      (r.progress || r).not_imported_fields?.length ? h('li', { class: 'warn' }, `Not imported (not supported yet): ${(r.progress || r).not_imported_fields.join(', ')}`) : null,
+      ...(r.warnings || []).map(w => h('li', { class: 'warn' }, w)))));
+  return h('div', { class: 'card c12' }, h('h2', {}, 'Import your plan'),
+    h('p', { class: 'muted', style: { marginTop: 0 } }, 'Brings in your day-by-day schedule and coach from your MCAT Command Center file. Re-importing keeps checkmarks on unchanged items.'),
+    h('label', {}, '1. Choose your Command Center .html file'), file,
+    h('label', {}, '2. Optional: bring over checkmarks. Open the old file in the browser you used, press F12 → Console, run this, then paste below:'),
+    h('div', { class: 'row' }, h('code', { class: 'snippet' }, snippet), h('button', { class: 'ghost', onclick: () => navigator.clipboard?.writeText(snippet).then(() => toast('Copied')) }, 'Copy')),
+    prog,
+    h('div', { class: 'row', style: { marginTop: '10px' } },
+      h('button', { class: 'primary', onclick: async e => {
+        const f = file.files[0];
+        if (!f) { if (!prog.value.trim()) return toast('Choose the .html file first');
+          try { report(await api('/plan/progress', { method: 'POST', body: { progress: prog.value.trim() } })); } catch (er) { fail(er); } return; }
+        e.target.disabled = true; e.target.textContent = 'Importing…';
+        try { report(await api('/plan/import', { method: 'POST', body: { html: await f.text(), progress: prog.value.trim() || undefined } })); PROFILE = await api('/profile'); renderCountdown(); toast('Plan imported'); }
+        catch (er) { fail(er); } finally { e.target.disabled = false; e.target.textContent = 'Import'; } } }, 'Import')),
+    out);
+}
 
 // ---------- Help center ----------
 VIEWS.help = async () => {
@@ -554,7 +652,7 @@ async function tick() {
 function applyTheme() {
   const r = document.documentElement;
   if (PROFILE.theme === 'system') r.removeAttribute('data-theme'); else r.dataset.theme = PROFILE.theme;
-  r.style.setProperty('--accent', PROFILE.accent || '#3b6cf6');
+  if (PROFILE.accent && !['#5e8bff', '#3b6cf6'].includes(PROFILE.accent.toLowerCase())) r.style.setProperty('--accent', PROFILE.accent); else r.style.removeProperty('--accent');
 }
 (async function boot() {
   try {

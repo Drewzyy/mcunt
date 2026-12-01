@@ -50,3 +50,13 @@ Chrome extension, Anki add-on, Discord bot, video/audio recommendations, GitHub 
 
 ### Next: import the user's Command Center HTML
 Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 scheduled tasks Oct 8 → Feb 11) and their coach images. Plan: server-side importer (string-aware literal extraction, no eval), year inference, synced plan items with done_at, coach images stored in the vault (not the public repo), MOODS ported, then visual restyle to their palette with locally bundled OFL fonts. Checkbox progress lives in their browser localStorage, not the file.
+
+## Session 1d: Command Center import + restyle (v0.3.0)
+- `server/engine/planImport.js`: safe extraction of `const DATA/SQUIRTLE_IMGS/MOODS` literals (string-aware bracket matcher, JS-literal parser, never eval). Year inference from "Oct 8"-style dates, bounded by the exam date in the page title.
+- Migration 3: `plan_day`, `plan_item` (uid = sha1(date|idx|label), so devices importing the same file converge). Plan + checkmarks included in vault sync.
+- `server/engine/plan.js`: daily checklist, rollovers (read/anki/uworld/review, excluding Anki due reviews, mirroring the original), phase and category progress, coach mood from real completion. Progress import from the original page's localStorage (`checks` keys like `Oct_8__3`); unsupported fields are reported, not dropped silently.
+- Coach images + moods are written to `<vault>/MCAT Ascend Sync/coach/`. They never enter the public repo; tests use a synthetic fixture (`tests/fixtures/command-center.html`).
+- UI: Daily Checklist (plan + rollovers + coach tank) above adaptive tasks; Daily Schedule page; dashboard plan/phase/resource progress; Settings → Import your plan.
+- Restyle to the Command Center "water" palette with Baloo 2 + Inter bundled locally (OFL, web/fonts). Light mode is a separate daylight palette.
+- Verified against the user's real file in a scratch instance: 128 days, 849 items, phases match the original (Phase 1 = 438), 6 coach images.
+- Not imported yet from the original's localStorage: scores, weak topics, FL reviews, cross-exam misses (reported to the user on import).
