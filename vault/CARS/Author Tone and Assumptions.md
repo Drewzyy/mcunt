@@ -20,7 +20,7 @@ Tone is how the author *feels* about the subject, shown by word choice. An assum
 Reasoning Within the Text includes recognizing the author's attitude and the unstated premises. Attitude is inferred from diction (loaded verbs, adjectives, hedges), not from explicit announcement. Assumptions are found by asking: "What would have to be true for this evidence to support this conclusion?"
 
 ## MCAT-level detail
-Tone ladder (typical MCAT answers are moderate): admiring, approving, neutral/objective, ambivalent, skeptical, critical, dismissive, scornful. Most passages by scholars are measured: "cautiously optimistic", "qualified approval", "respectful skepticism". Extremes ("outraged", "worshipful") are rarely right unless the text is plainly emotive.
+Tone ladder (test-prep folklore holds that correct tone answers are usually moderate; this is unconfirmed by AAMC): admiring, approving, neutral/objective, ambivalent, skeptical, critical, dismissive, scornful. Most passages by scholars are measured: "cautiously optimistic", "qualified approval", "respectful skepticism". Extremes ("outraged", "worshipful") are, per the same folklore, rarely right unless the text is plainly emotive.
 
 Assumption test (negation test): negate the candidate assumption; if the argument collapses, it was necessary. Distinguish **assumption** (unstated, needed) from **stated premise** and from **implication** (what follows).
 

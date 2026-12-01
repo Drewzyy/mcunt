@@ -24,10 +24,10 @@ Data-based and statistical reasoning means reading tables and graphs, computing 
 **Spread:** range; standard deviation (SD, typical distance from the mean); variance = SD^2. Standard error of the mean SEM = SD / sqrt(n); it shrinks as n grows, SD does not.
 **Normal distribution:** symmetric, mean = median = mode. About 68% within 1 SD, 95% within 2 SD (1.96 exactly), 99.7% within 3 SD.
 **Correlation:** Pearson r from -1 to +1; sign gives direction, magnitude gives strength; r^2 is the fraction of variance explained. r near 0 means no linear relationship (a curved one may still exist). Correlation does not prove causation: reverse causation and confounding are alternatives.
-**Error bars:** may show SD, SEM, or 95% confidence interval; check the legend. Overlapping SEM bars do not by themselves rule out significance, while non-overlapping 95% CIs generally indicate a significant difference; rules of thumb are approximate.
+**Error bars:** may show SD, SEM, or 95% confidence interval; check the legend. Overlap alone does not decide significance. For two independent groups (n of about 10 or more), rough rules (Cumming, Fidler and Vaux 2007, cited by Wikipedia's Error bar article): non-overlapping 95% CIs indicate p < 0.05, and 95% CIs may overlap by up to about half an arm and still give p ≈ 0.05; for SEM bars, overlap generally means p > 0.05, and non-overlap does NOT by itself establish significance (a gap of about one SEM arm is needed for p ≈ 0.05). These rules do not apply to repeated measures on the same subjects.
 **Graph reading:** identify axes, units, scale (log vs linear), trends, outliers, and what is compared. Tables: read rows vs columns carefully; compute relative change as (new - old)/old.
 
-Worked example. Test scores 70, 75, 75, 80, 100. Mean = 80, median = 75, mode = 75. Outlier 100 pulls the mean up. If SD = 11.2 and n = 5, SEM = 11.2/sqrt(5) = about 5.0.
+Worked example. Test scores 70, 75, 75, 80, 100. Mean = 80, median = 75, mode = 75. Outlier 100 pulls the mean up. Sample SD = sqrt(550/4) = about 11.7 (squared deviations 100, 25, 25, 0, 400 sum to 550), so with n = 5, SEM = 11.7/sqrt(5) = about 5.2.
 
 ## How passages test it
 - "Treatment A mean 12 (SD 2), B mean 13 (SD 8). Which has more consistent results?" A (smaller SD).

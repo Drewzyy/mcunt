@@ -29,7 +29,7 @@ A reliable way to extract a main idea:
 2. Note the **author's stance** on it (usually in signal words: "however", "in fact", "surprisingly", "critics overlook").
 3. Combine: "The author argues that [topic] is [stance] because [reason]."
 
-Where main ideas hide: the last sentence of paragraph 1, the pivot after a "traditional view", and the final paragraph. Details and examples are *evidence*, not the main idea. A good test: if you deleted an example, would the passage's point survive? If yes, the example is not the main idea.
+Where main ideas often hide (test-prep folklore, not a rule): the last sentence of paragraph 1, the pivot after a "traditional view", and the final paragraph. Details and examples are *evidence*, not the main idea. A good test: if you deleted an example, would the passage's point survive? If yes, the example is not the main idea.
 
 Purpose verbs run from weak to strong. An answer that says "argues" when the author only "describes" is overshooting.
 

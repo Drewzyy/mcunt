@@ -51,7 +51,7 @@ A molecule absorbs a photon only if the photon energy equals the gap between two
 - Biochemical uses: proteins absorb at 280 nm (Trp, Tyr), nucleic acids at 260 nm, NADH at 340 nm (NAD⁺ does not), so enzyme kinetics with dehydrogenases track A₃₄₀. Quantitation relies on a linear A vs c plot (calibration curve), valid at low A (about 0.1-1).
 
 ### NMR
-- Nuclei with odd spin (1H, 13C) in strong field B₀ split into two energy states; RF photons at the Larmor frequency (proportional to B₀; 1H about 42.6 MHz per tesla) flip them. MRI is proton NMR imaging.
+- Nuclei with nonzero nuclear spin (here spin-½ 1H and 13C) in strong field B₀ split into two energy states; RF photons at the Larmor frequency (proportional to B₀; 1H about 42.6 MHz per tesla) flip them. MRI is proton NMR imaging.
 - Chemical shift δ (ppm) relative to TMS at 0; electronegative neighbors and π systems DESHIELD (move downfield, to higher δ).
 - 1H shifts (approximate): alkyl C-H 0.9-1.7; allylic and α to C=O 2.0-2.7; terminal alkyne 2.5; C-H on carbon bearing O or halogen 3.3-4.5; vinyl 4.5-6.5; aromatic 6.5-8.0; aldehyde 9.5-10; carboxylic acid 11-12; O-H and N-H variable (alcohol O-H roughly 2.5-5; OpenStax lists the range), broad, disappear with D₂O exchange.
 - Number of signals = number of chemically distinct hydrogen environments. Integration gives the relative number of H in each signal. Splitting: n + 1 rule, n = number of equivalent neighboring H on adjacent carbons (singlet, doublet, triplet, quartet; relative intensities 1:1, 1:2:1, 1:3:3:1). Coupling constant J (Hz) is independent of B₀.
@@ -71,7 +71,7 @@ A molecule absorbs a photon only if the photon energy equals the gap between two
 - Reading a high wavenumber as a long wavelength: higher cm⁻¹ means higher energy, shorter wavelength.
 - Assuming every bond appears in IR; symmetric nonpolar bonds (such as O=O or a symmetric alkyne) are weak or invisible.
 - Forgetting that O-H and N-H NMR signals are broad and exchangeable and may not split.
-- Applying the n + 1 rule to equivalent H on the same carbon or to H on carbons more than two bonds apart (usually no coupling); equivalent neighbors do not split each other.
+- Applying the n + 1 rule to equivalent H on the same carbon or to H separated by more than three bonds, i.e. not on adjacent carbons (usually no observable coupling); equivalent neighbors do not split each other.
 - Mixing up upfield/downfield: downfield = higher δ = deshielded.
 - Using Beer's law at very high absorbance, or forgetting path length.
 - Believing shorter-wavelength absorption indicates more conjugation (it is longer).

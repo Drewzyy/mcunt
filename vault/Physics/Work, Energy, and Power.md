@@ -33,14 +33,14 @@ A force transfers energy to an object when the object is displaced along the for
 | Efficiency | e = W_out / E_in | dimensionless |
 Other: 1 kWh = 3.6×10⁶ J; 1 hp ≈ 746 W; 1 kcal = 4184 J; 1 eV = 1.6×10⁻¹⁹ J.
 
-**Sign of work.** θ = 0°: W positive; θ = 90°: W = 0 (centripetal force and normal force on a level surface do no work, magnetic force does no work); θ = 180°: W negative (friction, lowering a weight against gravity's pull by hand).
+**Sign of work.** θ = 0°: W positive; θ = 90°: W = 0 (centripetal force and normal force on a level surface do no work, magnetic force does no work); θ = 180°: W negative (kinetic friction on a sliding object; the upward force of your hand while you lower a weight at constant speed).
 
 **Work-energy theorem.** W_net = ΔKE = ½mv² − ½mv₀².
 - Worked: 1.0 kg block slides at 4.0 m/s on a surface with μ_k = 0.40. Friction does W = −μmgd. Set −μmgd = 0 − ½mv₀², d = v₀²/(2μg) = 16/(2×0.40×9.8) = 2.04 m. Mass cancels.
 
 **Conservation of mechanical energy.** 2.0 kg dropped from 5.0 m: mgh = ½mv², v = √(2gh) = √(98) = 9.9 m/s. Units: √(m/s² × m) = m/s. ✓ Pendulum, roller coaster (frictionless), and projectile speed at a given height all use this.
 
-**Work against friction on an incline.** Pushing a 10 kg crate 3 m up a 30° frictionless ramp requires W = mgh = 10(9.8)(3 sin30°) = 147 J. Force required along the ramp: 49 N (versus 98 N lifting vertically): the ramp trades force for distance. Work is the same; there is no work saved.
+**Work on a frictionless incline.** Pushing a 10 kg crate 3 m up a 30° frictionless ramp requires W = mgh = 10(9.8)(3 sin30°) = 147 J. Force required along the ramp: 49 N (versus 98 N lifting vertically): the ramp trades force for distance. Work is the same; there is no work saved.
 
 **Power.** Lifting a 70 kg person 3.0 m in 5.0 s: W = 70(9.8)(3.0) = 2058 J; P = 2058/5.0 = 412 W. For a vehicle or swimmer, P = Fv: a constant 20 N drag force at 2.0 m/s requires 40 W.
 

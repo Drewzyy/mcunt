@@ -8,6 +8,8 @@ aamc: [3A]
 knowledge_type: concept
 difficulty: 4
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Read in full; no errors found. Synaptic delay 0.5-1 ms not source-checked."
 provenance: tutor-generated
 sources: ["OpenStax Biology 2e, 35.2 How Neurons Communicate, https://openstax.org/books/biology-2e/pages/35-2-how-neurons-communicate", "OpenStax Biology 2e, 38.4 Muscle Contraction and Locomotion (neuromuscular junction), https://openstax.org/books/biology-2e/pages/38-4-muscle-contraction-and-locomotion"]
 related: ["[[Neuron Structure and Action Potential]]", "[[Nervous System Organization]]", "[[Muscle System]]", "[[Membrane Transport]]"]

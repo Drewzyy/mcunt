@@ -59,7 +59,7 @@ Sound is a longitudinal pressure wave: particles oscillate parallel to the direc
 - Adding decibels like ordinary numbers.
 - Doppler sign mistakes: the observer moving toward adds to the numerator; the source moving toward subtracts in the denominator.
 - Believing the source's actual frequency changes. Only the OBSERVED frequency changes.
-- Thinking the pitch is high all the way as an approaching ambulance goes by: it is constant and high while approaching, constant and low while receding, with a sudden drop as it passes.
+- Thinking the pitch is high all the way as an approaching ambulance goes by: for a source moving at constant velocity it stays high while approaching and low while receding; the drop happens as it passes (abrupt only if it passes very close, more gradual if it passes at a distance).
 - Sound travels faster in warm air and in water than in cold air.
 - Using L instead of 2L (open) or 4L (closed) for the fundamental.
 

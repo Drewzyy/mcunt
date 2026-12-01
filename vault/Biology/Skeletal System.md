@@ -8,6 +8,8 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 3
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Read in full; no errors found; calcitonin and PTH rows consistent with the corrected Endocrine note. Collagen ~35% not source-checked."
 provenance: tutor-generated
 sources: ["OpenStax Biology 2e, 38.2 Bone, https://openstax.org/books/biology-2e/pages/38-2-bone", "OpenStax Biology 2e, 38.1 Types of Skeletal Systems, https://openstax.org/books/biology-2e/pages/38-1-types-of-skeletal-systems", "OpenStax Biology 2e, 38.3 Joints and Skeletal Movement, https://openstax.org/books/biology-2e/pages/38-3-joints-and-skeletal-movement"]
 related: ["[[Muscle System]]", "[[Endocrine Hormones and Mechanisms]]", "[[Tissue Types]]", "[[Renal System]]"]

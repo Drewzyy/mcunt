@@ -37,7 +37,7 @@ Original example: passage argues that museums that rely on a single large donor 
 - Importing outside knowledge that contradicts the author's framework.
 - Answers that go beyond what the principle licenses ("would ban all donations": extreme).
 - Choosing an option true in general but unrelated to the passage's logic.
-- Folklore: "Beyond-the-text questions are the hardest so skip them" is a pacing choice not backed by evidence; they are widely reported as the largest share of CARS questions (the exact percentage could not be confirmed), so skipping hurts.
+- Folklore: "Beyond-the-text questions are the hardest so skip them" is a pacing choice not backed by evidence; test-prep sources commonly report that they are a large share of CARS questions (unconfirmed; no AAMC page was opened), so skipping them wholesale is risky.
 
 ## Memory hook
 **Wear the author's glasses:** put on their lenses, then look at the new scene; anything that needs different glasses is wrong.

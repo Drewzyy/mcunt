@@ -13,11 +13,11 @@ last_reviewed: 2026-12-01
 ## Evidence status
 Most test-prep CARS advice is practitioner experience, not controlled research. Labels below: **[principled]** follows from what the skills require; **[folklore]** popular, plausible, unproven.
 
-## Method (about 10 minutes per passage, 5-6 questions)
+## Method (about 10 minutes per passage, 5-6 questions: arithmetic from 53 questions / 90 min assuming about 9 passages; the passage count is not confirmed against an opened AAMC page)
 1. Read actively for **structure and stance**: topic, author's view, pivot words (however, yet, although), conclusion. [principled]
 2. After each paragraph, jot 3-5 words: its *function* (claim, evidence, objection). [principled; supports building the "map" used in paragraph-function questions]
-3. Before looking at choices, **predict** the answer. [principled; reduces choice-driven bias]
-4. Classify the question: Foundations (what does the text say), Within (how does it reason), Beyond (extend it). The classification tells you whether outside ideas are allowed.
+3. Before looking at choices, **predict** the answer. [principled rationale; no controlled study checked]
+4. Classify the question: Foundations (what does the text say), Within (how does it reason), Beyond (extend it). The classification tells you where the answer comes from: Beyond questions add new information in the stem, but CARS never requires outside knowledge (Wikipedia summary of AAMC).
 5. Eliminate, then compare the remaining two against the passage text, not against your memory of it.
 6. Return to the text and find a line supporting the answer.
 

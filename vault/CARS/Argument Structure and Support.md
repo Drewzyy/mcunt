@@ -28,7 +28,7 @@ Components:
 
 Types of support: empirical data, example, analogy, expert testimony, logical deduction. Weakness patterns: hasty generalization from one case, correlation taken as cause, false dichotomy, circularity, appeal to authority.
 
-Inference strength: *must be true* (strongest, rare), *most strongly supported*, *could be true* (not enough). MCAT wording is usually "most strongly supported", so choose the choice with the least added content.
+Inference strength: *must be true* (strongest, rare), *most strongly supported*, *could be true* (not enough). For "most strongly supported"-type stems (a common wording in prep materials; frequency not confirmed against AAMC), choose the choice with the least added content.
 
 ## How passages test it
 Stems: "Which of the following is offered as evidence for...?", "The author's reasoning relies on which assumption?", "Which statement would the author most likely agree with?", "The mention of the 1998 survey serves to...".
@@ -40,7 +40,7 @@ Original example: "Towns that built libraries saw literacy rise; therefore libra
 - Choosing a choice that is true in the real world but absent from the passage (**out of scope**).
 - Choosing one that goes beyond the text (**extreme**: "must", "all", "only").
 - Choosing the **opposite** after missing a negation.
-- Popular advice "never use outside knowledge" is mostly sound for Within-the-Text questions, and supported by AAMC's framing of this skill as text-based; it relaxes for Beyond-the-Text.
+- Popular advice "never use outside knowledge" is sound: Wikipedia's summary of AAMC states the CARS section does not require outside knowledge. Beyond-the-Text questions supply new information in the stem; reason from that plus the passage, not from your own background facts.
 
 ## Memory hook
 **Courtroom:** the claim is the verdict wanted, the premises are the witnesses, the assumption is the lawyer hoping nobody asks a certain question.

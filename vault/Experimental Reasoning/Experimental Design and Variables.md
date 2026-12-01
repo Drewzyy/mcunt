@@ -38,7 +38,7 @@ AAMC's four scientific inquiry and reasoning skills are: Knowledge of Scientific
 - Construct: does the measure capture the concept?
 - Reliability (consistency) is distinct from validity (accuracy): a scale 2 kg off is reliable but invalid.
 
-**Blinding:** single-blind (participants unaware), double-blind (participants and assessors), reduces placebo and observer bias. **Randomization** spreads unknown confounders evenly. **Observational designs** (cohort, case-control, cross-sectional) show association; only randomized controlled trials best support causation.
+**Blinding:** single-blind (participants unaware), double-blind (participants and assessors), reduces placebo and observer bias. **Randomization** spreads unknown confounders evenly. **Observational designs** (cohort, case-control, cross-sectional) show association; randomized controlled trials give the strongest support for causation.
 
 ## Study designs and risk measures (added in follow-up)
 | Design | Direction | Measures | Notes |
@@ -57,9 +57,9 @@ Diagnostic test accuracy (2x2 with disease present/absent):
 - Sensitivity = TP/(TP+FN): fraction of diseased correctly positive (a good rule-out test when high, "SnNout").
 - Specificity = TN/(TN+FP): fraction of healthy correctly negative (rule-in when high, "SpPin").
 - Positive predictive value = TP/(TP+FP) depends on prevalence; sensitivity and specificity do not.
-- Example: 90 TP, 10 FN, 80 TN, 20 FP: sensitivity 0.90, specificity 0.80. Lowering a test's cutoff usually raises sensitivity and lowers specificity.
+- Example: 90 TP, 10 FN, 80 TN, 20 FP: sensitivity = 90/100 = 0.90, specificity = 80/100 = 0.80, PPV = 90/(90+20) = 0.82, NPV = 80/(80+10) = 0.89. If the same test were used where the disease is rarer, PPV would fall even though sensitivity and specificity are unchanged. Lowering a test's cutoff usually raises sensitivity and lowers specificity.
 
-Evidence note: these definitions are standard epidemiology, written from model knowledge; not checked against an opened source this session.
+Evidence note: reviewer checked the OR-approximates-RR (rare disease assumption) and PPV-depends-on-prevalence statements against Wikipedia (Odds ratio; Positive and negative predictive values) and recomputed all arithmetic; the rest is standard epidemiology.
 
 ## How passages test it
 - "Which control would show the assay detects the enzyme?" (positive control).
