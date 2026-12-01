@@ -7,11 +7,13 @@ topic: 1B
 aamc: [1B]
 knowledge_type: concept
 difficulty: 2
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/14-2-dna-structure-and-sequencing"]
 related: ["[[DNA Replication]]", "[[Transcription]]", "[[Carbohydrate Structure]]", "[[Thermodynamics: enthalpy, entropy, Gibbs free energy]]", "[[Spectroscopy (IR, UV-Vis, NMR)]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Nucleic Acid Structure
 

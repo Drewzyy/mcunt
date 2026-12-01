@@ -7,11 +7,13 @@ topic: 1B
 aamc: [1B]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/16-2-prokaryotic-gene-regulation"]
+sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/16-2-prokaryotic-gene-regulation", "https://en.wikipedia.org/wiki/Lac_operon"]
 related: ["[[Transcription]]", "[[Eukaryotic Gene Regulation]]", "[[Bacterial Growth and Genetics]]", "[[Enzyme Inhibition]]", "[[Allosteric and Cooperative Regulation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; lac table, cis/trans logic, attenuation correct; no errors"
 ---
 # Prokaryotic Operons
 

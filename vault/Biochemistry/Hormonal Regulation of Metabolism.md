@@ -9,9 +9,11 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["https://openstax.org/books/biology-2e/pages/7-6-connections-of-carbohydrate-protein-and-lipid-metabolic-pathways", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
+sources: ["https://openstax.org/books/biology-2e/pages/7-6-connections-of-carbohydrate-protein-and-lipid-metabolic-pathways", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)", "https://en.wikipedia.org/wiki/Starvation_response", "https://en.wikipedia.org/wiki/Ketone_bodies"]
 related: ["[[Glycolysis]]", "[[Gluconeogenesis]]", "[[Glycogen Metabolism]]", "[[Fatty Acid Oxidation and Synthesis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Replaced unsupported starvation gluconeogenesis figure (25-30 vs 150 g/day) with brain glucose need ~30 g/day; brain ketone ~2/3 after ~24 days confirmed; phase time boundaries remain approximate/unsourced"
 ---
 # Hormonal Regulation of Metabolism
 
@@ -32,8 +34,8 @@ Phases (times approximate; they vary):
 | Fed (absorptive) | 0-4 h | high insulin | dietary glucose; storage as glycogen and fat; liver makes VLDL |
 | Early fasting (postabsorptive) | about 4-16 h | insulin falls, glucagon rises | liver glycogenolysis |
 | Fasting | about 16-48 h | glucagon, cortisol, epinephrine | gluconeogenesis (lactate, glycerol, alanine), fatty acids from lipolysis; liver glycogen depleted |
-| Prolonged starvation | days | low insulin, high glucagon; low T3 | ketone bodies supply brain; muscle protein breakdown slows; gluconeogenesis continues at reduced rate (to about 25-30 g/day vs 150 g) |
-- Tissue fuel use: brain, normally glucose (about 120 g/day), switches to ketone bodies (about two-thirds of its energy after weeks); RBCs always glucose (anaerobic glycolysis); heart prefers fatty acids; muscle uses glucose/glycogen then fatty acids and ketones; liver uses fatty acids and amino acids for its own ATP and does not use ketones; adipose stores TG.
+| Prolonged starvation | days | low insulin, high glucagon; low T3 | ketone bodies supply brain; muscle protein breakdown slows; gluconeogenesis continues at a reduced rate because the brain's glucose need falls (to roughly 30 g/day once ketones dominate), sparing muscle protein |
+- Tissue fuel use: brain, normally glucose (about 120 g/day), switches to ketone bodies (up to about two-thirds of its fuel after roughly 3 weeks of starvation); RBCs always glucose (anaerobic glycolysis); heart prefers fatty acids; muscle uses glucose/glycogen then fatty acids and ketones; liver uses fatty acids and amino acids for its own ATP and does not use ketones; adipose stores TG.
 - Key phosphorylation logic: insulin dephosphorylates (activates PFK-2, glycogen synthase, ACC, PDH, HMG-CoA reductase) while glucagon (cAMP/PKA) phosphorylates (activates phosphorylase kinase, hormone-sensitive lipase; inactivates glycogen synthase, ACC, pyruvate kinase (liver), PFK-2).
 - Type 1 diabetes: insulin deficiency leads to hyperglycemia, glycosuria, polyuria, lipolysis, ketoacidosis (DKA; fruity breath, Kussmaul respiration, anion gap acidosis). Type 2: insulin resistance with later beta-cell failure; hyperglycemia, usually without ketosis.
 - Hormone mechanism types: peptide hormones (insulin, glucagon) bind surface receptors; steroid (cortisol) bind intracellular receptors and alter transcription; catecholamines bind GPCRs.

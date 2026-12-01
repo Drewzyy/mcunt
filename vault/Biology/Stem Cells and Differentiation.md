@@ -7,11 +7,13 @@ topic: 2C
 aamc: [2C]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/16-3-eukaryotic-epigenetic-gene-regulation"]
 related: ["[[Embryogenesis]]", "[[Eukaryotic Gene Regulation]]", "[[Cancer and Cell Cycle Control]]", "[[Recombinant DNA and Biotechnology]]", "[[Tissue Types]]", "[[Cell Cycle and Mitosis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Stem Cells and Differentiation
 

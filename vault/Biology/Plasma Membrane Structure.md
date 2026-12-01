@@ -7,11 +7,13 @@ topic: 2A
 aamc: [2A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/5-1-components-and-structure"]
 related: ["[[Membrane Transport]]", "[[Membrane Potential]]", "[[Lipid Structure]]", "[[Organelles]]", "[[Synaptic Transmission]]", "[[Intermolecular Forces]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Plasma Membrane Structure
 

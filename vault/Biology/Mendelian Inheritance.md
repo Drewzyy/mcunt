@@ -7,11 +7,13 @@ topic: 1C
 aamc: [1C]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/12-2-characteristics-and-traits", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/12-3-laws-of-inheritance"]
 related: ["[[Meiosis and Genetic Variability]]", "[[Linkage and Recombination Frequency]]", "[[Hardy-Weinberg Equilibrium]]", "[[Mutation Types]]", "[[Evolution and Natural Selection]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; probabilities recomputed; no errors"
 ---
 # Mendelian Inheritance
 

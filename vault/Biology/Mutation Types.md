@@ -7,11 +7,13 @@ topic: 1C
 aamc: [1C]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/15-1-the-genetic-code", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/14-6-dna-repair"]
 related: ["[[Genetic Code]]", "[[DNA Repair]]", "[[DNA Replication]]", "[[Cancer and Cell Cycle Control]]", "[[Evolution and Natural Selection]]", "[[Meiosis and Genetic Variability]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; GAG->GTG A->T transversion correct; no errors"
 ---
 # Mutation Types
 

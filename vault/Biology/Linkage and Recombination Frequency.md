@@ -7,11 +7,13 @@ topic: 1C
 aamc: [1C]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/13-1-chromosomal-theory-and-genetic-linkage"]
+sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/13-1-chromosomal-theory-and-genetic-linkage", "https://en.wikipedia.org/wiki/Genetic_linkage"]
 related: ["[[Mendelian Inheritance]]", "[[Meiosis and Genetic Variability]]", "[[Hardy-Weinberg Equilibrium]]", "[[Statistics and Data Interpretation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed 120/1000=12 cM and 100/1000=10 cM; no errors"
 ---
 # Linkage and Recombination Frequency
 

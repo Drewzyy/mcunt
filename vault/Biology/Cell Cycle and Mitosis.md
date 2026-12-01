@@ -7,11 +7,13 @@ topic: 2C
 aamc: [2C]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/10-1-cell-division", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/10-2-the-cell-cycle", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/10-3-control-of-the-cell-cycle"]
 related: ["[[Cancer and Cell Cycle Control]]", "[[Meiosis and Genetic Variability]]", "[[DNA Replication]]", "[[Cytoskeleton]]", "[[Apoptosis]]", "[[Stem Cells and Differentiation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; chromatid counts and timings correct; no errors"
 ---
 # Cell Cycle and Mitosis
 

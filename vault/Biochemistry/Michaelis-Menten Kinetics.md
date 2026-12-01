@@ -6,11 +6,13 @@ subject: biochem
 topic: 1A
 aamc: [1A]
 knowledge_type: concept
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["Berg, Tymoczko, Stryer, Biochemistry (enzyme kinetics chapter)", "AAMC MCAT content outline, category 1A"]
 related: ["[[Enzyme Inhibition]]", "[[Allosteric and Cooperative Regulation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; equations and intercepts correct; no errors"
 ---
 # Michaelis-Menten Kinetics
 

@@ -7,11 +7,13 @@ topic: 1D
 aamc: [1D]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["https://en.wikipedia.org/wiki/Beta_oxidation", "https://en.wikipedia.org/wiki/Fatty_acid_synthesis", "https://en.wikipedia.org/wiki/Ketone_bodies", "https://openstax.org/books/biology-2e/pages/7-6-connections-of-carbohydrate-protein-and-lipid-metabolic-pathways", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
+sources: ["https://en.wikipedia.org/wiki/Beta_oxidation", "https://en.wikipedia.org/wiki/Fatty_acid_synthesis", "https://en.wikipedia.org/wiki/Ketone_bodies", "https://openstax.org/books/biology-2e/pages/7-6-connections-of-carbohydrate-protein-and-lipid-metabolic-pathways", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Citric Acid Cycle]]", "[[Hormonal Regulation of Metabolism]]", "[[Pentose Phosphate Pathway]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Palmitate 108-2=106 ATP recomputed; fixed palmitoyl-CoA as allosteric (not phosphorylation) ACC inhibitor"
 ---
 # Fatty Acid Oxidation and Synthesis
 
@@ -35,7 +37,7 @@ Fat is the body's long-term fuel tank. To burn it, the cell snips fatty acid cha
   | Carrier | CoA | acyl carrier protein (ACP) |
   | Redox | FAD, NAD+ | NADPH |
   | 2C unit | acetyl-CoA (removed) | malonyl-CoA (added; CO2 released) |
-  | Regulation | malonyl-CoA inhibits CPT-I | insulin activates ACC; glucagon, epinephrine, AMPK (and palmitoyl-CoA) inhibit it by phosphorylation; citrate activates ACC |
+  | Regulation | malonyl-CoA inhibits CPT-I | insulin activates ACC; glucagon, epinephrine and AMPK inhibit it by phosphorylation; palmitoyl-CoA inhibits it allosterically; citrate activates ACC |
   Malonyl-CoA inhibiting CPT-I prevents a futile cycle.
 - Odd-chain fatty acids: last round gives propionyl-CoA, converted to methylmalonyl-CoA (propionyl-CoA carboxylase, biotin) then succinyl-CoA (methylmalonyl-CoA mutase, B12). So odd-chain FAs can feed gluconeogenesis; B12 deficiency raises methylmalonic acid.
 - Unsaturated fatty acids need an isomerase (and reductase for polyunsaturated), so fewer FADH2.

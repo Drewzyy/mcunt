@@ -7,11 +7,13 @@ topic: 1B
 aamc: [1B]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/15-4-rna-processing-in-eukaryotes"]
 related: ["[[Transcription]]", "[[Translation]]", "[[Genetic Code]]", "[[Eukaryotic Gene Regulation]]", "[[Mutation Types]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # RNA Processing in Eukaryotes
 

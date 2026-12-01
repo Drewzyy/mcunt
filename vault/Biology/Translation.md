@@ -7,11 +7,13 @@ topic: 1B
 aamc: [1B]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/15-5-ribosomes-and-protein-synthesis"]
+sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/15-5-ribosomes-and-protein-synthesis", "https://en.wikipedia.org/wiki/Puromycin"]
 related: ["[[Genetic Code]]", "[[Transcription]]", "[[RNA Processing in Eukaryotes]]", "[[Organelles]]", "[[Peptide Bond Formation and Hydrolysis]]", "[[Protein Folding and Denaturation]]", "[[Prokaryotic Cell Structure]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Added that puromycin is not bacteria-selective (listed under prokaryote-selective antibiotics)"
 ---
 # Translation
 
@@ -45,7 +47,7 @@ The ribosome (rRNA plus proteins; small and large subunits) reads mRNA 5' to 3' 
 
 **Post-translational modification**: folding with chaperones, disulfide formation in ER, glycosylation, phosphorylation, proteolytic cleavage (zymogen activation).
 
-**Antibiotics exploit prokaryotic differences**: tetracycline (blocks A-site tRNA entry), aminoglycosides (30S; misreading), macrolides and chloramphenicol (50S), puromycin (premature termination by mimicking an aminoacyl-tRNA).
+**Antibiotics exploit prokaryotic differences**: tetracycline (blocks A-site tRNA entry), aminoglycosides (30S; misreading), macrolides and chloramphenicol (50S), puromycin (premature termination by mimicking an aminoacyl-tRNA; not selective, it also blocks eukaryotic ribosomes).
 
 ## How passages test it
 A passage gives an mRNA sequence and asks for the peptide, or the effect of a mutation in the Shine-Dalgarno/Kozak sequence. A drug that binds the 50S subunit is described and the student explains why it kills bacteria but not human cells. A pulse-chase or fractionation experiment shows secretory protein in rough ER vs cytosol and asks about the signal sequence. Counting questions: how many amino acids from a given mRNA length, how many GTP are consumed.

@@ -7,11 +7,13 @@ topic: 1C
 aamc: [1C]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/11-1-the-process-of-meiosis", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/11-2-sexual-reproduction", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/13-2-chromosomal-basis-of-inherited-disorders"]
 related: ["[[Mendelian Inheritance]]", "[[Linkage and Recombination Frequency]]", "[[Cell Cycle and Mitosis]]", "[[Mutation Types]]", "[[Reproductive System]]", "[[Evolution and Natural Selection]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "2^23=8,388,608 checked; renamed mislabeled 'Loss of heterozygosity' paragraph (it describes segregation)"
 ---
 # Meiosis and Genetic Variability
 
@@ -46,7 +48,7 @@ Mutation is the original source of new alleles.
 
 **Nondisjunction**: failure of homologs (meiosis I) or sisters (meiosis II) to separate gives gametes with n+1 or n-1 chromosomes; fertilization gives trisomy (2n+1) or monosomy. Examples: Down syndrome (trisomy 21; risk increases with maternal age), Turner (XO), Klinefelter (XXY), Patau (13), Edwards (18). Nondisjunction in meiosis I gives all 4 gametes abnormal; in meiosis II only 2 of 4 abnormal.
 
-**Loss of heterozygosity**: after meiosis I the cells are haploid in terms of homologs, and each of their chromosomes has a different allele combination; a heterozygote Aa gives two A gametes and two a gametes (without crossing over, the first division separates A from a; with a crossover between the gene and its centromere, separation of A from a happens in meiosis II instead).
+**Segregation of one heterozygous gene**: after meiosis I the cells are haploid in terms of homologs, and each of their chromosomes has a different allele combination; a heterozygote Aa gives two A gametes and two a gametes (without crossing over, the first division separates A from a; with a crossover between the gene and its centromere, separation of A from a happens in meiosis II instead).
 
 ## How passages test it
 A diagram of chromosomes at different stages asks which stage or what the cell ploidy is (look for paired homologs vs lined-up individual chromosomes). A karyotype with an extra chromosome and the maternal-age statistic asks at which division the error occurred. DNA content graphs: 4C in G2, 2C after meiosis I, C after meiosis II. Calculations: number of gamete genotypes or chromosome-combination counts. Comparing a clonal species and a sexually reproducing species in an evolution passage.

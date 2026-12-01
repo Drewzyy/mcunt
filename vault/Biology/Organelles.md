@@ -7,11 +7,13 @@ topic: 2A
 aamc: [2A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/4-4-the-endomembrane-system-and-proteins"]
 related: ["[[Cytoskeleton]]", "[[Translation]]", "[[Plasma Membrane Structure]]", "[[Oxidative Phosphorylation]]", "[[Apoptosis]]", "[[Prokaryotic Cell Structure]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed garbled KDEL sentence (KDEL is ER retrieval signal; default for unsignalled lumenal proteins is secretion)"
 ---
 # Organelles
 
@@ -37,7 +39,7 @@ Eukaryotic cells contain membrane-bound compartments that separate chemical reac
 | Chloroplast (plants) | thylakoids, stroma; photosynthesis; own DNA |
 | Cell wall (plants, fungi, bacteria) | cellulose in plants; chitin in fungi; peptidoglycan in bacteria |
 
-**Protein trafficking**: rough ER to vesicle to Golgi to secretory vesicle/lysosome/plasma membrane. The default for ER-lumen proteins includes the KDEL retention tag. Proteins lacking signals stay in cytosol. Nuclear, mitochondrial and peroxisomal proteins are made on free ribosomes and imported post-translationally using targeting sequences.
+**Protein trafficking**: rough ER to vesicle to Golgi to secretory vesicle/lysosome/plasma membrane. Soluble ER-resident proteins carry a KDEL retrieval signal; soluble lumenal proteins without further sorting signals are secreted by default. Proteins lacking signals stay in cytosol. Nuclear, mitochondrial and peroxisomal proteins are made on free ribosomes and imported post-translationally using targeting sequences.
 
 **Endosymbiosis evidence**: double membrane, own circular DNA, binary-fission-like division, ribosomes resembling bacterial ones (70S), antibiotic sensitivity of some mitochondrial translation, and rRNA phylogeny.
 

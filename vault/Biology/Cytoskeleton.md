@@ -7,11 +7,13 @@ topic: 2A
 aamc: [2A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/4-5-the-cytoskeleton"]
 related: ["[[Organelles]]", "[[Cell Cycle and Mitosis]]", "[[Muscle System]]", "[[Plasma Membrane Structure]]", "[[Non-enzymatic protein function (binding, motors, immune)]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Cytoskeleton
 

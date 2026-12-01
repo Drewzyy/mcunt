@@ -7,11 +7,13 @@ topic: 1C
 aamc: [1C]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/18-1-understanding-evolution", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/18-2-formation-of-new-species", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/19-3-adaptive-evolution"]
 related: ["[[Hardy-Weinberg Equilibrium]]", "[[Mutation Types]]", "[[Meiosis and Genetic Variability]]", "[[Bacterial Growth and Genetics]]", "[[Mendelian Inheritance]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; r values correct; no errors"
 ---
 # Evolution and Natural Selection
 

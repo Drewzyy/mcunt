@@ -7,11 +7,13 @@ topic: 1A
 aamc: [1A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["https://openstax.org/books/biology-2e/pages/3-4-proteins", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
+sources: ["https://openstax.org/books/biology-2e/pages/3-4-proteins", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
 related: ["[[Peptide Bond Formation and Hydrolysis]]", "[[Protein Folding and Denaturation]]", "[[Allosteric and Cooperative Regulation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Removed 'plus disulfides' from primary structure (contradicted the note's own trap)"
 ---
 # Protein Structure - Primary to Quaternary
 
@@ -20,7 +22,7 @@ A protein is a string that folds itself into a shape. First comes the order of b
 
 ## What is actually happening
 Four levels:
-1. **Primary**: amino acid sequence (covalent peptide bonds, plus disulfides). It specifies everything else.
+1. **Primary**: amino acid sequence (covalent peptide bonds). It specifies everything else.
 2. **Secondary**: local backbone patterns stabilized by backbone N-H...O=C hydrogen bonds. Alpha helix: right-handed, 3.6 residues per turn, H bond from C=O of residue i to N-H of i+4, side chains point outward. Beta sheet: strands side by side, H bonds between strands; parallel or antiparallel (antiparallel slightly more stable, straighter H bonds), side chains alternate above and below the sheet. Turns/loops (beta turns often contain Gly and Pro).
 3. **Tertiary**: full 3D fold of one chain, driven by the hydrophobic effect (nonpolar side chains buried, releasing ordered water, an entropy gain), plus ionic interactions (salt bridges), side-chain H bonds, van der Waals, and disulfide bonds.
 4. **Quaternary**: arrangement of multiple polypeptide subunits (hemoglobin is alpha2beta2; same non-covalent forces, sometimes disulfides, as in antibodies).

@@ -7,11 +7,13 @@ topic: 1B
 aamc: [1B]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/15-2-prokaryotic-transcription", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/15-3-eukaryotic-transcription"]
 related: ["[[DNA Replication]]", "[[RNA Processing in Eukaryotes]]", "[[Prokaryotic Operons]]", "[[Eukaryotic Gene Regulation]]", "[[Translation]]", "[[Nucleic Acid Structure]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; template->RNA examples recomputed; no errors"
 ---
 # Transcription
 

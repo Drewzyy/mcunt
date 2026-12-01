@@ -6,11 +6,13 @@ subject: biochem
 topic: 1A
 aamc: [1A]
 knowledge_type: concept
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["Berg, Tymoczko, Stryer, Biochemistry (enzyme inhibition)", "Lehninger Principles of Biochemistry (reversible inhibition)"]
 related: ["[[Michaelis-Menten Kinetics]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; inhibition table and L-B intersections correct; no errors"
 ---
 # Enzyme Inhibition
 

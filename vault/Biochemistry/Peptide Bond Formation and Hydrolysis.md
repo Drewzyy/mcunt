@@ -7,11 +7,13 @@ topic: 1A
 aamc: [1A]
 knowledge_type: concept
 difficulty: 2
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["https://openstax.org/books/biology-2e/pages/3-4-proteins", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
+sources: ["https://openstax.org/books/biology-2e/pages/3-4-proteins", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)", "https://en.wikipedia.org/wiki/Peptide_bond"]
 related: ["[[Amino Acid Structure and Classification]]", "[[Protein Structure - Primary to Quaternary]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed uncatalyzed hydrolysis half-life (years -> hundreds of years; source 350-600 y at 25 C)"
 ---
 # Peptide Bond Formation and Hydrolysis
 
@@ -24,7 +26,7 @@ A peptide (amide) bond forms between the carboxyl carbon of one amino acid and t
 The amide bond has partial double-bond character (resonance between C=O and C-N), so it is planar, rigid, and usually trans (to avoid steric clash between adjacent alpha-carbon side chains). Pro is the exception: cis is relatively more accessible. Rotation is free around the N-Calpha (phi) and Calpha-C (psi) bonds only.
 
 ## MCAT-level detail
-- Hydrolysis is thermodynamically favorable (negative delta G) but kinetically very slow in water (half-life on the order of years); catalysts are strong acid/heat or proteases.
+- Hydrolysis is thermodynamically favorable (negative delta G) but kinetically very slow in water (uncatalyzed half-life at 25 C estimated at hundreds of years); catalysts are strong acid/heat or proteases.
 - Acid hydrolysis (6 M HCl, about 110 C, 24 h) cleaves all peptide bonds; it destroys Trp and converts Asn/Gln to Asp/Glu.
 - Common cleavage agents:
   - Trypsin: C-side of Lys/Arg (not before Pro)

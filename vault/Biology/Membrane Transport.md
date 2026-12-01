@@ -7,11 +7,13 @@ topic: 2A
 aamc: [2A]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/5-2-passive-transport", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/5-3-active-transport", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/5-4-bulk-transport"]
 related: ["[[Plasma Membrane Structure]]", "[[Membrane Potential]]", "[[Renal System]]", "[[Colligative Properties]]", "[[Thermodynamics: enthalpy, entropy, Gibbs free energy]]", "[[Bioenergetics and ATP]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Membrane Transport
 

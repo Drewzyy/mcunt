@@ -7,11 +7,13 @@ topic: 2C
 aamc: [2C]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/10-4-cancer-and-the-cell-cycle"]
 related: ["[[Cancer and Cell Cycle Control]]", "[[Embryogenesis]]", "[[DNA Repair]]", "[[Organelles]]", "[[Lymphatic and Immune Systems]]", "[[Cell Cycle and Mitosis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Apoptosis
 

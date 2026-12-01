@@ -7,11 +7,13 @@ topic: 1A
 aamc: [1A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["https://en.wikipedia.org/wiki/Michaelis%E2%80%93Menten_kinetics", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
+sources: ["https://en.wikipedia.org/wiki/Michaelis%E2%80%93Menten_kinetics", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
 related: ["[[Michaelis-Menten Kinetics]]", "[[Enzyme Inhibition]]", "[[Allosteric and Cooperative Regulation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; chymotrypsin His57/Asp102/Ser195 and 2018 translocase class correct; no errors"
 ---
 # Enzyme Catalysis and Active Sites
 

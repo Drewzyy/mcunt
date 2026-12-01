@@ -9,9 +9,11 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/21-1-viral-evolution-morphology-and-classification", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/21-2-virus-infections-and-hosts", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/21-4-other-acellular-entities-prions-and-viroids"]
+sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/21-1-viral-evolution-morphology-and-classification", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/21-2-virus-infections-and-hosts", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/21-4-other-acellular-entities-prions-and-viroids", "https://en.wikipedia.org/wiki/Lysogenic_cycle"]
 related: ["[[Prokaryotic Cell Structure]]", "[[Bacterial Growth and Genetics]]", "[[Lymphatic and Immune Systems]]", "[[Recombinant DNA and Biotechnology]]", "[[Transcription]]", "[[DNA Replication]]", "[[Translation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Corrected lysogenic toxin list (botulinum only types C/D are phage-encoded; cholera via CTXphi); HBV wording corrected to capsid in cytoplasm (textbook, not source-checked)"
 ---
 # Viral Structure and Life Cycles
 
@@ -28,7 +30,7 @@ Viruses are obligate intracellular parasites: acellular particles (virions) with
 
 **Bacteriophage cycles**
 - Lytic (virulent): phage takes over, makes ~100s of progeny, host lyses. Fast.
-- Lysogenic (temperate, e.g., lambda): phage DNA integrates into the host chromosome as a prophage and replicates passively with the host; a repressor (cI) keeps lytic genes off. Triggers (UV, DNA damage, stress) cause induction (excision) and a switch to the lytic cycle. Prophages can carry toxin genes (diphtheria, cholera, botulinum toxins), which is called lysogenic conversion.
+- Lysogenic (temperate, e.g., lambda): phage DNA integrates into the host chromosome as a prophage and replicates passively with the host; a repressor (cI) keeps lytic genes off. Triggers (UV, DNA damage, stress) cause induction (excision) and a switch to the lytic cycle. Phage genomes can carry toxin genes (diphtheria toxin from phage beta, cholera toxin from phage CTXphi, botulinum toxin types C and D), which is called lysogenic conversion.
 
 **Animal virus genome classes (Baltimore concept)**
 | Genome | Replication point | Examples |
@@ -39,7 +41,7 @@ Viruses are obligate intracellular parasites: acellular particles (virions) with
 | -ssRNA | virion carries RdRp to make +strand mRNA first | influenza, measles, rabies, Ebola |
 | dsRNA | virion RdRp | rotavirus |
 | Retrovirus (+ssRNA with RT) | reverse transcriptase makes DNA, integrase inserts provirus into host genome | HIV, HTLV-1 |
-| Pararetrovirus (partial dsDNA) | RNA intermediate reverse-transcribed inside the virion | hepatitis B |
+| Pararetrovirus (partial dsDNA) | RNA intermediate (pregenomic RNA) reverse-transcribed inside the newly assembled capsid in the host cytoplasm | hepatitis B |
 
 **HIV**: enveloped retrovirus; gp120 binds CD4 and a coreceptor (CCR5 or CXCR4) on helper T cells, macrophages; fusion (gp41); reverse transcription makes dsDNA that integrates (provirus); latent or productive; protease cleaves polyproteins for maturation; budding. Reverse transcriptase lacks proofreading, so mutations are frequent, aiding immune evasion and drug resistance; therapy uses combinations (RT inhibitors, protease inhibitors, integrase inhibitors, entry inhibitors). Depletion of CD4+ T cells causes AIDS.
 

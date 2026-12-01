@@ -7,11 +7,13 @@ topic: 1B
 aamc: [1B]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/14-6-dna-repair"]
+sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/14-6-dna-repair", "https://en.wikipedia.org/wiki/Nucleotide_excision_repair"]
 related: ["[[DNA Replication]]", "[[Mutation Types]]", "[[Cancer and Cell Cycle Control]]", "[[Apoptosis]]", "[[Cell Cycle and Mitosis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Softened 'which is why DNA is double-stranded' overclaim"
 ---
 # DNA Repair
 
@@ -19,7 +21,7 @@ last_reviewed: 2026-12-01
 DNA gets damaged all the time by sunlight, chemicals, and copying typos. Cells carry a repair crew that spots the damage, cuts out the bad piece, and patches it using the intact strand as a template.
 
 ## What is actually happening
-Damage arises from replication errors, spontaneous chemistry (deamination, depurination), reactive oxygen species, UV light, ionizing radiation, and chemicals. Repair pathways differ by lesion type, but most share a pattern: recognize, excise, resynthesize with polymerase, and seal with ligase. Most use the undamaged complementary strand as the template, which is why DNA is double-stranded.
+Damage arises from replication errors, spontaneous chemistry (deamination, depurination), reactive oxygen species, UV light, ionizing radiation, and chemicals. Repair pathways differ by lesion type, but most share a pattern: recognize, excise, resynthesize with polymerase, and seal with ligase. Most use the undamaged complementary strand as the template, which is one advantage of a double-stranded genome.
 
 ## MCAT-level detail
 | Pathway | Lesion | Key idea |

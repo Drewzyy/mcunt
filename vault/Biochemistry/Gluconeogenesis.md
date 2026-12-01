@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://en.wikipedia.org/wiki/Gluconeogenesis", "https://en.wikipedia.org/wiki/Glycolysis", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Glycolysis]]", "[[Hormonal Regulation of Metabolism]]", "[[Fatty Acid Oxidation and Synthesis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed glycerol entry (glycerol kinase -> G3P -> DHAP); cost 4 ATP+2 GTP+2 NADH correct; ATP listed as FBPase-1 activator is prep-book convention, not confirmed"
 ---
 # Gluconeogenesis
 
@@ -26,7 +28,7 @@ Gluconeogenesis occurs mainly in liver (and some in kidney cortex). Seven glycol
 
 ## MCAT-level detail
 - Cost: 2 pyruvate to glucose uses 4 ATP + 2 GTP (6 high-energy phosphates) and 2 NADH. Glycolysis nets only 2 ATP, so the cycle is energetically expensive and the cell must be fasted or well-fueled to run it.
-- Substrates: lactate (from RBC and exercising muscle, Cori cycle), glycerol (from triglyceride breakdown, enters via glycerol kinase to DHAP), glucogenic amino acids (alanine from muscle via the glucose-alanine cycle; most others via TCA intermediates), propionyl-CoA (odd-chain fatty acids via succinyl-CoA). Even-chain fatty acids cannot give net glucose: acetyl-CoA's two carbons are lost as CO2 in the TCA cycle (no net OAA). Leucine and lysine are exclusively ketogenic.
+- Substrates: lactate (from RBC and exercising muscle, Cori cycle), glycerol (from triglyceride breakdown; glycerol kinase makes glycerol-3-phosphate, which is oxidized to DHAP), glucogenic amino acids (alanine from muscle via the glucose-alanine cycle; most others via TCA intermediates), propionyl-CoA (odd-chain fatty acids via succinyl-CoA). Even-chain fatty acids cannot give net glucose: acetyl-CoA's two carbons are lost as CO2 in the TCA cycle (no net OAA). Leucine and lysine are exclusively ketogenic.
 - Reciprocal regulation prevents a futile cycle:
   | Enzyme | Activated by | Inhibited by |
   |---|---|---|

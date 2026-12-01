@@ -7,11 +7,13 @@ topic: 1C
 aamc: [1C]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/19-1-population-evolution", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/19-2-population-genetics"]
+sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/19-1-population-evolution", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/19-2-population-genetics", "https://en.wikipedia.org/wiki/Hardy%E2%80%93Weinberg_principle"]
 related: ["[[Evolution and Natural Selection]]", "[[Mendelian Inheritance]]", "[[Mutation Types]]", "[[Statistics and Data Interpretation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed all examples (2pq=0.0198, 198x ratio, 16/48/36, X-linked 0.64% and 14.7%, 0.32); no errors"
 ---
 # Hardy-Weinberg Equilibrium
 

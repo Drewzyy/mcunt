@@ -7,11 +7,13 @@ topic: 2A
 aamc: [2A]
 knowledge_type: concept
 difficulty: 2
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells", "Wikipedia, Germ layer (en.wikipedia.org/wiki/Germ_layer; raw page fetched)"]
 related: ["[[Plasma Membrane Structure]]", "[[Embryogenesis]]", "[[Muscle System]]", "[[Skeletal System]]", "[[Skin]]", "[[Stem Cells and Differentiation]]", "[[Nervous System Organization]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Tissue Types
 

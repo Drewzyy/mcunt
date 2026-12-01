@@ -7,11 +7,13 @@ topic: 1B
 aamc: [1B]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/17-1-biotechnology", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/17-3-whole-genome-sequencing"]
 related: ["[[DNA Replication]]", "[[Electrophoresis]]", "[[Nucleic Acid Structure]]", "[[Prokaryotic Operons]]", "[[Bacterial Growth and Genetics]]", "[[Viral Structure and Life Cycles]]", "[[Stem Cells and Differentiation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed 4^4=256, 4^6=4096, 2^30~1e9; no errors"
 ---
 # Recombinant DNA and Biotechnology
 

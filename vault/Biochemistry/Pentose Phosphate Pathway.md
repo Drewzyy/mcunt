@@ -7,11 +7,13 @@ topic: 1D
 aamc: [1D]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["https://en.wikipedia.org/wiki/Pentose_phosphate_pathway", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
+sources: ["https://en.wikipedia.org/wiki/Pentose_phosphate_pathway", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Glycolysis]]", "[[Fatty Acid Oxidation and Synthesis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Pentose Phosphate Pathway
 

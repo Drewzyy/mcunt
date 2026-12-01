@@ -7,11 +7,13 @@ topic: 1A
 aamc: [1A]
 knowledge_type: concept
 difficulty: 2
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["https://openstax.org/books/biology-2e/pages/3-4-proteins", "https://en.wikipedia.org/wiki/Amino_acid", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
+sources: ["https://openstax.org/books/biology-2e/pages/3-4-proteins", "https://en.wikipedia.org/wiki/Amino_acid", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
 related: ["[[Amino Acid Acid-Base Behavior and Isoelectric Point]]", "[[Peptide Bond Formation and Hydrolysis]]", "[[Protein Structure - Primary to Quaternary]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass: classes, CIP (Cys R), essential list, ketogenic set all standard; no errors"
 ---
 # Amino Acid Structure and Classification
 

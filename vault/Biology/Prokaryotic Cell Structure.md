@@ -7,11 +7,13 @@ topic: 2B
 aamc: [2B]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/4-2-prokaryotic-cells", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/22-1-prokaryotic-diversity"]
 related: ["[[Bacterial Growth and Genetics]]", "[[Viral Structure and Life Cycles]]", "[[Organelles]]", "[[Translation]]", "[[DNA Replication]]", "[[Cytoskeleton]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Clarified ATP synthesis membrane in retrieval answer"
 ---
 # Prokaryotic Cell Structure
 
@@ -71,7 +73,7 @@ A Gram-stain result plus antibiotic susceptibility is given and the student infe
 > [!question]- Retrieval check
 > 1. Why is penicillin selectively toxic to bacteria? **A:** It blocks cross-linking of peptidoglycan, which human cells lack.
 > 2. What structure makes Gram-negatives release endotoxin? **A:** Lipid A of lipopolysaccharide in the outer membrane.
-> 3. Where does ATP synthesis occur in a bacterium? **A:** At the plasma membrane (ETC and ATP synthase in the inner membrane).
+> 3. Where does ATP synthesis occur in a bacterium? **A:** At the plasma membrane (ETC and ATP synthase in the plasma membrane, which is the inner membrane in Gram-negatives).
 
 ## Connections
 [[Bacterial Growth and Genetics]] · [[Viral Structure and Life Cycles]] · [[Organelles]] · [[Translation]] · [[DNA Replication]] · [[Cytoskeleton]]

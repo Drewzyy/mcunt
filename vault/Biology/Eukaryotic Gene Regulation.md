@@ -7,11 +7,13 @@ topic: 1B
 aamc: [1B]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/16-1-regulation-of-gene-expression", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/16-3-eukaryotic-epigenetic-gene-regulation", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/16-4-eukaryotic-transcription-gene-regulation", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/16-5-eukaryotic-post-transcriptional-gene-regulation"]
 related: ["[[Transcription]]", "[[RNA Processing in Eukaryotes]]", "[[Prokaryotic Operons]]", "[[Endocrine Hormones and Mechanisms]]", "[[Stem Cells and Differentiation]]", "[[Cancer and Cell Cycle Control]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Full pass; no errors"
 ---
 # Eukaryotic Gene Regulation
 

@@ -7,11 +7,13 @@ topic: 1D
 aamc: [1D]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["https://openstax.org/books/biology-2e/pages/7-2-glycolysis", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
+sources: ["https://openstax.org/books/biology-2e/pages/7-2-glycolysis", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)", "https://en.wikipedia.org/wiki/Adenosine_triphosphate"]
 related: ["[[Glycolysis]]", "[[Oxidative Phosphorylation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed ATP turnover (body weight per day, not pool mass); phosphoryl-transfer values match Lehninger table (PEP -61.9, 1,3-BPG -49.3, PCr -43.0, ATP -30.5, G6P -13.8); recomputed -16.7 and -220 kJ/mol"
 ---
 # Bioenergetics and ATP
 
@@ -29,7 +31,7 @@ Free energy change decides spontaneity: delta G < 0 is spontaneous (exergonic), 
 - Coupling: delta G values are additive. Hexokinase: glucose + Pi (+13.8) coupled with ATP hydrolysis (-30.5) gives about -16.7 kJ/mol.
 - Redox: delta G°' = -n F delta E°' with F = 96.5 kJ/(V mol). NAD+/NADH E°' = -0.32 V; 1/2 O2/H2O = +0.82 V. Oxidation of NADH by O2: delta E = 1.14 V, delta G°' = -2 x 96.5 x 1.14 = about -220 kJ/mol.
 - Thermodynamics vs kinetics: a negative delta G says nothing about rate; enzymes provide rate, not direction.
-- Activated carriers: ATP (phosphoryl), NADH/FADH2 (electrons for ATP), NADPH (electrons for biosynthesis), acetyl-CoA (acyl), UDP-glucose, SAM (methyl), biotin (CO2). The ATP pool (about 50-100 g total in the body) turns over about its mass daily and is recycled; creatine phosphate buffers it in muscle.
+- Activated carriers: ATP (phosphoryl), NADH/FADH2 (electrons for ATP), NADPH (electrons for biosynthesis), acetyl-CoA (acyl), UDP-glucose, SAM (methyl), biotin (CO2). The ATP pool is small (on the order of 100 g or less) but is recycled so fast that a person hydrolyzes roughly their own body weight of ATP per day; creatine phosphate buffers it in muscle.
 - Substrate-level phosphorylation (glycolysis, TCA) vs oxidative phosphorylation (ETC) vs photophosphorylation.
 
 ## How passages test it
