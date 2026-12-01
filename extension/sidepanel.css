@@ -128,3 +128,8 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .quick .btn { padding: 5px 10px; font-size: 12px; font-weight: 500; }
 .sel { margin-top: 8px; }
+
+/* auto-filled fields */
+input.auto, textarea.auto { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+.autodot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; vertical-align: middle; margin-right: 3px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.opt { font-style: normal; color: var(--faint); font-weight: 400; margin-left: 4px; }

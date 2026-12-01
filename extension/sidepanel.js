@@ -13,6 +13,7 @@ let cfg = { key: '', port: 4317 }, concepts = [];
 let page = { source: 'other', label: '—', snap: null, sig: '', guesses: [] };
 const pick = { result: '0', conf: '3', mine: '', keyans: '' };
 let userTouched = {}; // never overwrite a field the user edited
+let q = { start: Date.now(), answeredAt: null, cardRequested: false }; // per-question timer + card state
 
 const toast = (m, kind = '') => { const t = $('toast'); t.textContent = m; t.className = 'show ' + kind; clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = ''), 2800); };
 const base = () => `http://127.0.0.1:${cfg.port}`;
@@ -86,7 +87,8 @@ async function scan(force = false) {
   const newQuestion = page.snap?.stem !== snap.stem || page.snap?.url !== snap.url;
   const m = SITES.find(([re]) => re.test(snap.host));
   page = { ...page, snap, sig, source: m ? m[1] : 'other', label: m ? m[2] : snap.host };
-  if (newQuestion) { userTouched = {}; page.guesses = []; guessConcept(); }
+  if (newQuestion) { userTouched = {}; page.guesses = []; q = { start: Date.now(), answeredAt: null, cardRequested: false }; clearAuto(); guessConcept(); }
+  if (snap.chosen && !q.answeredAt) q.answeredAt = Date.now();
   renderPage(snap);
   autofill(snap);
 }
@@ -125,14 +127,35 @@ function renderPage(s, msg) {
 }
 
 function setLetter(id, v) { pick[id] = v || ''; for (const x of $(id).children) x.classList.toggle('on', x.dataset.v === pick[id]); }
+const AUTO_FIELDS = ['qid', 'concept', 'secs', 'tags', 'front', 'back'];
+function clearAuto() { for (const id of AUTO_FIELDS) { $(id).classList.remove('auto'); if (!userTouched[id] && id !== 'tags') $(id).value = ''; } }
+function fill(id, value) { if (userTouched[id] || value == null || value === '') return; if ($(id).value !== String(value)) { $(id).value = value; } $(id).classList.add('auto'); }
 function autofill(s) {
   if (!s) return;
   if (s.chosen && !userTouched.mine) setLetter('mine', s.chosen);
   if (s.correct && !userTouched.keyans) setLetter('keyans', s.correct);
   if (s.chosen && s.correct && !userTouched.result) setSeg('result', s.chosen === s.correct ? '1' : '0');
-  if (s.qid && !userTouched.qid) $('qid').value = s.qid;
-  if (page.guesses[0] && !userTouched.concept) { const x = concepts.find(k => k.id === page.guesses[0].id); if (x) $('concept').value = x.label; }
-  if (!userTouched.front && !$('front').value) $('front').value = (s.selection || '').slice(0, 400);
+  if (s.flagged && !userTouched.conf) setSeg('conf', '2'); // you flagged it on the qbank: treat as unsure
+  fill('qid', s.qid);
+  if (page.guesses[0]) { const x = concepts.find(k => k.id === page.guesses[0].id); if (x) fill('concept', x.label); }
+  // time: the page's own "time spent" wins; otherwise the panel's timer from question shown → answer picked
+  const measured = q.answeredAt ? Math.round((q.answeredAt - q.start) / 1000) : null;
+  fill('secs', s.timeSpent ?? (measured && measured >= 3 && measured < 3 * 3600 ? measured : null));
+  const tags = [page.guesses[0]?.id, page.source !== 'other' ? page.source : null, s.chosen && s.correct && s.chosen !== s.correct ? 'missed' : null].filter(Boolean);
+  if (tags.length) fill('tags', tags.join(' '));
+  if (s.selection) { if (!userTouched.front && !$('front').value) fill('front', s.selection.slice(0, 400)); } // your highlight wins over a drafted card
+  else if (s.stem && (s.correct || s.hasExplanation) && !q.cardRequested && !userTouched.front && !userTouched.back) suggestCard(s);
+}
+async function suggestCard(s) {
+  q.cardRequested = true;
+  $('cardhint').textContent = 'Drafting a card from this question…';
+  try {
+    const c = await api('/cards/suggest', { method: 'POST', body: { stem: s.stem, choices: s.choices, correct: s.correct, explanation: s.explanation,
+      concept: page.guesses[0]?.name, allow_ai: $('sendpage').checked } });
+    if (page.snap?.stem !== s.stem) return; // question changed meanwhile
+    fill('front', c.front); fill('back', c.back);
+    $('cardhint').textContent = c.source === 'ai' ? 'Drafted by the AI from this question. Edit before adding.' : 'Drafted from the page. Edit before adding.';
+  } catch { $('cardhint').textContent = ''; }
 }
 
 // ---------- page context for the tutor ----------
@@ -158,7 +181,7 @@ async function addCard() {
   try {
     const tags = $('tags').value.split(/[\s,]+/).filter(Boolean).map(t => t.replace(/[^\w:-]/g, ''));
     const r = await api('/anki/card', { method: 'POST', body: { front: $('front').value.trim(), back: $('back').value.trim(), tags: [...tags, page.source] } });
-    if (r.added) { toast('Added to Anki', 'good'); $('front').value = ''; $('back').value = ''; setTimeout(refreshAnki, 2500); }
+    if (r.added) { toast('Added to Anki', 'good'); $('front').value = ''; $('back').value = ''; userTouched.front = userTouched.back = true; $('cardhint').textContent = ''; setTimeout(refreshAnki, 2500); }
     else toast(`Not added: ${r.reason}`, 'bad');
   } catch (e) { toast(e.message, 'bad'); } finally { b.disabled = false; b.textContent = 'Add to Anki'; }
 }
@@ -184,7 +207,8 @@ async function logQuestion() {
     toast(r.missed_id ? 'Logged · sent to Missed Questions' : 'Logged', 'good');
     for (const id of ['qid', 'secs', 'reason']) $(id).value = '';
     setLetter('mine', ''); setLetter('keyans', '');
-    userTouched = { mine: true, keyans: true, qid: true, result: true }; // don't re-fill the same question
+    userTouched = { ...userTouched, mine: true, keyans: true, qid: true, result: true, secs: true, concept: true }; // don't re-fill the same question
+    for (const id of ['qid', 'secs', 'concept']) $(id).classList.remove('auto');
   } catch (e) { toast(e.message, 'bad'); }
 }
 async function askTutor(question) {
@@ -220,7 +244,7 @@ function showTab(name) {
 // ---------- wiring ----------
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 segmented('result'); segmented('conf'); letters('mine'); letters('keyans');
-for (const id of ['qid', 'concept', 'front']) $(id).addEventListener('input', () => (userTouched[id] = true));
+for (const id of AUTO_FIELDS) $(id).addEventListener('input', () => { userTouched[id] = true; $(id).classList.remove('auto'); });
 $('actions').addEventListener('click', e => { const b = e.target.closest('button[data-ask]'); if (!b) return; showTab('tutor'); $('sendpage').checked = true; askTutor(QUICK[b.dataset.ask]()); });
 $('reread').onclick = () => scan(true);
 $('save').onclick = async () => { cfg = { key: $('key').value.trim(), port: +$('port').value || 4317 }; await chrome.storage.local.set({ cfg }); connect(); };

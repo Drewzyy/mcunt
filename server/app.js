@@ -10,7 +10,7 @@ import { generateMission, getMission, setTaskDone } from './engine/missions.js';
 import { AnkiClient, syncAnki, addCard, ankiSummary } from './engine/anki.js';
 import { indexVault, searchVault, readNote, coverage } from './engine/vault.js';
 import { askTutor, routeModel } from './engine/tutor.js';
-import { generateQuestion, listGenerated, revealKey } from './engine/generator.js';
+import { generateQuestion, listGenerated, revealKey, suggestCard } from './engine/generator.js';
 
 import os from 'node:os';
 import * as sea from 'node:sea';
@@ -107,6 +107,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     setTimeout(() => { spawn(process.execPath, [], { detached: true, stdio: 'ignore', env: { ...process.env, ASCEND_RESTARTED: '1' } }).unref(); process.exit(0); }, 300);
     return { restarting: true };
   });
+  on('POST', '/api/cards/suggest', async ({ body }) => (await suggestCard(body || {}, { allowAI: !!body?.allow_ai, apiKey: apiKey(), fetchImpl })) || err(422, 'not enough on the page to make a card'));
   on('POST', '/api/concept/guess', ({ body }) => guessConcepts(db, body.text));
   on('GET', '/api/ext/info', () => ({ app: 'MCAT Ascend', version: VERSION }));
   on('GET', '/api/vault/search', ({ query }) => searchVault(db, query.get('q') || '', 10));

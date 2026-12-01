@@ -56,6 +56,7 @@
       <label class="field"><span>Front</span><textarea id="front" maxlength="400" placeholder="One atomic question"></textarea></label>
       <label class="field"><span>Back</span><textarea id="back" maxlength="600" placeholder="Shortest correct answer"></textarea></label>
       <label class="field"><span>Tags</span><input id="tags" placeholder="enzymes, missed"></label>
+      <p class="hint" id="cardhint"></p>
       <button id="addcard" class="btn primary wide">Add to Anki</button>
       <p class="hint" id="ankiinfo"></p>
     </section>
@@ -79,9 +80,9 @@
         <label class="field"><span>Question ID</span><input id="qid" placeholder="optional"></label>
         <label class="field"><span>Seconds</span><input id="secs" type="number" min="0" placeholder="—"></label>
       </div>
-      <label class="field"><span>Why I chose it</span><textarea id="reason" placeholder="Your reasoning in the moment"></textarea></label>
+      <label class="field"><span>Why I chose it <i class="opt">optional, your own words</i></span><textarea id="reason" placeholder="Your reasoning in the moment"></textarea></label>
       <button id="logq" class="btn primary wide">Log attempt</button>
-      <p class="hint">Saves your answer and notes only, never the question text.</p>
+      <p class="hint"><span class="autodot"></span> Highlighted fields were filled from the page. Saves your answer and notes only, never the question text.</p>
     </section>
 
     <!-- tutor -->

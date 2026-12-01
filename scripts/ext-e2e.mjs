@@ -22,7 +22,8 @@ const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-e2e-vault-'));
 fs.cpSync(path.resolve('vault'), vaultDir, { recursive: true });
 const aiRequests = [];
 const aiFetch = async (url, opts) => {
-  aiRequests.push(JSON.parse(opts.body));
+  const body = JSON.parse(opts.body); aiRequests.push(body);
+  if (!body.stream) return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ front: 'What stays constant when light enters glass?', back: 'Frequency' }) }] }), { status: 200 });
   const sse = ['message_start', 'content_block_delta', 'message_delta'].map(t => `event: ${t}\ndata: ${JSON.stringify(t === 'content_block_delta'
     ? { type: t, delta: { type: 'text_delta', text: 'Stub tutor answer.' } } : t === 'message_start' ? { type: t, message: { usage: { input_tokens: 1 } } } : { type: t, usage: { output_tokens: 3 } })}\n\n`).join('');
   return new Response(sse, { status: 200 });
@@ -38,7 +39,8 @@ const Q1 = `<div class="hdr">Question Id: 48213</div><p>Item 7 of 40</p>
 <li class="answer-choice selected"><input type="radio" name="a" checked> B. A noncompetitive inhibitor</li>
 <li class="answer-choice correct-answer"><input type="radio" name="a"> C. A competitive inhibitor</li>
 <li class="answer-choice"><input type="radio" name="a"> D. An irreversible inhibitor</li></ul>
-<h3>Explanation</h3><p>Correct answer: C. Raising apparent Km with unchanged Vmax indicates competitive inhibition.</p>`;
+<button class="flag-btn is-flagged" aria-label="Flag question">⚑</button>
+<h3>Explanation</h3><p>Correct answer: C. Raising apparent Km with unchanged Vmax indicates competitive inhibition.</p><p>Time Spent: 1 min 32 sec</p>`;
 const site = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/html' });
   if (req.url === '/frame') return res.end(`<!doctype html><title>q</title><body><main id="q">${Q1}</main></body>`);
@@ -87,11 +89,16 @@ try {
     assert.equal(await panel.locator('#result button.on').getAttribute('data-v'), '0');
     assert.equal(await panel.inputValue('#qid'), '48213');
     assert.equal(await panel.inputValue('#concept'), 'Enzyme inhibition (1A)');
+    assert.equal(await panel.inputValue('#secs'), '92');                                   // page's "Time Spent"
+    assert.equal(await panel.locator('#conf button.on').getAttribute('data-v'), '2');      // flagged on the page → Unsure
+    assert.equal(await panel.locator('#secs.auto, #qid.auto, #concept.auto').count(), 3);  // marked as filled from page
+    assert.equal(await panel.inputValue('#reason'), '');                                     // never invented
     await panel.click('#conf button[data-v="4"]');
     await panel.click('#logq');
     await panel.waitForFunction(() => document.getElementById('toast').textContent.includes('Missed'));
     const a = app.db.prepare('SELECT a.my_answer, a.correct_answer, a.confidence, a.correct, q.external_id, q.concept_id, q.source FROM question_attempt a JOIN question_record q ON q.id=a.question_id').get();
     assert.deepEqual({ ...a }, { my_answer: 'B', correct_answer: 'C', confidence: 4, correct: 0, external_id: '48213', concept_id: 'enzyme-inhibition', source: 'other' });
+    assert.equal(app.db.prepare('SELECT seconds FROM question_attempt').get().seconds, 92);
     assert.equal(app.db.prepare('SELECT count(*) n FROM question_record WHERE stem_note IS NOT NULL').get().n, 0); // question text never stored
   });
   await step('"Why was I wrong?" sends the whole question to the tutor as context', async () => {
@@ -122,13 +129,35 @@ try {
     assert.equal(notes.length, 1);
     assert.equal(notes[0].fields.Back, 'Km up, Vmax same');
   });
-  await step('follows a single-page-app question change without a reload', async () => {
+  await step('next question (no reload): fields reset, then fill themselves as you answer, including an Anki card and tags', async () => {
+    await sitePage.evaluate(() => getSelection().removeAllRanges());
     await sitePage.frameLocator('#f').locator('main').evaluate(m => { m.innerHTML = `<div>Question Id: 50001</div><p>Light passes from air into glass. Which quantity stays the same as it crosses the boundary?</p>
-      <ol><li>A. Wavelength</li><li>B. Speed</li><li>C. Frequency</li><li>D. Direction</li></ol>`; });
+      <ol><li>A. Wavelength</li><li>B. Speed</li><li class="option">C. Frequency</li><li>D. Direction</li></ol>`; });
     await panel.waitForFunction(() => document.getElementById('detected').textContent.includes('ID 50001'), null, { timeout: 8000 });
     await panel.click('.tabs button[data-tab=log]');
     assert.equal(await panel.inputValue('#qid'), '50001');
-    assert.equal(await panel.locator('#mine button.on').count(), 0); // no stale answer from the previous question
+    assert.equal(await panel.locator('#mine button.on').count(), 0);  // no stale answer from the previous question
+    assert.equal(await panel.inputValue('#secs'), '');                 // not answered yet
+    await new Promise(r => setTimeout(r, 3200));                       // "think" for ~3 s, then answer on the page
+    await sitePage.frameLocator('#f').locator('main').evaluate(m => {
+      m.querySelectorAll('li')[1].innerHTML = '<input type="radio" checked> B. Speed';
+      m.querySelectorAll('li')[2].className = 'option correct-answer';
+      m.insertAdjacentHTML('beforeend', '<h3>Explanation</h3><p>Correct answer: C. Frequency is set by the source and does not change at a boundary.</p>');
+    });
+    await panel.waitForFunction(() => document.getElementById('secs').value !== '', null, { timeout: 8000 });
+    const secs = +(await panel.inputValue('#secs'));
+    assert.ok(secs >= 3 && secs <= 12, `measured ${secs}s`);           // timed by the panel (page shows no timer)
+    assert.equal(await panel.locator('#mine button.on').innerText(), 'B');
+    assert.equal(await panel.locator('#keyans button.on').innerText(), 'C');
+    await panel.click('.tabs button[data-tab=card]');
+    await panel.waitForFunction(() => document.getElementById('back').value === 'Frequency', null, { timeout: 8000 });
+    assert.equal(await panel.inputValue('#front'), 'What stays constant when light enters glass?');
+    assert.match(await panel.inputValue('#tags'), /missed/);
+    assert.match(await panel.locator('#cardhint').innerText(), /AI/);
+    const sent = JSON.stringify(aiRequests.at(-1));
+    assert.ok(sent.includes('Frequency is set by the source'), 'card request should include the explanation');
+    await panel.setViewportSize({ width: 380, height: 760 }); await panel.waitForTimeout(400);
+    await panel.screenshot({ path: 'screenshots/09-ext-autocard.png' });
   });
   await step('foreign web origins are refused by the app', async () => {
     const st = await sitePage.evaluate(async () => (await fetch('http://127.0.0.1:4317/api/ext/info', { method: 'POST', headers: { 'x-ascend-token': 'x' } }).catch(() => ({ status: 'blocked' }))).status);

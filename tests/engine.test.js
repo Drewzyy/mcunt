@@ -205,3 +205,14 @@ test('concept guess from page text picks the right concept for typical question 
   assert.equal(top('Glucose is converted to pyruvate yielding net 2 ATP and 2 NADH; hexokinase and phosphofructokinase are regulated.'), 'glycolysis');
   assert.deepEqual(guessConcepts(db, 'hi'), []);
 });
+
+test('card suggestion: plain card from the page without AI; AI card when allowed', async () => {
+  const { suggestCard } = await import('../server/engine/generator.js');
+  const q = { stem: 'Light passes from air into glass. Which quantity stays the same?', choices: { A: 'Wavelength', B: 'Speed', C: 'Frequency' }, correct: 'C',
+    explanation: 'Correct answer: C. Frequency is set by the source. Speed and wavelength both drop.' };
+  assert.deepEqual(await suggestCard(q), { front: q.stem, back: 'C. Frequency · Frequency is set by the source.', source: 'page' });
+  const fetchImpl = async () => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: '{"front":"What stays constant at a boundary?","back":"Frequency"}' }] }) });
+  assert.equal((await suggestCard(q, { allowAI: true, apiKey: 'k', fetchImpl })).source, 'ai');
+  assert.equal((await suggestCard(q, { allowAI: false, apiKey: 'k', fetchImpl })).source, 'page'); // page toggle off → never sent to AI
+  assert.equal(await suggestCard({}), null);
+});

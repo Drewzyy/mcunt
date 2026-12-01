@@ -67,10 +67,33 @@ export function readPage() {
       if (rest.length > 600) passage = rest.slice(-6000);
     }
   }
+  // Explanation text (shown after answering on most qbanks).
+  let explanation = null;
+  const ex = /(?:^|\n)\s*(explanation|rationale|solution|educational objective)\b[:\s]*/i.exec(text);
+  if (ex) explanation = clean(text.slice(ex.index + ex[0].length, ex.index + ex[0].length + 2500).split(/\n\s*time\s*spent/i)[0]) || null;
+
+  // Time spent on this question, when the page shows it ("Time Spent: 1 min 32 sec", "Time spent 01:32", "1m 32s").
+  let timeSpent = null;
+  const ts = /time\s*spent[:\s]*(?:(\d{1,2}):(\d{2})(?::(\d{2}))?|(?:(\d+)\s*(?:min|m)\w*)?\s*(?:(\d+)\s*(?:sec|s)\w*)?)/i.exec(text);
+  if (ts) {
+    if (ts[1] != null) timeSpent = ts[3] != null ? +ts[1] * 3600 + +ts[2] * 60 + +ts[3] : +ts[1] * 60 + +ts[2];
+    else if (ts[4] != null || ts[5] != null) timeSpent = (+ts[4] || 0) * 60 + (+ts[5] || 0);
+    if (!(timeSpent > 0 && timeSpent < 4 * 3600)) timeSpent = null;
+  }
+
+  // Flagged / marked for review: an active flag control usually means the student was unsure.
+  let flagged = false;
+  for (const el of document.querySelectorAll('[aria-pressed="true"], [aria-checked="true"], input[type="checkbox"]:checked, [class*="flag" i], [class*="mark" i]')) {
+    const label = (el.getAttribute('aria-label') || el.title || el.innerText || el.closest('label')?.innerText || '').toLowerCase();
+    const cls = typeof el.className === 'string' ? el.className.toLowerCase() : '';
+    const active = el.matches('[aria-pressed="true"], [aria-checked="true"], :checked') || /(flagged|marked|is-flagged|is-marked|active|selected)/.test(cls);
+    if (active && /(flag|mark)/.test(label + ' ' + cls) && !/bookmark/.test(label + cls)) { flagged = true; break; }
+  }
+
   const kind = sequential ? (passage ? 'passage-question' : 'question') : text.length > 1500 ? 'article' : 'page';
   return {
     url: location.href, host, title: document.title, frame: window !== window.top,
     kind, stem, passage, choices: Object.fromEntries(letters.map(l => [l, choices[l].text])), chosen, correct, qid,
-    position: pos ? `${pos[1]} of ${pos[2]}` : null, hasExplanation, selection, text: text.slice(0, 30000), length: text.length,
+    position: pos ? `${pos[1]} of ${pos[2]}` : null, hasExplanation, explanation, timeSpent, flagged, selection, text: text.slice(0, 30000), length: text.length,
   };
 }

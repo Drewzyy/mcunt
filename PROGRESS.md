@@ -105,3 +105,8 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Tutor gets the page (structured question or up to 12k chars) when "Include this page as context" is on (default on, can be turned off; verified off sends nothing).
 - Manifest now requests access to all sites (needed to read pages without a click each time). Nothing read is stored; question text is never saved.
 - Tests: 42 unit, 22 app e2e, 9 extension e2e (real Chromium, qbank-like iframe page, stub AI endpoint to inspect sent context).
+
+## v0.5.2: extension fields fill themselves
+- Reader also extracts explanation text, the page's "Time spent" (several formats), and an active flag/mark (bookmarks ignored).
+- Panel fills: result, both answer letters, question ID, concept, seconds (page timer, else panel timer from question shown → answer picked), confidence = Unsure when flagged on the page, tags (concept, site, "missed"), and an Anki card drafted after answering (`POST /api/cards/suggest`: AI when "Include this page" is on and a key is set, otherwise a plain card from stem + correct choice + first explanation sentence). Highlighted text takes priority for the card front. Auto-filled fields are visibly marked; typing in one stops auto-fill for it. "Why I chose it" is never auto-filled.
+- Tests: 43 unit, 22 app e2e, 9 extension e2e.

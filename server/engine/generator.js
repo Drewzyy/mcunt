@@ -48,3 +48,23 @@ export function listGenerated(db, { concept_id, status = 'verified' } = {}) {
 export function revealKey(db, id) {
   return db.prepare('SELECT answer, explanation, distractor_notes FROM generated_answer_key WHERE question_id=?').get(id);
 }
+
+/** One atomic Anki card for a question the student just answered. AI when allowed and configured, else a plain card. */
+export async function suggestCard({ stem, choices = {}, correct, explanation, concept }, { allowAI = false, ...deps } = {}) {
+  const right = correct && choices[correct] ? choices[correct] : null;
+  const firstSentence = s => (String(s || '').replace(/^correct answer[:\s]*\(?[A-E]\)?\.?\s*/i, '').match(/[^.!?]+[.!?]/) || [''])[0].trim();
+  const plain = () => {
+    if (!stem) return null;
+    const front = stem.length > 260 ? stem.slice(0, 257).replace(/\s+\S*$/, '') + '…' : stem;
+    const back = [right && `${correct}. ${right}`, firstSentence(explanation)].filter(Boolean).join(' · ').slice(0, 500);
+    return back ? { front, back, source: 'page' } : null;
+  };
+  if (!allowAI || !deps.apiKey) return plain();
+  try {
+    const r = await callJson({ ...deps, model: MODELS.fast, maxTokens: 400,
+      system: 'You write ONE atomic Anki card (minimum information principle) that tests the single idea a student needed for this question. Never copy the question; test the underlying fact or relationship. Be scientifically exact. Return only JSON.',
+      prompt: `${concept ? `Concept: ${concept}\n` : ''}Question: ${stem}\n${Object.entries(choices).map(([k, v]) => `${k}. ${v}`).join('\n')}\n${correct ? `Correct: ${correct}\n` : ''}${explanation ? `Explanation: ${String(explanation).slice(0, 1500)}\n` : ''}Return {"front": string (<=200 chars, a question), "back": string (<=150 chars)}` });
+    if (r?.front && r?.back) return { front: String(r.front).slice(0, 400), back: String(r.back).slice(0, 600), source: 'ai' };
+  } catch {}
+  return plain();
+}
