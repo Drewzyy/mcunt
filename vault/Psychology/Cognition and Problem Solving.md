@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/7-1-what-is-cognition (OpenStax Psychology 2e 7.1)", "https://openstax.org/books/psychology-2e/pages/7-3-problem-solving (OpenStax Psychology 2e 7.3)", "https://openstax.org/books/psychology-2e/pages/7-4-what-are-intelligence-and-creativity (OpenStax Psychology 2e 7.4)", "https://en.wikipedia.org/wiki/Piaget%27s_theory_of_cognitive_development (Wikipedia)"]
 related: ["[[Memory]]", "[[Language]]", "[[Attention]]", "[[Identity Development Theories]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Cognition and Problem Solving
 

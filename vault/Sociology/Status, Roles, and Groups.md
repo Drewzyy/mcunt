@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/introduction-sociology-3e/pages/6-1-types-of-groups", "https://openstax.org/books/introduction-sociology-3e/pages/6-3-formal-organizations"]
 related: ["[[Social Institutions]]", "[[Social Facilitation and Group Behavior]]", "[[Self-Presentation and Interaction]]", "[[Sociological Theories]]", "[[Social Class and Stratification]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Status, Roles, and Groups
 

@@ -9,9 +9,11 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["https://openstax.org/books/psychology-2e/pages/12-3-attitudes-and-persuasion (OpenStax Psychology 2e 12.3)", "https://en.wikipedia.org/wiki/Elaboration_likelihood_model", "https://en.wikipedia.org/wiki/Theory_of_planned_behavior", "https://en.wikipedia.org/wiki/Overjustification_effect"]
+sources: ["https://openstax.org/books/psychology-2e/pages/12-3-attitudes-and-persuasion (OpenStax Psychology 2e 12.3)", "https://en.wikipedia.org/wiki/Elaboration_likelihood_model", "https://en.wikipedia.org/wiki/Theory_of_planned_behavior", "https://en.wikipedia.org/wiki/Overjustification_effect", "https://en.wikipedia.org/wiki/Richard_LaPiere (opened by reviewer)"]
 related: ["[[Observational Learning]]", "[[Operant Conditioning]]", "[[Self-Concept and Identity]]", "[[Emotion]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed LaPiere survey figure (92% of 128 replies). Festinger-Carlsmith, Aronson-Mills, Freedman-Fraser are standard; Yale model and compliance details not checked against an opened source."
 ---
 # Attitudes and Persuasion
 

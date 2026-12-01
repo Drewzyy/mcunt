@@ -11,6 +11,8 @@ provenance: tutor-generated
 sources: ["Zumdahl, Chemistry (acid-base equilibria)", "Guyton and Hall, Textbook of Medical Physiology (bicarbonate buffer)"]
 related: ["[[Acid-Base Equilibria and pH]]", "[[Titration]]", "[[Amino Acid Acid-Base Behavior and Isoelectric Point]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors; sources are unopened textbook citations."
 ---
 # Buffers and Henderson-Hasselbalch
 

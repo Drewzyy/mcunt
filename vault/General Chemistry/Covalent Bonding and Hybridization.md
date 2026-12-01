@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 7.6 Molecular structure and polarity, https://openstax.org/books/chemistry-2e/pages/7-6-molecular-structure-and-polarity"]
 related: ["[[Intermolecular forces]]", "[[Stereochemistry and isomerism]]", "[[Periodic trends]]", "[[Atomic structure and quantum numbers]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed garbled hybridization mnemonic; sigma/pi count recomputed (7/3) OK; bond energies are table averages (~347/614/839 kJ/mol)."
 ---
 # Covalent Bonding and Hybridization
 
@@ -58,7 +60,7 @@ A covalent bond forms when orbitals overlap and electron density builds between 
 - Period 2 elements (C, N, O, F) cannot expand the octet.
 
 ## Memory hook
-"**2-3-4 = sp, sp2, sp3**: regions to hybrid, subtract one from the number of 'p's." Balloons: lone-pair balloons are fat bullies and squeeze the angles.
+"**2-3-4 = sp, sp2, sp3**: 2 regions = sp, 3 = sp2, 4 = sp3: the superscript on p is the number of regions minus one." Balloons: lone-pair balloons are fat bullies and squeeze the angles.
 
 > [!question]- Retrieval check
 > 1. What are the hybridization and shape of NH3? **A:** sp3; trigonal pyramidal (107 degrees).

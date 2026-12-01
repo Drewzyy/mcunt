@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Organic Chemistry 19.4 Nucleophilic addition reactions of aldehydes and ketones (opened; aldehydes more reactive than ketones for steric and electronic reasons), https://openstax.org/books/organic-chemistry/pages/19-4-nucleophilic-addition-reactions-of-aldehydes-and-ketones"]
 related: ["[[Nucleophiles, electrophiles, and leaving groups]]", "[[Alcohols]]", "[[Carboxylic acids and derivatives]]", "[[Carbohydrate structure]]", "[[Spectroscopy (IR, UV-Vis, NMR)]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; some claims rest on standard knowledge, not an opened source."
 ---
 # Aldehydes and Ketones
 

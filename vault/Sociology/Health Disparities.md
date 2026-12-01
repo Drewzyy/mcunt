@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/introduction-sociology-3e/pages/19-1-the-social-construction-of-health", "https://en.wikipedia.org/wiki/Social_determinants_of_health", "https://en.wikipedia.org/wiki/Health_equity"]
 related: ["[[Social Class and Stratification]]", "[[Prejudice, Bias, and Stereotypes]]", "[[Social Institutions]]", "[[Stress]]", "[[Demographic Structure]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Health Disparities
 

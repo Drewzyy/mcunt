@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/11-2-freud-and-the-psychodynamic-perspective (OpenStax Psychology 2e 11.2)", "https://openstax.org/books/psychology-2e/pages/11-3-neo-freudians-adler-erikson-jung-and-horney (OpenStax 11.3)", "https://openstax.org/books/psychology-2e/pages/11-4-learning-approaches (OpenStax 11.4)", "https://openstax.org/books/psychology-2e/pages/11-5-humanistic-approaches (OpenStax 11.5)", "https://openstax.org/books/psychology-2e/pages/11-7-trait-theorists (OpenStax 11.7)", "https://en.wikipedia.org/wiki/Big_Five_personality_traits", "https://en.wikipedia.org/wiki/Trait_theory"]
 related: ["[[Identity Development Theories]]", "[[Self-Concept and Identity]]", "[[Psychological Disorders]]", "[[Motivation]]", "[[Stress]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Personality Theories
 

@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/3-2-cells-of-the-nervous-system (OpenStax Psychology 2e 3.2)", "https://openstax.org/books/psychology-2e/pages/3-3-parts-of-the-nervous-system (OpenStax Psychology 2e 3.3)", "https://openstax.org/books/psychology-2e/pages/3-4-the-brain-and-spinal-cord (OpenStax Psychology 2e 3.4)", "https://openstax.org/books/psychology-2e/pages/3-5-the-endocrine-system (OpenStax Psychology 2e 3.5)", "https://openstax.org/books/psychology-2e/pages/3-1-human-genetics (OpenStax Psychology 2e 3.1)"]
 related: ["[[Emotion]]", "[[Memory]]", "[[Language]]", "[[Psychological Disorders]]", "[[Motivation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Biological Bases of Behavior
 

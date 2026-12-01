@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/introduction-sociology-3e/pages/3-1-what-is-culture", "https://openstax.org/books/introduction-sociology-3e/pages/3-2-elements-of-culture", "https://openstax.org/books/introduction-sociology-3e/pages/3-4-theoretical-perspectives-on-culture"]
 related: ["[[Socialization and Norms]]", "[[Social Institutions]]", "[[Sociological Theories]]", "[[Social Class and Stratification]]", "[[Demographic Shifts and Social Change]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Culture
 

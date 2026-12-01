@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/5-4-hearing (OpenStax Psychology 2e 5.4)", "https://openstax.org/books/psychology-2e/pages/5-5-the-other-senses (OpenStax Psychology 2e 5.5)", "https://en.wikipedia.org/wiki/Gate_control_theory (Wikipedia)"]
 related: ["[[Vision]]", "[[Sensory Processing and Thresholds]]", "[[Biological bases of behavior]]", "[[Emotion]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Hearing and Other Senses
 

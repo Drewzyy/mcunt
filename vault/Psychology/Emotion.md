@@ -9,9 +9,11 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["https://openstax.org/books/psychology-2e/pages/10-4-emotion (OpenStax Psychology 2e 10.4)"]
+sources: ["https://openstax.org/books/psychology-2e/pages/10-4-emotion (OpenStax Psychology 2e 10.4)", "https://en.wikipedia.org/wiki/Misattribution_of_arousal (opened by reviewer)"]
 related: ["[[Stress]]", "[[Biological Bases of Behavior]]", "[[Memory]]", "[[Motivation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed Dutton-Aron outcome (phone calls/TAT imagery, not attractiveness ratings). Schachter-Singer cell details, LeDoux, Davidson claims not opened."
 ---
 # Emotion
 

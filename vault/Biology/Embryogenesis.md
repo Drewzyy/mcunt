@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["Wikipedia, Germ layer (en.wikipedia.org/wiki/Germ_layer; raw page fetched)"]
 related: ["[[Stem Cells and Differentiation]]", "[[Tissue Types]]", "[[Reproductive System]]", "[[Cell Cycle and Mitosis]]", "[[Apoptosis]]", "[[Eukaryotic Gene Regulation]]", "[[Nervous System Organization]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Germ-layer derivative table, neurulation, blastocyst/implantation timing and hCG checked as standard textbook content, no errors; full note not exhaustively source-checked"
 ---
 # Embryogenesis
 

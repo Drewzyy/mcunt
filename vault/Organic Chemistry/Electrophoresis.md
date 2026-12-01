@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://en.wikipedia.org/wiki/Gel_electrophoresis (Wikipedia, DNA migrates to the anode)"]
 related: ["[[Chromatography]]", "[[Extraction]]", "[[Amino acid acid-base behavior and isoelectric point]]", "[[Acid-base equilibria and pH]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Softened plasmid-topology migration order; rest standard."
 ---
 # Electrophoresis
 
@@ -31,7 +33,7 @@ In an electric field, a charged molecule experiences a force F = qE and moves un
 - **Pulsed-field gel electrophoresis** separates very large DNA by periodically changing field direction.
 - Mobility: v = qE / f (f is the frictional coefficient). Higher voltage speeds runs but generates heat that can distort bands.
 - Compared with chromatography: electrophoresis separates by charge/size under an electric field, with no mobile liquid phase; both are analytic and preparative.
-- Supercoiled plasmid migrates fastest, then linear, then nicked/relaxed circular DNA on an agarose gel (compactness).
+- Supercoiled plasmid usually migrates fastest, and nicked/relaxed circular DNA slowest, on an agarose gel (compactness); where linear DNA runs relative to them depends on gel and buffer conditions.
 
 ## How passages test it
 - A gel image with lanes of samples and a marker ladder: estimate sizes, identify which lane has a mutation or deletion, or interpret a restriction digest.

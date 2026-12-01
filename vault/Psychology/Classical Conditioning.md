@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/6-2-classical-conditioning (OpenStax Psychology 2e 6.2)", "https://en.wikipedia.org/wiki/Rescorla%E2%80%93Wagner_model", "https://en.wikipedia.org/wiki/Little_Albert_experiment"]
 related: ["[[Operant Conditioning]]", "[[Observational Learning]]", "[[Psychological Disorders]]", "[[Emotion]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Little Albert age clarified (9 mo baseline, 11 mo conditioning). Rest standard."
 ---
 # Classical Conditioning
 

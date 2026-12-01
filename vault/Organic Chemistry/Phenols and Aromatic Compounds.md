@@ -9,9 +9,11 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["OpenStax Organic Chemistry 17.2 Properties of alcohols and phenols (opened; pKa table: phenol 9.89, p-nitrophenol 7.15, ethanol 16, water 15.74), https://openstax.org/books/organic-chemistry/pages/17-2-properties-of-alcohols-and-phenols", "OpenStax Organic Chemistry 16.4 Substituent effects in electrophilic substitutions (opened), https://openstax.org/books/organic-chemistry/pages/16-4-substituent-effects-in-electrophilic-substitutions"]
+sources: ["Wikipedia, Resonance (chemistry), https://en.wikipedia.org/wiki/Resonance_(chemistry)", "OpenStax Organic Chemistry 17.2 Properties of alcohols and phenols (opened; pKa table: phenol 9.89, p-nitrophenol 7.15, ethanol 16, water 15.74), https://openstax.org/books/organic-chemistry/pages/17-2-properties-of-alcohols-and-phenols", "OpenStax Organic Chemistry 16.4 Substituent effects in electrophilic substitutions (opened), https://openstax.org/books/organic-chemistry/pages/16-4-substituent-effects-in-electrophilic-substitutions"]
 related: ["[[Covalent bonding and hybridization]]", "[[Alcohols]]", "[[Extraction]]", "[[Acid-base equilibria and pH]]", "[[Nucleophiles, electrophiles, and leaving groups]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Benzene resonance energy ~36 kcal/mol consistent with hydrogenation data (Wikipedia gives 34-36 depending on reference); pKa values match agent's OpenStax check."
 ---
 # Phenols and Aromatic Compounds
 

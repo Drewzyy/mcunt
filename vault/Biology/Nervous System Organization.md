@@ -8,8 +8,10 @@ aamc: [3A]
 knowledge_type: concept
 difficulty: 3
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Outflow levels confirmed: sympathetic T1-L2/L3, parasympathetic CN III/VII/IX/X + S2-S4 (Wikipedia); minor note on L3 added; brain-region and sweat-gland claims standard but not source-checked."
 provenance: tutor-generated
-sources: ["OpenStax Biology 2e, 35.3 The Central Nervous System, https://openstax.org/books/biology-2e/pages/35-3-the-central-nervous-system", "OpenStax Biology 2e, 35.4 The Peripheral Nervous System, https://openstax.org/books/biology-2e/pages/35-4-the-peripheral-nervous-system", "Wikipedia, Autonomic nervous system, https://en.wikipedia.org/wiki/Autonomic_nervous_system"]
+sources: ["Wikipedia, Sympathetic nervous system, https://en.wikipedia.org/wiki/Sympathetic_nervous_system", "Wikipedia, Parasympathetic nervous system, https://en.wikipedia.org/wiki/Parasympathetic_nervous_system", "OpenStax Biology 2e, 35.3 The Central Nervous System, https://openstax.org/books/biology-2e/pages/35-3-the-central-nervous-system", "OpenStax Biology 2e, 35.4 The Peripheral Nervous System, https://openstax.org/books/biology-2e/pages/35-4-the-peripheral-nervous-system", "Wikipedia, Autonomic nervous system, https://en.wikipedia.org/wiki/Autonomic_nervous_system"]
 related: ["[[Synaptic Transmission]]", "[[Neuron Structure and Action Potential]]", "[[Endocrine Hormones and Mechanisms]]", "[[Circulatory System]]", "[[Digestive System]]"]
 last_reviewed: 2026-12-01
 ---

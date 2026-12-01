@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/6-4-observational-learning-modeling (OpenStax Psychology 2e 6.4)", "https://en.wikipedia.org/wiki/Bobo_doll_experiment"]
 related: ["[[Operant Conditioning]]", "[[Classical Conditioning]]", "[[Personality Theories]]", "[[Attitudes and Persuasion]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Observational Learning
 

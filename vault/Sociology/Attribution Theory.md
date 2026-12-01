@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/12-1-what-is-social-psychology", "https://en.wikipedia.org/wiki/Fundamental_attribution_error"]
 related: ["[[Prejudice, Bias, and Stereotypes]]", "[[Self-Presentation and Interaction]]", "[[Cognition and problem solving]]", "[[Motivation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Attribution Theory
 

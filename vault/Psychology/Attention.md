@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/5-1-sensation-versus-perception (OpenStax Psychology 2e 5.1; attention and perception)"]
 related: ["[[Sensory Processing and Thresholds]]", "[[Memory]]", "[[Consciousness and Sleep]]", "[[Cognition and Problem Solving]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Attention
 

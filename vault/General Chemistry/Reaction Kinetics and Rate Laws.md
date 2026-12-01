@@ -7,11 +7,13 @@ topic: 5E
 aamc: [5E]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 12.3 Rate laws, https://openstax.org/books/chemistry-2e/pages/12-3-rate-laws", "OpenStax Chemistry 2e, 12.5 Collision theory, https://openstax.org/books/chemistry-2e/pages/12-5-collision-theory"]
 related: ["[[Chemical equilibrium and Le Chatelier]]", "[[Thermodynamics: enthalpy, entropy, Gibbs free energy]]", "[[Nuclear decay and half-life]]", "[[Nucleophiles, electrophiles, and leaving groups]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Checked all numbers/rules; no errors found."
 ---
 # Reaction Kinetics and Rate Laws
 

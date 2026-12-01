@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Organic Chemistry 25.5 Cyclic structures of monosaccharides: anomers (opened; mutarotation of glucose anomers to a 37:63 alpha:beta mixture), https://openstax.org/books/organic-chemistry/pages/25-5-cyclic-structures-of-monosaccharides-anomers", "OpenStax Organic Chemistry 5.7 Meso compounds (opened), https://openstax.org/books/organic-chemistry/pages/5-7-meso-compounds"]
 related: ["[[Stereochemistry and isomerism]]", "[[Aldehydes and ketones]]", "[[Alcohols]]", "[[Lipid structure]]", "[[Glycolysis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; some claims rest on standard knowledge, not an opened source."
 ---
 # Carbohydrate Structure
 

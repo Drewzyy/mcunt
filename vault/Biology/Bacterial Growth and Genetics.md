@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/10-5-prokaryotic-cell-division", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/22-1-prokaryotic-diversity"]
 related: ["[[Prokaryotic Cell Structure]]", "[[Prokaryotic Operons]]", "[[Recombinant DNA and Biotechnology]]", "[[Viral Structure and Life Cycles]]", "[[Evolution and Natural Selection]]", "[[Mutation Types]]", "[[DNA Replication]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Hfr/F+ conjugation, generalized vs specialized transduction, Luria-Delbruck checked as standard textbook content, no errors; full note not exhaustively source-checked"
 ---
 # Bacterial Growth and Genetics
 

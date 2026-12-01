@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/14-1-what-is-stress (OpenStax Psychology 2e 14.1)", "https://openstax.org/books/psychology-2e/pages/14-2-stressors (OpenStax Psychology 2e 14.2)", "https://openstax.org/books/psychology-2e/pages/14-3-stress-and-illness (OpenStax Psychology 2e 14.3)", "https://en.wikipedia.org/wiki/Yerk%C3%A9s%E2%80%93Dodson_law (Wikipedia)"]
 related: ["[[Emotion]]", "[[Biological Bases of Behavior]]", "[[Psychological Disorders]]", "[[Consciousness and Sleep]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Stress
 

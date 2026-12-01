@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://en.wikipedia.org/wiki/Isoelectric_point", "https://en.wikipedia.org/wiki/Amino_acid", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
 related: ["[[Amino Acid Structure and Classification]]", "[[Protein Folding and Denaturation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed Asp pI example (1.99+3.90 gives 2.9, not 2.8; now Lehninger 1.88+3.65=2.77) and Lys pI (9.8 -> 9.7 from 8.95/10.53); pKa table standard textbook values"
 ---
 # Amino Acid Acid-Base Behavior and Isoelectric Point
 

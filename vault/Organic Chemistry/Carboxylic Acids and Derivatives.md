@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Organic Chemistry 21.2 Nucleophilic acyl substitution reactions (opened), https://openstax.org/books/organic-chemistry/pages/21-2-nucleophilic-acyl-substitution-reactions", "OpenStax Organic Chemistry ch. 20 section list (20.2 structure/properties, 20.4 substituent effects on acidity), https://openstax.org/books/organic-chemistry/pages/20-2-structure-and-properties-of-carboxylic-acids"]
 related: ["[[Nucleophiles, electrophiles, and leaving groups]]", "[[Aldehydes and ketones]]", "[[Alcohols]]", "[[Acid-base equilibria and pH]]", "[[Titration]]", "[[Extraction]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Anhydride IR corrected to ~1820/1760; pKa values match; acyl phosphate vs thioester ranking not source-checked."
 ---
 # Carboxylic Acids and Derivatives
 
@@ -39,7 +41,7 @@ In RCOOH the carbonyl carbon is attached to an OH. A nucleophile adds to C=O to 
 - Lactones and lactams are cyclic esters and amides (penicillin's beta-lactam is strained and acylates the transpeptidase).
 - **Nitriles** hydrolyze to carboxylic acids (via amide).
 
-**Spectroscopy:** broad O-H stretch 2500 to 3300 cm-1; C=O about 1710 (acid), 1735 to 1745 (ester), 1800 and 1760 (anhydride), about 1800 (acyl chloride), about 1650 (amide). 1H NMR: COOH proton at 10 to 12 ppm.
+**Spectroscopy:** broad O-H stretch 2500 to 3300 cm-1; C=O about 1710 (acid), 1735 to 1745 (ester), about 1820 and 1760 (anhydride, two bands), about 1800 (acyl chloride), about 1650 (amide). 1H NMR: COOH proton at 10 to 12 ppm.
 
 ## How passages test it
 - A scheme converting one derivative to another: decide which steps are feasible by reactivity ranking.

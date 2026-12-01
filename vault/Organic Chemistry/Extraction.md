@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://en.wikipedia.org/wiki/Liquid%E2%80%93liquid_extraction (Wikipedia, partition coefficient)", "OpenStax Organic Chemistry, 17.2 Properties of alcohols and phenols (pKa table), https://openstax.org/books/organic-chemistry/pages/17-2-properties-of-alcohols-and-phenols", "OpenStax Organic Chemistry, 20.2 Structure and properties of carboxylic acids, https://openstax.org/books/organic-chemistry/pages/20-2-structure-and-properties-of-carboxylic-acids"]
 related: ["[[Distillation]]", "[[Chromatography]]", "[[Carboxylic acids and derivatives]]", "[[Acid-base equilibria and pH]]", "[[Intermolecular forces]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; some claims rest on standard knowledge, not an opened source."
 ---
 # Extraction
 

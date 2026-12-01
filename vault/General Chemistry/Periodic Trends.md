@@ -7,11 +7,13 @@ topic: 4E
 aamc: [4E]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 6.5 Periodic variations in element properties (Zeff, Be/B IE dip, electron affinity), https://openstax.org/books/chemistry-2e/pages/6-5-periodic-variations-in-element-properties"]
 related: ["[[Atomic structure and quantum numbers]]", "[[Covalent bonding and hybridization]]", "[[Intermolecular forces]]", "[[Nucleophiles, electrophiles, and leaving groups]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Checked all numbers/rules; no errors found."
 ---
 # Periodic Trends
 

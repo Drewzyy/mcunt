@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Organic Chemistry, 17.2 Properties of alcohols and phenols (opened; pKa: methanol 15.54, ethanol 16, t-butanol 18, CF3CH2OH 12.43), https://openstax.org/books/organic-chemistry/pages/17-2-properties-of-alcohols-and-phenols"]
 related: ["[[Nucleophiles, electrophiles, and leaving groups]]", "[[Aldehydes and ketones]]", "[[Carboxylic acids and derivatives]]", "[[Intermolecular forces]]", "[[Phenols and aromatic compounds]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; some claims rest on standard knowledge, not an opened source."
 ---
 # Alcohols
 

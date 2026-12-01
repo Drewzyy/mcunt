@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://en.wikipedia.org/wiki/Distillation (Wikipedia, fractionating columns)", "https://en.wikipedia.org/wiki/Azeotrope (Wikipedia, ethanol-water 95.63%, 78.2 C)"]
 related: ["[[Extraction]]", "[[Chromatography]]", "[[Intermolecular forces]]", "[[Colligative properties]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Azeotrope values match agent's Wikipedia check; no errors; simple-distillation 25 C threshold is a rule of thumb."
 ---
 # Distillation
 

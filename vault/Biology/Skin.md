@@ -8,8 +8,10 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 2
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Strata order, lucidum in thick skin, Langerhans/melanocytes, burn degrees, and vitamin D steps (UVB 7-dehydrocholesterol -> liver 25-OH -> kidney 1-alpha) confirmed (Wikipedia); no errors; receptor types and gland details not source-checked."
 provenance: tutor-generated
-sources: ["OpenStax Biology 2e, 33.3 Homeostasis (thermoregulation), https://openstax.org/books/biology-2e/pages/33-3-homeostasis", "OpenStax Biology 2e, 33.1 Animal Form and Function, https://openstax.org/books/biology-2e/pages/33-1-animal-form-and-function"]
+sources: ["Wikipedia, Epidermis, https://en.wikipedia.org/wiki/Epidermis", "Wikipedia, Burn, https://en.wikipedia.org/wiki/Burn", "Wikipedia, Cholecalciferol, https://en.wikipedia.org/wiki/Cholecalciferol", "Wikipedia, Calcitriol, https://en.wikipedia.org/wiki/Calcitriol", "OpenStax Biology 2e, 33.3 Homeostasis (thermoregulation), https://openstax.org/books/biology-2e/pages/33-3-homeostasis", "OpenStax Biology 2e, 33.1 Animal Form and Function, https://openstax.org/books/biology-2e/pages/33-1-animal-form-and-function"]
 related: ["[[Lymphatic and Immune Systems]]", "[[Circulatory System]]", "[[Nervous System Organization]]", "[[Tissue Types]]", "[[Skeletal System]]"]
 last_reviewed: 2026-12-01
 ---

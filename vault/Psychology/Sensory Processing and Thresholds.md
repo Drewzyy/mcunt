@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/5-1-sensation-versus-perception (OpenStax Psychology 2e 5.1; thresholds, Weber's law, SDT, adaptation, subliminal)"]
 related: ["[[Vision]]", "[[Hearing and Other Senses]]", "[[Attention]]", "[[Stress]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Sensory Processing and Thresholds
 

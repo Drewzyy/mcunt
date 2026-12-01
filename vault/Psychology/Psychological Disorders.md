@@ -9,9 +9,11 @@ knowledge_type: concept
 difficulty: 5
 verification: drafted
 provenance: tutor-generated
-sources: ["https://openstax.org/books/psychology-2e/pages/15-2-diagnosing-and-classifying-psychological-disorders (OpenStax Psychology 2e 15.2)", "https://openstax.org/books/psychology-2e/pages/15-3-perspectives-on-psychological-disorders (OpenStax 15.3)", "https://openstax.org/books/psychology-2e/pages/15-4-anxiety-disorders (OpenStax 15.4)", "https://openstax.org/books/psychology-2e/pages/15-5-obsessive-compulsive-and-related-disorders (OpenStax 15.5)", "https://openstax.org/books/psychology-2e/pages/15-6-posttraumatic-stress-disorder (OpenStax 15.6)", "https://openstax.org/books/psychology-2e/pages/15-7-mood-disorders (OpenStax 15.7)", "https://openstax.org/books/psychology-2e/pages/15-8-schizophrenia (OpenStax 15.8)", "https://openstax.org/books/psychology-2e/pages/15-9-dissociative-disorders (OpenStax 15.9)", "https://openstax.org/books/psychology-2e/pages/15-11-personality-disorders (OpenStax 15.11)"]
+sources: ["https://openstax.org/books/psychology-2e/pages/15-2-diagnosing-and-classifying-psychological-disorders (OpenStax Psychology 2e 15.2)", "https://openstax.org/books/psychology-2e/pages/15-3-perspectives-on-psychological-disorders (OpenStax 15.3)", "https://openstax.org/books/psychology-2e/pages/15-4-anxiety-disorders (OpenStax 15.4)", "https://openstax.org/books/psychology-2e/pages/15-5-obsessive-compulsive-and-related-disorders (OpenStax 15.5)", "https://openstax.org/books/psychology-2e/pages/15-6-posttraumatic-stress-disorder (OpenStax 15.6)", "https://openstax.org/books/psychology-2e/pages/15-7-mood-disorders (OpenStax 15.7)", "https://openstax.org/books/psychology-2e/pages/15-8-schizophrenia (OpenStax 15.8)", "https://openstax.org/books/psychology-2e/pages/15-9-dissociative-disorders (OpenStax 15.9)", "https://openstax.org/books/psychology-2e/pages/15-11-personality-disorders (OpenStax 15.11)", "https://en.wikipedia.org/wiki/Rosenhan_experiment (opened by reviewer)"]
 related: ["[[Biological Bases of Behavior]]", "[[Stress]]", "[[Personality Theories]]", "[[Classical Conditioning]]", "[[Motivation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Rosenhan now labeled contested (Cahalan 2019). DSM-5 duration criteria are standard but were not checked against DSM text."
 ---
 # Psychological Disorders
 

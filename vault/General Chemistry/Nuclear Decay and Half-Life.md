@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 21.3 Radioactive decay, https://openstax.org/books/chemistry-2e/pages/21-3-radioactive-decay", "OpenStax Chemistry 2e, 21.4 Transmutation and nuclear energy (fission, chain reactions), https://openstax.org/books/chemistry-2e/pages/21-4-transmutation-and-nuclear-energy"]
 related: ["[[Atomic structure and quantum numbers]]", "[[Reaction kinetics and rate laws]]", "[[Electromagnetic radiation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed beta shielding (foil -> few mm aluminum); half-life example recomputed (5 mg) OK; medical isotope details not source-checked."
 ---
 # Nuclear Decay and Half-Life
 
@@ -32,7 +34,7 @@ The strong force holds nucleons together, but the proton-proton electric repulsi
 | Electron capture | inner electron absorbed | Z -1, A same | neutron-poor (competes with beta-plus) |
 | Gamma | high-energy photon | no change in Z or A | excited nucleus after another decay |
 
-Penetration: alpha (stopped by paper or skin; dangerous only if ingested) < beta (stopped by aluminum foil) < gamma (needs dense lead or thick concrete).
+Penetration: alpha (stopped by paper or skin; dangerous only if ingested) < beta (stopped by a few millimeters of aluminum or plastic) < gamma (needs dense lead or thick concrete).
 
 **Half-life math:**
 - N = N0 (1/2)^(t / t1/2) = N0 e^(-kt)

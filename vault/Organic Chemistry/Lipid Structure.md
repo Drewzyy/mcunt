@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Organic Chemistry 27.1 Waxes, fats, and oils (opened; fatty acid table with melting points, saturated vs cis unsaturated), https://openstax.org/books/organic-chemistry/pages/27-1-waxes-fats-and-oils", "OpenStax Organic Chemistry 20.2 Structure and properties of carboxylic acids (opened), https://openstax.org/books/organic-chemistry/pages/20-2-structure-and-properties-of-carboxylic-acids"]
 related: ["[[Carboxylic acids and derivatives]]", "[[Carbohydrate structure]]", "[[Intermolecular forces]]", "[[Alcohols]]", "[[Stereochemistry and isomerism]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fatty-acid melting points confirmed against OpenStax 27-1 (63.1, 68.8, 13.4, -12); no errors; physiology asides not source-checked."
 ---
 # Lipid Structure
 

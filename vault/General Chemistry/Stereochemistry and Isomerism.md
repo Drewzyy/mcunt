@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Organic Chemistry, 5.7 Meso compounds, https://openstax.org/books/organic-chemistry/pages/5-7-meso-compounds", "OpenStax Organic Chemistry, 25.5 Cyclic structures of monosaccharides: anomers (epimers/anomers), https://openstax.org/books/organic-chemistry/pages/25-5-cyclic-structures-of-monosaccharides-anomers"]
 related: ["[[Covalent bonding and hybridization]]", "[[Carbohydrate structure]]", "[[Nucleophiles, electrophiles, and leaving groups]]", "[[Chromatography]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; some claims rest on standard knowledge, not an opened source."
 ---
 # Stereochemistry and Isomerism
 

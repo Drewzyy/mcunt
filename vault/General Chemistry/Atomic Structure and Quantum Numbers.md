@@ -7,11 +7,13 @@ topic: 4E
 aamc: [4E]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 6.4 Electronic structure of atoms (electron configurations), https://openstax.org/books/chemistry-2e/pages/6-4-electronic-structure-of-atoms-electron-configurations", "OpenStax Chemistry 2e, 6.2 The Bohr model, https://openstax.org/books/chemistry-2e/pages/6-2-the-bohr-model"]
 related: ["[[Periodic trends]]", "[[Electromagnetic radiation]]", "[[Spectroscopy (IR, UV-Vis, NMR)]]", "[[Covalent bonding and hybridization]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Checked all numbers/rules; no errors found."
 ---
 # Atomic Structure and Quantum Numbers
 

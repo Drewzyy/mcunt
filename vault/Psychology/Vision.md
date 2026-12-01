@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/5-3-vision (OpenStax Psychology 2e 5.3; anatomy, rods/cones, chiasm, trichromatic and opponent-process)"]
 related: ["[[Sensory Processing and Thresholds]]", "[[Hearing and Other Senses]]", "[[Attention]]", "[[Biological bases of behavior]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Softened unsupported 'orientation is learned mapping' claim."
 ---
 # Vision
 

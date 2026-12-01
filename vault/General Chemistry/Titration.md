@@ -7,11 +7,13 @@ topic: 5A
 aamc: [5A]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 14.7 Acid-base titrations (half-equivalence pH = pKa; indicator choice), https://openstax.org/books/chemistry-2e/pages/14-7-acid-base-titrations"]
 related: ["[[Acid-base equilibria and pH]]", "[[Buffers and Henderson-Hasselbalch]]", "[[Carboxylic acids and derivatives]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Checked all numbers/rules; no errors found."
 ---
 # Titration
 

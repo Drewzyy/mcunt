@@ -7,11 +7,13 @@ topic: 5A
 aamc: [5A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 11.4 Colligative properties (Kf water 1.86, Kb 0.512, van 't Hoff i), https://openstax.org/books/chemistry-2e/pages/11-4-colligative-properties"]
 related: ["[[Solubility and Ksp]]", "[[Intermolecular forces]]", "[[Thermodynamics: enthalpy, entropy, Gibbs free energy]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Checked all numbers/rules; no errors found."
 ---
 # Colligative Properties
 

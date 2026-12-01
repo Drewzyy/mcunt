@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://en.wikipedia.org/wiki/Chromatography (Wikipedia)", "https://en.wikipedia.org/wiki/Size-exclusion_chromatography (Wikipedia, larger molecules elute first)", "https://en.wikipedia.org/wiki/Thin-layer_chromatography (Wikipedia)"]
 related: ["[[Extraction]]", "[[Distillation]]", "[[Electrophoresis]]", "[[Intermolecular forces]]", "[[Stereochemistry and isomerism]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; some claims rest on standard knowledge, not an opened source."
 ---
 # Chromatography
 

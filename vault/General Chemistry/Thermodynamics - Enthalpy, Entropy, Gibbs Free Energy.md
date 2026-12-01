@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 16.4 Free energy, https://openstax.org/books/chemistry-2e/pages/16-4-free-energy"]
 related: ["[[Chemical equilibrium and Le Chatelier]]", "[[Reaction kinetics and rate laws]]", "[[Colligative properties]]", "[[Solubility and Ksp]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Replaced unsupported 'MCAT convention' first-law sign claim with both conventions; 400 K example recomputed OK; ATP -30.5 and heat capacities from standard knowledge."
 ---
 # Thermodynamics: Enthalpy, Entropy, Gibbs Free Energy
 
@@ -22,7 +24,7 @@ Nature likes two things: letting go of energy (rolling downhill) and spreading o
 Thermodynamics tells you **whether** a process is favorable and how far it goes; kinetics tells you **how fast**. Heat flow at constant pressure is enthalpy (H); disorder or the number of accessible microstates is entropy (S); G = H - TS predicts spontaneity at constant T and P.
 
 ## MCAT-level detail
-**First law:** delta U = q + w (the MCAT convention uses w = work done *on* the system; some books use the opposite sign. Read the passage). Energy is conserved. For gases, w = -P delta V (work on the system when it is compressed).
+**First law:** delta U = q + w, where w = work done *on* the system (the chemistry/IUPAC convention). Physics texts and many MCAT prep books instead write delta U = Q - W with W = work done *by* the system; both describe the same physics. Read the passage for which convention it uses. Energy is conserved. For gases, w = -P delta V (work on the system when it is compressed).
 
 **State functions** (path-independent): U, H, S, G, P, V, T. **Not** state functions: q (heat) and w (work).
 

@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/12-2-self-presentation (OpenStax Psychology 2e 12.2)", "https://openstax.org/books/psychology-2e/pages/11-5-humanistic-approaches (OpenStax 11.5)", "https://en.wikipedia.org/wiki/Self-discrepancy_theory", "https://en.wikipedia.org/wiki/Self-determination_theory"]
 related: ["[[Identity Development Theories]]", "[[Personality Theories]]", "[[Attitudes and Persuasion]]", "[[Motivation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Stereotype threat now labeled contested. Higgins emotional correlates, Mead/Cooley standard; not opened by reviewer."
 ---
 # Self-Concept and Identity
 

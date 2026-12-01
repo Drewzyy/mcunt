@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1A (as encoded in server/engine/curriculum.js)"]
 related: ["[[Enzyme Inhibition]]", "[[Michaelis-Menten Kinetics]]", "[[Protein Structure - Primary to Quaternary]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed wording that labeled all right-shift factors (incl. 2,3-BPG, temperature) as the Bohr effect; Hb/Mb P50 (~26 / ~2-3 torr) and Hill n ~2.8-3 standard; no opened source, ATCase details unconfirmed"
 ---
 # Allosteric and Cooperative Regulation
 
@@ -27,7 +29,7 @@ Two models: concerted (MWC; all subunits switch T to R together, symmetry preser
 **Hemoglobin vs myoglobin**
 - Myoglobin: monomer, hyperbolic O2 binding, P50 about 2-3 torr, stores O2.
 - Hemoglobin (alpha2beta2, four hemes): sigmoidal, P50 about 26 torr, Hill coefficient n about 2.8-3 (max 4), delivers O2.
-- Right shift (lower affinity, more O2 release to tissue): increased H+ (lower pH), CO2, 2,3-BPG, temperature. This is the Bohr effect (CO2 and H+ stabilize T state; CO2 also forms carbamates).
+- Right shift (lower affinity, more O2 release to tissue): increased H+ (lower pH), CO2, 2,3-BPG, temperature. The H+/CO2 part is the Bohr effect (CO2 and H+ stabilize T state; CO2 also forms carbamates).
 - Left shift: HbF (gamma chains bind 2,3-BPG less strongly, so fetal blood takes O2 from maternal blood), CO (binds Fe2+ and left-shifts remaining sites, so poisoning is worse than just lost sites).
 - Fe2+ in heme; oxidized Fe3+ (methemoglobin) cannot bind O2.
 

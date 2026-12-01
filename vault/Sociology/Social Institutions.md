@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/introduction-sociology-3e/pages/6-3-formal-organizations", "https://openstax.org/books/introduction-sociology-3e/pages/19-1-the-social-construction-of-health"]
 related: ["[[Sociological Theories]]", "[[Culture]]", "[[Status, Roles, and Groups]]", "[[Social Class and Stratification]]", "[[Health Disparities]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Social Institutions
 

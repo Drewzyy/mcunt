@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/9-2-lifespan-theories (OpenStax Psychology 2e 9.2)", "https://openstax.org/books/psychology-2e/pages/11-2-freud-and-the-psychodynamic-perspective (OpenStax 11.2)", "https://en.wikipedia.org/wiki/Erikson%27s_stages_of_psychosocial_development", "https://en.wikipedia.org/wiki/Strange_situation", "https://en.wikipedia.org/wiki/Piaget%27s_theory_of_cognitive_development"]
 related: ["[[Self-Concept and Identity]]", "[[Cognition and Problem Solving]]", "[[Personality Theories]]", "[[Observational Learning]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Strange Situation age corrected to about 12-18 months. Kohlberg six stages, Marcia statuses, Harlow are standard textbook content; not opened."
 ---
 # Identity Development Theories
 

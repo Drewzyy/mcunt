@@ -7,11 +7,13 @@ topic: 5A
 aamc: [5A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 14.2 pH and pOH, https://openstax.org/books/chemistry-2e/pages/14-2-ph-and-poh"]
 related: ["[[Buffers and Henderson-Hasselbalch]]", "[[Titration]]", "[[Solubility and Ksp]]", "[[Chemical equilibrium and Le Chatelier]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Checked all numbers/rules; no errors found."
 ---
 # Acid-Base Equilibria and pH
 

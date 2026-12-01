@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/10-1-motivation (OpenStax Psychology 2e 10.1)", "https://openstax.org/books/psychology-2e/pages/10-2-hunger-and-eating (OpenStax 10.2)", "https://openstax.org/books/psychology-2e/pages/10-3-sexual-behavior (OpenStax 10.3)", "https://en.wikipedia.org/wiki/Self-determination_theory", "https://en.wikipedia.org/wiki/Overjustification_effect", "https://en.wikipedia.org/wiki/Yerkes%E2%80%93Dodson_law"]
 related: ["[[Emotion]]", "[[Stress]]", "[[Biological Bases of Behavior]]", "[[Operant Conditioning]]", "[[Personality Theories]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Overjustification wording fixed to the expected-reward condition (Lepper et al. 1973). Hunger/hypothalamus claims standard."
 ---
 # Motivation
 

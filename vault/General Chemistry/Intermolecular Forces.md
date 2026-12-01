@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax Chemistry 2e, 10.1 Intermolecular forces, https://openstax.org/books/chemistry-2e/pages/10-1-intermolecular-forces"]
 related: ["[[Covalent bonding and hybridization]]", "[[Colligative properties]]", "[[Distillation]]", "[[Chromatography]]", "[[Extraction]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; some claims rest on standard knowledge, not an opened source."
 ---
 # Intermolecular Forces
 

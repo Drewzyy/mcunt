@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/psychology-2e/pages/4-2-sleep-and-why-we-sleep (OpenStax Psychology 2e 4.2)", "https://openstax.org/books/psychology-2e/pages/4-3-stages-of-sleep (OpenStax Psychology 2e 4.3)", "https://openstax.org/books/psychology-2e/pages/4-4-sleep-problems-and-disorders (OpenStax Psychology 2e 4.4)", "https://openstax.org/books/psychology-2e/pages/4-5-substance-use-and-abuse (OpenStax Psychology 2e 4.5)", "https://en.wikipedia.org/wiki/Suprachiasmatic_nucleus (Wikipedia)"]
 related: ["[[Attention]]", "[[Memory]]", "[[Biological Bases of Behavior]]", "[[Stress]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No factual errors found on review; named studies and definitions consistent with standard textbook content, but not every claim was checked against an opened source, so left drafted."
 ---
 # Consciousness and Sleep
 
