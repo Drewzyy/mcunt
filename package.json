@@ -4,7 +4,7 @@
   "private": true,
   "description": "Local-first adaptive MCAT training system",
   "type": "module",
-  "engines": { "node": ">=22.5" },
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node --no-warnings server/index.js",
     "test": "node --no-warnings --test tests/*.test.js",
