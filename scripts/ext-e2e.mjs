@@ -103,12 +103,13 @@ try {
   await step('turning off "Include this page" keeps page text out of the AI request', async () => {
     await panel.uncheck('#sendpage');
     await panel.fill('#ask', 'what is Km');
-    await panel.click('#asktutor');
     const before = aiRequests.length;
-    await panel.waitForFunction(() => !document.getElementById('asktutor').disabled);
-    await new Promise(r => setTimeout(r, 300));
-    assert.equal(aiRequests.length, before + 1);
-    assert.ok(!JSON.stringify(aiRequests.at(-1)).includes('maximum rate is unchanged'));
+    await panel.click('#asktutor');
+    for (let i = 0; i < 50 && aiRequests.length === before; i++) await new Promise(r => setTimeout(r, 100));
+    assert.equal(aiRequests.length, before + 1, 'tutor request was not sent');
+    const sent = JSON.stringify(aiRequests.at(-1));
+    assert.ok(sent.includes('what is Km'));
+    assert.ok(!sent.includes('maximum rate is unchanged'), 'page text leaked with the toggle off');
     await panel.check('#sendpage');
   });
   await step('highlighted text fills the card; card reaches Anki via the app', async () => {
