@@ -9,9 +9,11 @@ knowledge_type: concept
 difficulty: 4
 verification: drafted
 provenance: tutor-generated
-sources: ["https://openstax.org/books/university-physics-volume-1/pages/17-3-sound-intensity", "https://openstax.org/books/university-physics-volume-1/pages/17-7-the-doppler-effect"]
+sources: ["https://openstax.org/books/university-physics-volume-1/pages/17-3-sound-intensity", "https://openstax.org/books/university-physics-volume-1/pages/17-7-the-doppler-effect", "https://en.wikipedia.org/wiki/Doppler_effect"]
 related: ["[[Electromagnetic Radiation]]", "[[Fluid Dynamics and Continuity]]", "[[Geometric Optics - Mirrors and Lenses]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Doppler signs and all numbers recomputed (correct); softened 'sudden drop' trap; ear-canal and tissue sound-speed figures not checked on an opened page."
 ---
 # Sound and the Doppler Effect
 

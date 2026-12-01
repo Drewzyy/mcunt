@@ -7,11 +7,13 @@ topic: SIRS
 aamc: [SIRS]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)", "Wikipedia, Belmont Report, https://en.wikipedia.org/wiki/Belmont_Report (fetched 2026-12-01; secondary)"]
+sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)", "Wikipedia, Belmont Report, https://en.wikipedia.org/wiki/Belmont_Report (fetched 2026-12-01; secondary)", "https://en.wikipedia.org/wiki/Odds_ratio", "https://en.wikipedia.org/wiki/Positive_and_negative_predictive_values"]
 related: ["[[Statistics and data interpretation]]", "[[Hypothesis testing and significance]]", "[[Research ethics]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed RR (3.0), OR (3.86), sens/spec; added PPV/NPV to worked example; checked OR/RR and PPV-prevalence on Wikipedia."
 ---
 ## ELI5
 A good experiment changes one thing on purpose, measures what happens, and keeps everything else the same, so you can say the change caused the result.

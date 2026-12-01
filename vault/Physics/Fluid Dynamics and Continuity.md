@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-1/pages/14-5-fluid-dynamics", "https://openstax.org/books/university-physics-volume-1/pages/14-6-bernoullis-equation", "https://openstax.org/books/university-physics-volume-1/pages/14-7-viscosity-and-turbulence"]
 related: ["[[Fluid Statics and Buoyancy]]", "[[Circulatory System]]", "[[DC Circuits and Ohm's Law]]", "[[Work, Energy, and Power]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Numbers recomputed and correct; capillary area ~1000x aorta, blood viscosity, and aneurysm-Bernoulli reasoning not checked on an opened page."
 ---
 # Fluid Dynamics and Continuity
 

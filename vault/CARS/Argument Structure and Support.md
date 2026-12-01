@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Author Tone and Assumptions]]", "[[Effect of new information on arguments]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Softened unsourced AAMC claims (stem wording; outside knowledge in Beyond questions)."
 ---
 ## ELI5
 An argument is a claim plus the reasons that back it up. Your job is to find which sentence is the claim, which are the reasons, and whether the reasons really hold the claim up.

@@ -7,11 +7,13 @@ topic: 4D
 aamc: [4D]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-2/pages/16-1-maxwells-equations-and-electromagnetic-waves", "https://openstax.org/books/university-physics-volume-2/pages/16-2-plane-electromagnetic-waves", "https://openstax.org/books/university-physics-volume-2/pages/16-5-the-electromagnetic-spectrum"]
 related: ["[[Sound and the Doppler Effect]]", "[[Geometric Optics - Mirrors and Lenses]]", "[[Spectroscopy (IR, UV-Vis, NMR)]]", "[[Magnetism]]", "[[Atomic Structure and Quantum Numbers]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed photon energy, critical angle, fringe spacing, wavelength in glass; no errors."
 ---
 # Electromagnetic Radiation
 

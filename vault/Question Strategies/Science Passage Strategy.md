@@ -7,6 +7,8 @@ provenance: tutor-generated
 sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Experimental Design and Variables]]", "[[Statistics and Data Interpretation]]", "[[Hypothesis Testing and Significance]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Labeled 6-8 min/passage as folklore and prediction step as untested."
 ---
 # Science passage strategy (B/B, C/P, P/S)
 

@@ -7,11 +7,13 @@ topic: 4C
 aamc: [4C]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-2/pages/8-1-capacitors-and-capacitance", "https://openstax.org/books/university-physics-volume-2/pages/8-2-capacitors-in-series-and-in-parallel", "https://openstax.org/books/university-physics-volume-2/pages/8-3-energy-stored-in-a-capacitor", "https://openstax.org/books/university-physics-volume-2/pages/8-4-capacitor-with-a-dielectric"]
 related: ["[[Electrostatics]]", "[[DC Circuits and Ohm's Law]]", "[[Work, Energy, and Power]]", "[[Neuron Structure and Action Potential]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed geometry, energy, defibrillator, series examples and dielectric table; no errors."
 ---
 # Capacitors
 

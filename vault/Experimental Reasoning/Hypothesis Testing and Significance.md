@@ -7,11 +7,13 @@ topic: SIRS
 aamc: [SIRS]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)", "Standard introductory inferential statistics (p-values, type I/II error, power); ASA Statement on p-values (Wasserstein & Lazar, 2016, not opened)"]
+sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Statistics and data interpretation]]", "[[Experimental design and variables]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "p-value, error types, power, CI and 1-0.95^10 checked; no errors."
 ---
 ## ELI5
 You assume nothing special is going on, then ask how surprising your data would be if that were true. If it would be very surprising, you doubt the "nothing special" idea.

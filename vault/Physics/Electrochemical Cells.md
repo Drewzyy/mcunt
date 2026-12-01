@@ -6,11 +6,13 @@ subject: physics
 topic: 4C
 aamc: [4C, 5E]
 knowledge_type: concept
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["Zumdahl, Chemistry (electrochemistry)", "Atkins, Physical Chemistry (electrochemical cells)"]
+sources: ["https://openstax.org/books/chemistry-2e/pages/17-2-galvanic-cells"]
 related: ["[[Thermodynamics: Enthalpy, Entropy, Gibbs Free Energy]]", "[[DC Circuits and Ohm's Law]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Replaced unopened textbook sources with opened OpenStax page; anode/cathode and salt-bridge statements checked; no errors."
 ---
 # Electrochemical Cells
 

@@ -7,11 +7,13 @@ topic: 4A
 aamc: [4A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["https://openstax.org/books/university-physics-volume-1/pages/7-2-kinetic-energy"]
+sources: ["https://openstax.org/books/university-physics-volume-1/pages/7-2-kinetic-energy", "https://openstax.org/books/university-physics-volume-1/pages/7-1-work"]
 related: ["[[Newton's Laws and Forces]]", "[[Kinematics]]", "[[Fluid Dynamics and Continuity]]", "[[Capacitors]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed mislabeled 'friction' heading on frictionless ramp and confusing negative-work example; all numbers recomputed."
 ---
 # Work, Energy, and Power
 

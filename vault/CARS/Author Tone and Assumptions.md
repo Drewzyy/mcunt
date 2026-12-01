@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Argument Structure and Support]]", "[[Main Idea and Author Purpose]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Labeled 'moderate tone answers' as folklore."
 ---
 ## ELI5
 Tone is how the author *feels* about the subject, shown by word choice. An assumption is something the author believes so deeply they never bother to say it, but the argument falls apart without it.

@@ -7,11 +7,13 @@ topic: 4B
 aamc: [4B]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-1/pages/14-4-archimedes-principle-and-buoyancy"]
 related: ["[[Fluid Dynamics and Continuity]]", "[[Gas Laws and Partial Pressure]]", "[[Circulatory System]]", "[[Newton's Laws and Forces]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed hydrostatic, IV, hydraulic, buoyancy examples; no errors found."
 ---
 # Fluid Statics and Buoyancy
 

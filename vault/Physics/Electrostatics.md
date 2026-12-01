@@ -7,11 +7,13 @@ topic: 4C
 aamc: [4C]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-2/pages/5-3-coulombs-law", "https://openstax.org/books/university-physics-volume-2/pages/7-1-electric-potential-energy"]
 related: ["[[Capacitors]]", "[[DC Circuits and Ohm's Law]]", "[[Magnetism]]", "[[Work, Energy, and Power]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed Coulomb, field, potential, electron speed; signs checked; no errors."
 ---
 # Electrostatics
 

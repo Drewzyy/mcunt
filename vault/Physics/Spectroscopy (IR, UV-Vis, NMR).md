@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/organic-chemistry/pages/12-8-infrared-spectra-of-some-common-functional-groups", "https://openstax.org/books/organic-chemistry/pages/13-4-chemical-shifts-in-1h-nmr-spectroscopy", "https://openstax.org/books/organic-chemistry/pages/13-6-spin-spin-splitting-in-1h-nmr-spectra", "https://openstax.org/books/organic-chemistry/pages/14-7-ultraviolet-spectroscopy", "https://openstax.org/books/organic-chemistry/pages/14-8-interpreting-ultraviolet-spectra-the-effect-of-conjugation"]
 related: ["[[Electromagnetic Radiation]]", "[[Magnetism]]", "[[Atomic Structure and Quantum Numbers]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed 'odd spin' wording and n+1 coupling-distance statement; Beer-Lambert and DoU recomputed; IR/NMR ranges vary between texts."
 ---
 # Spectroscopy (IR, UV-Vis, NMR)
 

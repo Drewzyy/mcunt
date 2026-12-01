@@ -6,11 +6,13 @@ subject: physics
 topic: 4C
 aamc: [4C]
 knowledge_type: concept
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["Serway and Jewett, Physics for Scientists and Engineers (DC circuits)"]
+sources: ["https://openstax.org/books/university-physics-volume-2/pages/10-2-resistors-in-series-and-parallel"]
 related: ["[[Electrochemical Cells]]", "[[Capacitors]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Replaced unopened textbook sources with opened OpenStax page; content is standard and correct."
 ---
 # DC Circuits and Ohm's Law
 

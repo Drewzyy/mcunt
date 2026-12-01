@@ -7,11 +7,13 @@ topic: 4A
 aamc: [4A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-1/pages/12-2-examples-of-static-equilibrium"]
 related: ["[[Newton's Laws and Forces]]", "[[Work, Energy, and Power]]", "[[Skeletal System]]", "[[Muscle System]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed seesaw, biceps, plank torques; no errors found."
 ---
 # Equilibrium and Torque
 

@@ -7,11 +7,13 @@ topic: 4D
 aamc: [4D]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-3/pages/2-2-spherical-mirrors", "https://openstax.org/books/university-physics-volume-3/pages/2-4-thin-lenses"]
 related: ["[[Electromagnetic Radiation]]", "[[Sound and the Doppler Effect]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Sign conventions checked against OpenStax 2.4; all mirror/lens/eye-correction examples recomputed; no errors."
 ---
 # Geometric Optics - Mirrors and Lenses
 

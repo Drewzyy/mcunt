@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Argument Structure and Support]]", "[[Applying passage ideas to new contexts]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; reasoning heuristics are not empirically sourced."
 ---
 ## ELI5
 Imagine the author's argument is a table. A new fact can make a leg stronger, saw it off, or do nothing. You decide which, and why.

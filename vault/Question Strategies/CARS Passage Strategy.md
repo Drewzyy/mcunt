@@ -4,9 +4,11 @@ title: CARS Passage Strategy
 knowledge_type: strategy
 verification: drafted
 provenance: tutor-generated
-sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)", "General reading-comprehension research (e.g. question-first vs passage-first studies) not consulted this session"]
+sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Main Idea and Author Purpose]]", "[[Argument Structure and Support]]", "[[Applying Passage Ideas to New Contexts]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Corrected implication that Beyond questions allow outside knowledge; labeled passage-count and prediction rationale as unconfirmed."
 ---
 # CARS passage strategy
 

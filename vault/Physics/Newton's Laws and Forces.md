@@ -7,11 +7,13 @@ topic: 4A
 aamc: [4A]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-1/pages/6-2-friction"]
 related: ["[[Kinematics]]", "[[Equilibrium and Torque]]", "[[Work, Energy, and Power]]", "[[Fluid Statics and Buoyancy]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed incline, Atwood, elevator examples; no errors found."
 ---
 # Newton's Laws and Forces
 

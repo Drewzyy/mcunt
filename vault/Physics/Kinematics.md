@@ -7,11 +7,13 @@ topic: 4A
 aamc: [4A]
 knowledge_type: concept
 difficulty: 2
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-1/pages/4-3-projectile-motion"]
 related: ["[[Newton's Laws and Forces]]", "[[Work, Energy, and Power]]", "[[Fluid Dynamics and Continuity]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed all examples (free fall, projectile, retrieval); no errors found."
 ---
 # Kinematics
 

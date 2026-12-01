@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Effect of new information on arguments]]", "[[Main Idea and Author Purpose]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Softened unsourced AAMC question-share claim; AAMC skill wording still unconfirmed from a primary page."
 ---
 ## ELI5
 The passage teaches you a rule. Then the question hands you a brand-new situation and asks, "What would the author say about this?" You carry the rule over like a tool.

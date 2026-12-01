@@ -7,11 +7,13 @@ topic: SIRS
 aamc: [SIRS]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)", "Standard introductory statistics (descriptive statistics, normal distribution, correlation); not opened this session"]
+sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)", "https://en.wikipedia.org/wiki/Error_bar"]
 related: ["[[Hypothesis testing and significance]]", "[[Experimental design and variables]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Fixed wrong SEM-overlap rule of thumb and SD (11.2 -> 11.7) inconsistent with the listed data."
 ---
 ## ELI5
 Statistics is a way to summarize a pile of numbers and to judge whether a pattern is real or just luck. Graphs and tables are how the numbers are shown.

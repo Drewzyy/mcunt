@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Meaning of Terms in Context]]", "[[Argument Structure and Support]]", "[[Author Tone and Assumptions]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Labeled 'where main ideas hide' as folklore; CARS skill names still unconfirmed on an AAMC page."
 ---
 ## ELI5
 Every passage is the author trying to get you to see or believe something. The main idea is the one sentence that sums up what the author is saying. The purpose is *why* they wrote it: to argue, explain, warn, or compare.

@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["Wikipedia, Medical College Admission Test, https://en.wikipedia.org/wiki/Medical_College_Admission_Test (fetched 2026-12-01; secondary source citing AAMC; confirms section counts/times, 500-600 word CARS passages, SIRS skill names)"]
 related: ["[[Main Idea and Author Purpose]]", "[[Author Tone and Assumptions]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "No errors found; method heuristics not empirically sourced."
 ---
 ## ELI5
 Words change meaning depending on the sentence around them. "Charge" in a physics class and "charge" in a courtroom are different. The question asks what the word means *here*, not what it usually means.

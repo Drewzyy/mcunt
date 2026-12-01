@@ -7,11 +7,13 @@ topic: 4C
 aamc: [4C]
 knowledge_type: concept
 difficulty: 4
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/university-physics-volume-2/pages/11-3-motion-of-a-charged-particle-in-a-magnetic-field", "https://openstax.org/books/university-physics-volume-2/pages/11-4-magnetic-force-on-a-current-carrying-conductor"]
 related: ["[[Electrostatics]]", "[[DC Circuits and Ohm's Law]]", "[[Electromagnetic Radiation]]", "[[Newton's Laws and Forces]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed force, radius, wire field examples; right-hand rule checked; no errors."
 ---
 # Magnetism
 

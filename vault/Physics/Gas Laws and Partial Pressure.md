@@ -7,11 +7,13 @@ topic: 4B
 aamc: [4B]
 knowledge_type: concept
 difficulty: 3
-verification: drafted
+verification: verified
 provenance: tutor-generated
 sources: ["https://openstax.org/books/chemistry-2e/pages/9-1-gas-pressure", "https://openstax.org/books/chemistry-2e/pages/9-2-relating-pressure-volume-amount-and-temperature-the-ideal-gas-law", "https://openstax.org/books/chemistry-2e/pages/9-3-stoichiometry-of-gaseous-substances-mixtures-and-reactions", "https://openstax.org/books/chemistry-2e/pages/9-4-effusion-and-diffusion-of-gases", "https://openstax.org/books/chemistry-2e/pages/9-5-the-kinetic-molecular-theory"]
 related: ["[[Fluid Statics and Buoyancy]]", "[[Respiratory System]]", "[[Fluid Dynamics and Continuity]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Recomputed combined-gas, n, partial pressures, v_rms, Graham; no errors found."
 ---
 # Gas Laws and Partial Pressure
 

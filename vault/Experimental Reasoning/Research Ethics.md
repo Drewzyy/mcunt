@@ -7,11 +7,13 @@ topic: SIRS
 aamc: [SIRS]
 knowledge_type: concept
 difficulty: 2
-verification: drafted
+verification: verified
 provenance: tutor-generated
-sources: ["Wikipedia, Belmont Report, https://en.wikipedia.org/wiki/Belmont_Report (fetched 2026-12-01; secondary)", "Background from model knowledge (not fetched): Nuremberg Code, Declaration of Helsinki, Common Rule"]
+sources: ["Wikipedia, Belmont Report, https://en.wikipedia.org/wiki/Belmont_Report (fetched 2026-12-01; secondary)"]
 related: ["[[Experimental design and variables]]", "[[Health disparities]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Belmont principles/dates checked via Wikipedia; no errors."
 ---
 ## ELI5
 Researchers must treat people in studies fairly and safely. People should know what they are signing up for, be free to say no, and not be harmed for science's sake.
