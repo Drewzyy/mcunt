@@ -33,7 +33,7 @@ Components: **physiological** (autonomic arousal), **cognitive/subjective** (fee
 | Facial feedback | Facial expression modulates feeling (Strack pen-in-mouth, 1988) | Large replications show small or null effects |
 Shortcut: **J-L = body first; C-B = both at once; S-S = body + label; Lazarus = thought first**.
 
-**Misattribution of arousal**: Dutton and Aron (1974) found men on a high suspension bridge rated a female interviewer more attractive than those on a stable bridge.
+**Misattribution of arousal**: Dutton and Aron (1974): men interviewed by an attractive female experimenter on the swaying Capilano suspension bridge were more likely to telephone her afterward (and wrote more sexual imagery into story prompts) than men on a low, stable bridge, interpreted as misattributing fear arousal to attraction.
 
 **Universality**: Ekman: six basic emotions (happiness, sadness, fear, anger, surprise, disgust; contempt sometimes added) recognized across cultures, including the isolated Fore of New Guinea. **Display rules** (cultural norms about expression) vary. Plutchik's wheel: 8 primary emotions combine. **Valence-arousal** dimensional models (circumplex). Duchenne smile involves orbicularis oculi.
 

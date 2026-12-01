@@ -61,7 +61,7 @@ test('progress pasted from the original page maps legacy keys; reports what it d
   const db = fresh();
   importCommandCenter(db, FIXTURE, {});
   const r = importProgress(db, JSON.stringify({ checks: { 'Dec_30__1': true, 'Jan_1__0': true, 'Feb_9__0': true, 'Dec_30__2': false }, scores: { fl1: { cp: 125 } }, weaktopics: [] }));
-  assert.deepEqual(r, { checks_imported: 2, checks_unmatched: 1, not_imported_fields: ['scores'] });
+  assert.deepEqual(r, { checks_imported: 2, checks_unmatched: 1, exams_imported: 0, exams_skipped: ['fl1: no matching plan day'], not_imported_fields: [] });
   assert.throws(() => importProgress(db, 'nope'), /valid JSON/);
 });
 
@@ -103,4 +103,18 @@ test('importing the plan on a second device later never erases checkmarks made o
   setItemDone(laptop, laptop.prepare("SELECT id FROM plan_item WHERE label LIKE 'UWorld%'").get().id, false);
   writeSyncFile(laptop, vault); importSyncFiles(pc, vault, { force: true });
   assert.equal(pc.prepare("SELECT done_at FROM plan_item WHERE label LIKE 'UWorld%'").get().done_at, null);
+});
+
+test('full-length scores from the original page become exams, idempotently, with validation', () => {
+  const db = fresh();
+  importCommandCenter(db, FIXTURE, {});
+  const store = { checks: {}, scores: { Jan_1: { cp: '127', cars: '126', bb: '128', ps: '129' }, Dec_30: { cp: '125' }, Jan_3: { cp: '200' } } };
+  let r = importProgress(db, JSON.stringify(store));
+  assert.equal(r.exams_imported, 2); assert.deepEqual(r.exams_skipped, ['Jan_3: section score out of range']);
+  const ex = db.prepare('SELECT taken_on, total, cp FROM exam ORDER BY taken_on').all().map(e => ({ ...e }));
+  assert.deepEqual(ex, [{ taken_on: '2026-12-30', total: null, cp: 125 }, { taken_on: '2027-01-01', total: 510, cp: 127 }]);
+  store.scores.Dec_30 = { cp: '125', cars: '125', bb: '125', ps: '125' };
+  importProgress(db, JSON.stringify(store));
+  assert.equal(db.prepare('SELECT count(*) n FROM exam').get().n, 2);
+  assert.equal(db.prepare("SELECT total FROM exam WHERE taken_on='2026-12-30'").get().total, 500);
 });

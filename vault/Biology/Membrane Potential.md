@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/35-2-how-neurons-communicate", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/5-3-active-transport"]
 related: ["[[Membrane Transport]]", "[[Neuron Structure and Action Potential]]", "[[Synaptic Transmission]]", "[[Electrostatics]]", "[[Capacitors]]", "[[Muscle System]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Nernst constant 61.5 mV/z at 37 C, E_K worked example (-95 mV), E_Na/E_Ca/E_Cl and tissue resting potentials checked as standard values, no errors; full note not exhaustively source-checked"
 ---
 # Membrane Potential
 

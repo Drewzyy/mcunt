@@ -8,8 +8,10 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 4
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "CO affinity widened to ~200-250x (Wikipedia cites ~240x); medullary DRG/VRG + pons and carotid/aortic peripheral chemoreceptors confirmed; 60 mmHg peripheral threshold and partial-pressure table are standard but not source-checked."
 provenance: tutor-generated
-sources: ["OpenStax Biology 2e, 39.1 Systems of Gas Exchange, https://openstax.org/books/biology-2e/pages/39-1-systems-of-gas-exchange", "OpenStax Biology 2e, 39.2 Gas Exchange across Respiratory Surfaces, https://openstax.org/books/biology-2e/pages/39-2-gas-exchange-across-respiratory-surfaces", "OpenStax Biology 2e, 39.3 Breathing, https://openstax.org/books/biology-2e/pages/39-3-breathing", "OpenStax Biology 2e, 39.4 Transport of Gases in Human Bodily Fluids, https://openstax.org/books/biology-2e/pages/39-4-transport-of-gases-in-human-bodily-fluids", "Wikipedia, Oxygen-hemoglobin dissociation curve, https://en.wikipedia.org/wiki/Oxygen%E2%80%93hemoglobin_dissociation_curve"]
+sources: ["Wikipedia, Carboxyhemoglobin, https://en.wikipedia.org/wiki/Carboxyhemoglobin", "Wikipedia, Control of ventilation, https://en.wikipedia.org/wiki/Control_of_ventilation", "Wikipedia, Respiratory center, https://en.wikipedia.org/wiki/Respiratory_center", "OpenStax Biology 2e, 39.1 Systems of Gas Exchange, https://openstax.org/books/biology-2e/pages/39-1-systems-of-gas-exchange", "OpenStax Biology 2e, 39.2 Gas Exchange across Respiratory Surfaces, https://openstax.org/books/biology-2e/pages/39-2-gas-exchange-across-respiratory-surfaces", "OpenStax Biology 2e, 39.3 Breathing, https://openstax.org/books/biology-2e/pages/39-3-breathing", "OpenStax Biology 2e, 39.4 Transport of Gases in Human Bodily Fluids, https://openstax.org/books/biology-2e/pages/39-4-transport-of-gases-in-human-bodily-fluids", "Wikipedia, Oxygen-hemoglobin dissociation curve, https://en.wikipedia.org/wiki/Oxygen%E2%80%93hemoglobin_dissociation_curve"]
 related: ["[[Circulatory System]]", "[[Renal System]]", "[[Nervous System Organization]]", "[[Membrane Transport]]"]
 last_reviewed: 2026-12-01
 ---
@@ -34,7 +36,7 @@ Your lungs are two stretchy sponges in an airtight box. When the floor of the bo
 
 **O2 transport.** About 98% bound to **hemoglobin** (4 subunits, 4 hemes with Fe2+, cooperative binding), about 2% dissolved. **Oxygen-hemoglobin dissociation curve is sigmoidal** because of positive cooperativity (T state low affinity, R state high affinity). P50 about 26 mmHg.
 - **Right shift** (lower affinity, more O2 unloading; higher P50): increased CO2, increased H+ (lower pH; **Bohr effect**), increased temperature, increased **2,3-BPG** (made in RBC glycolysis; rises at altitude, chronic hypoxia).
-- **Left shift** (higher affinity; lower P50): decreased CO2/H+, lower temperature, decreased 2,3-BPG, **fetal hemoglobin** (HbF; gamma chains bind 2,3-BPG poorly, so higher O2 affinity for taking O2 from mother), carbon monoxide (binds Hb about 200x better than O2 and also left-shifts remaining sites), myoglobin (hyperbolic curve, much higher affinity).
+- **Left shift** (higher affinity; lower P50): decreased CO2/H+, lower temperature, decreased 2,3-BPG, **fetal hemoglobin** (HbF; gamma chains bind 2,3-BPG poorly, so higher O2 affinity for taking O2 from mother), carbon monoxide (binds Hb roughly 200-250x more avidly than O2 and also left-shifts remaining sites), myoglobin (hyperbolic curve, much higher affinity).
 
 **CO2 transport**: about 70% as bicarbonate (CO2 + H2O <-> H2CO3 <-> H+ + HCO3-, carbonic anhydrase in RBC; HCO3- exits via Cl-/HCO3- exchanger, the **chloride shift**), about 20-25% as carbamino compounds bound to Hb, about 5-10% dissolved. **Haldane effect**: deoxygenated Hb binds CO2 and H+ better (helps loading CO2 in tissues, unloading in lungs).
 

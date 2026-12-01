@@ -59,7 +59,7 @@ Both are correct, at different stages. Red-green color blindness (X-linked, most
 - "Light depolarizes photoreceptors." Opposite: light hyperpolarizes them.
 - Trichromatic vs opponent-process are not rivals; they operate at receptor and post-receptor levels.
 - Rods are not "worse"; they trade acuity and color for sensitivity.
-- The retina's image is inverted, but the brain does not "flip" it; orientation is learned mapping.
+- The retina's image is inverted, but the brain does not need to "flip" it; it interprets the retinotopic map as a whole.
 - Fovea is not the blind spot; the fovea is sharpest, the blind spot has no receptors.
 
 ## Memory hook

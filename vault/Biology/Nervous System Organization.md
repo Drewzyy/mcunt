@@ -28,7 +28,7 @@ Your nervous system has a boss (brain and spinal cord) and messengers (nerves). 
 
 | Feature | Sympathetic | Parasympathetic |
 |---|---|---|
-| Outflow | Thoracolumbar (T1-L2) | Craniosacral (CN III, VII, IX, X; S2-S4) |
+| Outflow | Thoracolumbar (T1-L2; some sources L3) | Craniosacral (CN III, VII, IX, X; S2-S4) |
 | Preganglionic fiber | Short; ACh | Long; ACh |
 | Ganglia | Near spinal cord (chain) | Near/in target organ |
 | Postganglionic | Long; mostly **norepinephrine** (adrenergic) | Short; ACh (muscarinic) |

@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/biology-2e/pages/7-2-glycolysis", "https://openstax.org/books/biology-2e/pages/7-5-metabolism-without-oxygen", "https://en.wikipedia.org/wiki/Glycolysis", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Gluconeogenesis]]", "[[Citric Acid Cycle]]", "[[Hormonal Regulation of Metabolism]]", "[[Allosteric and Cooperative Regulation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "F2,6BP / PFK-2-FBPase-2 control and glucokinase-GKRP checked as standard textbook content, no errors; full note not exhaustively source-checked"
 ---
 # Glycolysis
 

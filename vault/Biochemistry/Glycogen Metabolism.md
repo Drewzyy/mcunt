@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://en.wikipedia.org/wiki/Glycogenolysis", "https://en.wikipedia.org/wiki/Glycogenesis", "https://en.wikipedia.org/wiki/Glycogen_storage_disease", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Hormonal Regulation of Metabolism]]", "[[Gluconeogenesis]]", "[[Glycolysis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "PKA/phosphorylase kinase/PP1/inhibitor-1, muscle Ca2+/AMP control, branch spacing and 4-residue stop checked as standard textbook content, no errors; full note not exhaustively source-checked"
 ---
 # Glycogen Metabolism
 

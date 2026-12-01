@@ -64,7 +64,7 @@ Criticisms: male/Western bias; **Gilligan** proposed an ethics of care vs ethics
 
 **Piaget** (see Cognition and Problem Solving): sensorimotor, preoperational, concrete operational, formal operational. **Vygotsky**: ZPD, scaffolding, culture shapes cognition.
 
-**Attachment**: **Bowlby** (evolutionary basis; secure base). **Harlow** (monkeys preferred a soft cloth surrogate to a wire one that gave milk: contact comfort). **Ainsworth Strange Situation** (about 9-30 months): secure (distressed at separation, easily comforted at reunion; most common), insecure-avoidant (ignores caregiver), insecure-ambivalent/resistant (clingy, angry), disorganized (Main and Solomon; contradictory behavior; associated with maltreatment). Caregiver sensitivity predicts security; temperament also matters.
+**Attachment**: **Bowlby** (evolutionary basis; secure base). **Harlow** (monkeys preferred a soft cloth surrogate to a wire one that gave milk: contact comfort). **Ainsworth Strange Situation** (infants about 12-18 months in the original work): secure (distressed at separation, easily comforted at reunion; most common), insecure-avoidant (ignores caregiver), insecure-ambivalent/resistant (clingy, angry), disorganized (Main and Solomon; contradictory behavior; associated with maltreatment). Caregiver sensitivity predicts security; temperament also matters.
 
 **Parenting styles (Baumrind; Maccoby and Martin)**: authoritative (high warmth, high control; best outcomes in Western samples), authoritarian (low warmth, high control), permissive (high warmth, low control), uninvolved/neglectful (low both).
 

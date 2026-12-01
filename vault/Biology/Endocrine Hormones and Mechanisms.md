@@ -8,8 +8,10 @@ aamc: [3A]
 knowledge_type: concept
 difficulty: 4
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Calcitonin row corrected (osteoclast inhibition + renal Ca2+ excretion, not osteoblast stimulation); all other hormone source/target/mechanism rows checked against standard physiology, no errors; second-messenger assignments not individually source-checked."
 provenance: tutor-generated
-sources: ["OpenStax Biology 2e, 37.1 Types of Hormones, https://openstax.org/books/biology-2e/pages/37-1-types-of-hormones", "OpenStax Biology 2e, 37.2 How Hormones Work, https://openstax.org/books/biology-2e/pages/37-2-how-hormones-work", "OpenStax Biology 2e, 37.3 Regulation of Body Processes, https://openstax.org/books/biology-2e/pages/37-3-regulation-of-body-processes", "OpenStax Biology 2e, 37.4 Regulation of Hormone Production, https://openstax.org/books/biology-2e/pages/37-4-regulation-of-hormone-production", "OpenStax Biology 2e, 37.5 Endocrine Glands, https://openstax.org/books/biology-2e/pages/37-5-endocrine-glands", "Wikipedia, Parathyroid hormone, https://en.wikipedia.org/wiki/Parathyroid_hormone"]
+sources: ["Wikipedia, Calcitonin, https://en.wikipedia.org/wiki/Calcitonin", "OpenStax Biology 2e, 37.1 Types of Hormones, https://openstax.org/books/biology-2e/pages/37-1-types-of-hormones", "OpenStax Biology 2e, 37.2 How Hormones Work, https://openstax.org/books/biology-2e/pages/37-2-how-hormones-work", "OpenStax Biology 2e, 37.3 Regulation of Body Processes, https://openstax.org/books/biology-2e/pages/37-3-regulation-of-body-processes", "OpenStax Biology 2e, 37.4 Regulation of Hormone Production, https://openstax.org/books/biology-2e/pages/37-4-regulation-of-hormone-production", "OpenStax Biology 2e, 37.5 Endocrine Glands, https://openstax.org/books/biology-2e/pages/37-5-endocrine-glands", "Wikipedia, Parathyroid hormone, https://en.wikipedia.org/wiki/Parathyroid_hormone"]
 related: ["[[Nervous System Organization]]", "[[Renal System]]", "[[Reproductive System]]", "[[Skeletal System]]", "[[Membrane Transport]]", "[[Circulatory System]]"]
 last_reviewed: 2026-12-01
 ---
@@ -44,7 +46,7 @@ Hormones are chemical letters mailed through the blood. Only cells with the righ
 | Post. pit.: ADH | peptide | Kidney collecting duct aquaporins, vasoconstriction |
 | Oxytocin | peptide | Uterine contraction, milk letdown |
 | Thyroid: T3/T4 | iodinated amino acid (acts as steroid-like) | Raise BMR, heart rate, growth; needs iodine |
-| Calcitonin (parafollicular) | peptide | Lowers blood Ca2+ (osteoblast, inhibits osteoclast); minor in adults |
+| Calcitonin (parafollicular) | peptide | Lowers blood Ca2+ (mainly inhibits osteoclasts; also increases renal Ca2+ excretion); minor in adults |
 | Parathyroid: PTH | peptide | Raises blood Ca2+ (osteoclasts via RANKL, kidney reabsorption Ca2+, activates vitamin D, lowers phosphate reabsorption) |
 | Adrenal cortex: cortisol (zona fasciculata) | steroid | Gluconeogenesis, protein catabolism, anti-inflammatory/immunosuppressive |
 | Aldosterone (zona glomerulosa) | steroid | Distal tubule/collecting duct: Na+ reabsorption, K+ secretion; stimulated by angiotensin II and high K+ |

@@ -27,7 +27,7 @@ Approximate pKa values (textbooks differ by a few tenths; the MCAT gives values 
 |---|---|
 | alpha-COOH | about 2 |
 | alpha-NH3+ | about 9-10 |
-| Asp side chain | about 3.9 |
+| Asp side chain | about 3.7-3.9 |
 | Glu side chain | about 4.1-4.3 |
 | His side chain | about 6.0 |
 | Cys side chain | about 8.3 |
@@ -37,8 +37,8 @@ Approximate pKa values (textbooks differ by a few tenths; the MCAT gives values 
 
 **Computing pI:** average the two pKa values that bracket the neutral (zwitterion) species.
 - No ionizable side chain: pI = (pKa1 + pKa2)/2. Gly: (2.34 + 9.60)/2 = 5.97.
-- Acidic side chain (Asp, Glu): average the two lowest pKa values. Asp: (1.99 + 3.90)/2 = about 2.8.
-- Basic side chain (Lys, Arg, His): average the two highest. Lys: (9.0 + 10.5)/2 = about 9.8.
+- Acidic side chain (Asp, Glu): average the two lowest pKa values. Asp: (1.88 + 3.65)/2 = about 2.8.
+- Basic side chain (Lys, Arg, His): average the two highest. Lys: (8.95 + 10.53)/2 = about 9.7.
 Step-by-step: draw the species from fully protonated (most positive) to fully deprotonated; find the one with net 0; pI is the midpoint of the pKa values on either side of it.
 
 **Net charge vs pH:** pH < pI gives net positive (migrates to the cathode, - electrode); pH > pI gives net negative (migrates to the anode, + electrode); at pI no net migration and solubility is minimum. Applications: isoelectric focusing, ion-exchange chromatography (cation exchanger binds positive proteins), and electrophoresis. For a protein, pI reflects the balance of acidic and basic residues.
@@ -53,7 +53,7 @@ A titration curve of an unknown amino acid with three plateaus: identify side-ch
 - Confusing the direction of migration: below pI the molecule is positive and goes to the negative electrode.
 
 ## Memory hook
-"Low pH, loaded with protons, positive and proud." Acids' pI is low (Asp about 2.8), bases' pI is high (Lys about 9.8). The pI is the "Peace Index": all charges at peace, net zero.
+"Low pH, loaded with protons, positive and proud." Acids' pI is low (Asp about 2.8), bases' pI is high (Lys about 9.7). The pI is the "Peace Index": all charges at peace, net zero.
 
 ## Retrieval check
 > [!question]- Retrieval check

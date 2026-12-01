@@ -28,7 +28,7 @@ Attitudes influence behavior, and behavior influences attitudes. Persuasion chan
 **Attitude-behavior link**
 | Model | Claim |
 |---|---|
-| LaPiere (1934) | Travelling with a Chinese couple, he was refused service at only 1 of 251 establishments, but about 90% of those later surveyed by mail said they would refuse; stated attitudes poorly predicted behavior |
+| LaPiere (1934) | Travelling with a Chinese couple, he was refused service at only 1 of 251 establishments, but of the 128 establishments that answered his mailed survey six months later, 92% said they would not accept Chinese guests; stated attitudes poorly predicted behavior |
 | Theory of planned behavior (Ajzen) | Behavior follows intention, which is shaped by attitude toward the behavior, subjective norms, and perceived behavioral control |
 | Strong predictors | Specific attitudes, accessible (Fazio), strongly held, direct experience |
 

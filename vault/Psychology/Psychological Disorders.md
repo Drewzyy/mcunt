@@ -50,7 +50,7 @@ Disorder criteria (the "3 Ds" and more): **deviance** (atypical for the culture)
 
 **Treatments (high level)**: SSRIs/SNRIs/MAOIs/tricyclics (depression, anxiety); lithium and other mood stabilizers (bipolar); antipsychotics (typical = D2 blockers, risk tardive dyskinesia; atypical also 5-HT2A); benzodiazepines (GABA-A, short-term); ECT for severe/refractory depression; psychotherapies: CBT (changing thoughts and behaviors), exposure/systematic desensitization (Wolpe; counterconditioning with relaxation), psychodynamic, humanistic, DBT.
 
-**Classic study**: Rosenhan (1973) pseudopatients reporting hearing "thud" were admitted and diagnosed; staff treated normal behavior as pathological; the study is influential but methodologically criticized.
+**Classic study**: Rosenhan (1973) pseudopatients reporting hearing "thud" were admitted and diagnosed; staff treated normal behavior as pathological; the study is influential but methodologically criticized, and a 2019 archival investigation (Cahalan) alleged misreported data and possibly fabricated elements, so treat its findings as contested.
 
 ## How passages test it
 - Clinical vignettes: match symptoms/duration to a disorder (6 months worry = GAD; 1 week elevated mood = bipolar I; 3 weeks after trauma = acute stress disorder).

@@ -35,7 +35,7 @@ Motivation = wants or needs that direct behavior toward a goal. Sources: biologi
 
 **Maslow's hierarchy (bottom to top)**: physiological -> safety -> love/belonging -> esteem -> self-actualization (some versions add self-transcendence). Criticisms: ordering is not strict (people starve for ideals); weak empirical support for strict hierarchy. **Alderfer ERG**: existence, relatedness, growth.
 
-**Intrinsic vs extrinsic**: Intrinsic = for inherent satisfaction; extrinsic = for external reward. **Overjustification effect** (Lepper, Greene and Nisbett, 1973): children rewarded for drawing, an activity they enjoyed, later drew less when the reward was removed than those not rewarded. Controlling rewards undermine intrinsic interest; informational rewards (feedback) support it.
+**Intrinsic vs extrinsic**: Intrinsic = for inherent satisfaction; extrinsic = for external reward. **Overjustification effect** (Lepper, Greene and Nisbett, 1973): children who expected and received a reward for drawing, an activity they already enjoyed, later drew less in free play than children given no reward or an unexpected reward. Controlling rewards undermine intrinsic interest; informational rewards (feedback) support it.
 
 **Achievement motivation**: McClelland's needs for achievement, affiliation, and power (TAT measure). **Goal setting**: specific, challenging goals improve performance (Locke). **Self-efficacy** (Bandura) predicts persistence.
 

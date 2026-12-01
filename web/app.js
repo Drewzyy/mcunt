@@ -583,6 +583,8 @@ function importCard() {
       r.profile_filled?.length ? h('li', {}, `Filled in: ${r.profile_filled.join(', ')} (fields you had already set were left alone)`) : null,
       r.coach_images != null ? h('li', {}, `${r.coach_images} coach images saved to your vault`) : null,
       (r.progress || r).checks_imported != null ? h('li', {}, `${(r.progress || r).checks_imported} checkmarks imported, ${(r.progress || r).checks_unmatched} didn't match a plan item`) : null,
+      (r.progress || r).exams_imported ? h('li', {}, `${(r.progress || r).exams_imported} full-length score${(r.progress || r).exams_imported === 1 ? '' : 's'} imported into Full-Length Exams`) : null,
+      ...((r.progress || r).exams_skipped || []).map(x => h('li', { class: 'warn' }, `Score not imported: ${x}`)),
       (r.progress || r).not_imported_fields?.length ? h('li', { class: 'warn' }, `Not imported (not supported yet): ${(r.progress || r).not_imported_fields.join(', ')}`) : null,
       ...(r.warnings || []).map(w => h('li', { class: 'warn' }, w)))));
   return h('div', { class: 'card c12' }, h('h2', {}, 'Import your plan'),

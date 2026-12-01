@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["https://openstax.org/books/biology-2e/pages/7-4-oxidative-phosphorylation", "https://en.wikipedia.org/wiki/Oxidative_phosphorylation", "Claims in this note not covered by the listed opened pages were written from author background knowledge (Berg/Tymoczko/Stryer; Lehninger) and still need independent verification", "AAMC MCAT content outline, category 1D (as encoded in server/engine/curriculum.js)"]
 related: ["[[Citric Acid Cycle]]", "[[Bioenergetics and ATP]]", "[[Glycolysis]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Proton stoichiometry (I 4, III 4, IV 2; 10/NADH, 6/FADH2; ~4 H+/ATP incl. transport) checked as standard textbook values, no errors; rest of note not exhaustively source-checked"
 ---
 # Oxidative Phosphorylation
 

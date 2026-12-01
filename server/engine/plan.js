@@ -86,8 +86,10 @@ export function importProgress(db, json) {
     const upd = db.prepare("UPDATE plan_item SET done_at = coalesce(done_at, date || 'T23:00:00.000Z'), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE source_key = ?");
     for (const [k, v] of Object.entries(checks)) if (v) { if (upd.run(k).changes) matched++; else unmatched++; }
   });
-  const ignored = Object.keys(store).filter(k => k !== 'checks' && store[k] && (Array.isArray(store[k]) ? store[k].length : Object.keys(store[k]).length));
-  return { checks_imported: matched, checks_unmatched: unmatched, not_imported_fields: ignored };
+  const exams = importScores(db, store.scores || {});
+  const handled = new Set(['checks', 'scores', 'scoresHidden']);
+  const ignored = Object.keys(store).filter(k => !handled.has(k) && store[k] && typeof store[k] === 'object' && (Array.isArray(store[k]) ? store[k].length : Object.keys(store[k]).length));
+  return { checks_imported: matched, checks_unmatched: unmatched, exams_imported: exams.imported, exams_skipped: exams.skipped, not_imported_fields: ignored };
 }
 
 export function setItemDone(db, id, done) {
@@ -140,4 +142,25 @@ export function planToday(db, vaultDir, now = new Date()) {
 export function planSchedule(db) {
   const items = db.prepare('SELECT id,date,idx,label,cat,done_at FROM plan_item ORDER BY date, idx').all();
   return db.prepare('SELECT * FROM plan_day ORDER BY date').all().map(d => ({ ...d, items: items.filter(i => i.date === d.date) }));
+}
+
+/** Full-length scores from the original page: store.scores["Oct_17"] = {cp, cars, bb, ps}. Idempotent via a uid per test day. */
+export function importScores(db, scores) {
+  let imported = 0; const skipped = [];
+  for (const [key, sc] of Object.entries(scores)) {
+    const secs = ['cp', 'cars', 'bb', 'ps'].map(k => sc?.[k] === '' || sc?.[k] == null ? null : +sc[k]);
+    if (secs.every(x => x == null)) continue;
+    if (secs.some(x => x != null && !(x >= 118 && x <= 132))) { skipped.push(`${key}: section score out of range`); continue; }
+    const day = db.prepare("SELECT d.date, d.type FROM plan_item i JOIN plan_day d ON d.date = i.date WHERE substr(i.source_key, 1, ?) = ? LIMIT 1").get(key.length + 2, key + '__');
+    if (!day) { skipped.push(`${key}: no matching plan day`); continue; }
+    const total = secs.every(x => x != null) ? secs.reduce((a, b) => a + b, 0) : null;
+    const provider = /blueprint/i.test(day.type) ? 'Blueprint' : /aamc/i.test(day.type) ? 'AAMC' : 'Other';
+    const uid = crypto.createHash('sha1').update('cc-score|' + key).digest('hex').slice(0, 32);
+    const existing = db.prepare('SELECT id FROM exam WHERE uid=?').get(uid);
+    if (existing) db.prepare('UPDATE exam SET total=?, cp=?, cars=?, bb=?, ps=? WHERE id=?').run(total, ...secs, existing.id);
+    else db.prepare('INSERT INTO exam(taken_on,provider,name,total,cp,cars,bb,ps,notes,uid) VALUES (?,?,?,?,?,?,?,?,?,?)')
+      .run(day.date, provider, day.type.replace(/\s+SIM$/i, ''), total, ...secs, 'Imported from Command Center', uid);
+    imported++;
+  }
+  return { imported, skipped };
 }

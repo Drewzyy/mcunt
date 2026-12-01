@@ -40,7 +40,7 @@ Your self-concept is the set of ideas about who you are: your traits, roles, and
 - **Festinger's social comparison (1954)**: evaluate ourselves by comparing with others; **upward** (inspires or discourages), **downward** (boosts self-esteem).
 - **Self-determination theory**: autonomy, competence, relatedness.
 
-**Social identity**: **Tajfel and Turner's social identity theory**: part of self-concept derives from group memberships; leads to **in-group favoritism** (even for arbitrary groups, minimal group paradigm) and out-group derogation. **Stereotype threat** (Steele and Aronson, 1995): fear of confirming a negative group stereotype impairs performance.
+**Social identity**: **Tajfel and Turner's social identity theory**: part of self-concept derives from group memberships; leads to **in-group favoritism** (even for arbitrary groups, minimal group paradigm) and out-group derogation. **Stereotype threat** (Steele and Aronson, 1995): fear of confirming a negative group stereotype impairs performance. The effect's size and robustness are contested in later replication work, so treat it as debated.
 
 **Self-perception biases**: **self-serving bias** (credit for success, blame situation for failure), spotlight effect, self-verification (preferring feedback that matches self-view), self-handicapping, **self-monitoring** (Snyder; adjusting behavior to social context), impression management.
 

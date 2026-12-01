@@ -8,8 +8,10 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 5
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Glucose threshold corrected to ~160-180 mg/dL; PCT ~65% Na+/water and GFR ~125 mL/min confirmed (Wikipedia); segment table checked, no errors; remaining numbers standard but not all source-checked."
 provenance: tutor-generated
-sources: ["OpenStax Biology 2e, 41.1 Osmoregulation and Osmotic Balance, https://openstax.org/books/biology-2e/pages/41-1-osmoregulation-and-osmotic-balance", "OpenStax Biology 2e, 41.2 The Kidneys and Osmoregulatory Organs, https://openstax.org/books/biology-2e/pages/41-2-the-kidneys-and-osmoregulatory-organs", "OpenStax Biology 2e, 41.5 Hormonal Control of Osmoregulatory Functions, https://openstax.org/books/biology-2e/pages/41-5-hormonal-control-of-osmoregulatory-functions", "Wikipedia, Nephron, https://en.wikipedia.org/wiki/Nephron", "Wikipedia, Renin-angiotensin system, https://en.wikipedia.org/wiki/Renin%E2%80%93angiotensin_system"]
+sources: ["Wikipedia, Proximal tubule, https://en.wikipedia.org/wiki/Proximal_tubule", "Wikipedia, Glomerular filtration rate, https://en.wikipedia.org/wiki/Glomerular_filtration_rate", "Wikipedia, Glycosuria, https://en.wikipedia.org/wiki/Glycosuria", "OpenStax Biology 2e, 41.1 Osmoregulation and Osmotic Balance, https://openstax.org/books/biology-2e/pages/41-1-osmoregulation-and-osmotic-balance", "OpenStax Biology 2e, 41.2 The Kidneys and Osmoregulatory Organs, https://openstax.org/books/biology-2e/pages/41-2-the-kidneys-and-osmoregulatory-organs", "OpenStax Biology 2e, 41.5 Hormonal Control of Osmoregulatory Functions, https://openstax.org/books/biology-2e/pages/41-5-hormonal-control-of-osmoregulatory-functions", "Wikipedia, Nephron, https://en.wikipedia.org/wiki/Nephron", "Wikipedia, Renin-angiotensin system, https://en.wikipedia.org/wiki/Renin%E2%80%93angiotensin_system"]
 related: ["[[Circulatory System]]", "[[Endocrine Hormones and Mechanisms]]", "[[Respiratory System]]", "[[Membrane Transport]]"]
 last_reviewed: 2026-12-01
 ---
@@ -28,7 +30,7 @@ Three processes: **filtration** (glomerulus), **reabsorption** (tubule to blood)
 **Segment by segment**
 | Segment | Reabsorbed | Secreted | Notes |
 |---|---|---|---|
-| **PCT** | About 65% of filtered Na+ and water (isoosmotic); **100% glucose and amino acids** (Na+ cotransport; glucose has transport maximum, spills into urine in diabetes when glucose above about 180-200 mg/dL); most HCO3-, K+, phosphate, Cl-, urea partly | H+, organic acids/bases, drugs (penicillin) | Brush border; many mitochondria; fluid osmolarity unchanged, volume falls |
+| **PCT** | About 65% of filtered Na+ and water (isoosmotic); **100% glucose and amino acids** (Na+ cotransport; glucose has transport maximum, spills into urine in diabetes when plasma glucose above roughly 160-180 mg/dL (renal threshold; MCAT sources often round to about 180)); most HCO3-, K+, phosphate, Cl-, urea partly | H+, organic acids/bases, drugs (penicillin) | Brush border; many mitochondria; fluid osmolarity unchanged, volume falls |
 | **Descending limb** | Water (osmosis) via aquaporins | | Impermeable to salt; filtrate becomes concentrated (up to about 1200 mOsm) |
 | **Thin ascending limb** | NaCl passively | | Impermeable to water |
 | **Thick ascending limb** | NaCl actively (Na+/K+/2Cl- cotransporter; loop diuretics furosemide block it) | | **Impermeable to water**; filtrate becomes dilute; generates the medullary gradient (countercurrent multiplier) |

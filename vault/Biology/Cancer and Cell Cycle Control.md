@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/10-4-cancer-and-the-cell-cycle", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/16-7-cancer-and-gene-regulation"]
 related: ["[[Cell Cycle and Mitosis]]", "[[Apoptosis]]", "[[DNA Repair]]", "[[Mutation Types]]", "[[Eukaryotic Gene Regulation]]", "[[Viral Structure and Life Cycles]]", "[[Stem Cells and Differentiation]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Knudson two-hit, t(8;14)/t(9;22), HPV E6/E7 targets, Warburg checked as standard textbook content, no errors; full note not exhaustively source-checked"
 ---
 # Cancer and Cell Cycle Control
 

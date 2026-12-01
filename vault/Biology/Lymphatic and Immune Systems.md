@@ -8,6 +8,8 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 4
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Fixed MHC table row that implied NK cells act on missing MHC II; plasma cell ~2000 Ig/s and lymph 2-4 L/day remain unconfirmed."
 provenance: tutor-generated
 sources: ["OpenStax Biology 2e, 42.1 Innate Immune Response, https://openstax.org/books/biology-2e/pages/42-1-innate-immune-response", "OpenStax Biology 2e, 42.2 Adaptive Immune Response, https://openstax.org/books/biology-2e/pages/42-2-adaptive-immune-response", "OpenStax Biology 2e, 42.3 Antibodies, https://openstax.org/books/biology-2e/pages/42-3-antibodies", "Wikipedia, Major histocompatibility complex, https://en.wikipedia.org/wiki/Major_histocompatibility_complex"]
 related: ["[[Circulatory System]]", "[[Viral Structure and Life Cycles]]", "[[Prokaryotic Cell Structure]]", "[[Cancer and Cell Cycle Control]]", "[[Apoptosis]]"]
@@ -42,7 +44,7 @@ Your body has guards that react to anything weird right away (innate) and a spec
 | Expressed on | all nucleated cells | APCs only (dendritic, macrophage, B) |
 | Presents | endogenous (cytosolic) peptides, e.g. viral proteins | exogenous (phagocytosed) peptides |
 | Recognized by | CD8+ cytotoxic T | CD4+ helper T |
-| If MHC I is absent | NK cell kills the cell | NK cell kills the cell |
+| Missing-self check | absent MHC I: NK cell kills the cell | not used by NK cells |
 
 - **Primary vs secondary response**: primary has a lag (days), low IgM first; secondary is faster, larger, mostly IgG, thanks to memory cells. Basis of **vaccines** (active immunity). **Passive immunity**: antibodies given or transferred (placenta IgG, breast milk IgA, antivenom); immediate but temporary, no memory.
 - **Self-tolerance**: T cells react too strongly to self are deleted in thymus (negative selection); failure gives autoimmunity (type 1 diabetes, lupus, MS, rheumatoid arthritis).

@@ -12,6 +12,8 @@ provenance: tutor-generated
 sources: ["OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/14-3-basics-of-dna-replication", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/14-4-dna-replication-in-prokaryotes", "OpenStax, Biology 2e, https://openstax.org/books/biology-2e/pages/14-5-dna-replication-in-eukaryotes"]
 related: ["[[Nucleic Acid Structure]]", "[[DNA Repair]]", "[[Cell Cycle and Mitosis]]", "[[Prokaryotic Cell Structure]]", "[[Cancer and Cell Cycle Control]]", "[[Recombinant DNA and Biotechnology]]"]
 last_reviewed: 2026-12-01
+reviewed: 2026-12-02
+reviewer_notes: "Okazaki sizes (1000-2000 vs 100-200 nt) and E. coli 4.6 Mb / ~40 min arithmetic checked, no errors; full note not exhaustively source-checked"
 ---
 # DNA Replication
 
