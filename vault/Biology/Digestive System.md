@@ -8,6 +8,8 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 3
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Read in full; no errors found (gastrin/secretin/CCK source cells and actions consistent). Water 8-9 L/day not source-checked."
 provenance: tutor-generated
 sources: ["OpenStax Biology 2e, 34.1 Digestive Systems, https://openstax.org/books/biology-2e/pages/34-1-digestive-systems", "OpenStax Biology 2e, 34.3 Digestive System Processes, https://openstax.org/books/biology-2e/pages/34-3-digestive-system-processes", "OpenStax Biology 2e, 34.4 Digestive System Regulation, https://openstax.org/books/biology-2e/pages/34-4-digestive-system-regulation", "Wikipedia, Secretin, https://en.wikipedia.org/wiki/Secretin", "Wikipedia, Cholecystokinin, https://en.wikipedia.org/wiki/Cholecystokinin"]
 related: ["[[Endocrine Hormones and Mechanisms]]", "[[Nervous System Organization]]", "[[Lymphatic and Immune Systems]]", "[[Membrane Transport]]", "[[Circulatory System]]"]

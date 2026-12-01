@@ -8,6 +8,8 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 4
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Read in full; no errors found. Creatine phosphate 10-15 s duration not source-checked."
 provenance: tutor-generated
 sources: ["OpenStax Biology 2e, 38.4 Muscle Contraction and Locomotion, https://openstax.org/books/biology-2e/pages/38-4-muscle-contraction-and-locomotion", "OpenStax Biology 2e, 38.1 Types of Skeletal Systems, https://openstax.org/books/biology-2e/pages/38-1-types-of-skeletal-systems"]
 related: ["[[Synaptic Transmission]]", "[[Skeletal System]]", "[[Tissue Types]]", "[[Circulatory System]]", "[[Membrane Potential]]"]

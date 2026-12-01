@@ -8,6 +8,8 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 4
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Read in full; no errors found. Spermatogenesis 64-74 days and seminal vesicle ~60% not source-checked; cycle days are idealized."
 provenance: tutor-generated
 sources: ["OpenStax Biology 2e, 43.3 Human Reproductive Anatomy and Gametogenesis, https://openstax.org/books/biology-2e/pages/43-3-human-reproductive-anatomy-and-gametogenesis", "OpenStax Biology 2e, 43.4 Hormonal Control of Human Reproduction, https://openstax.org/books/biology-2e/pages/43-4-hormonal-control-of-human-reproduction", "Wikipedia, Menstrual cycle, https://en.wikipedia.org/wiki/Menstrual_cycle", "Wikipedia, Human chorionic gonadotropin, https://en.wikipedia.org/wiki/Human_chorionic_gonadotropin"]
 related: ["[[Endocrine Hormones and Mechanisms]]", "[[Embryogenesis]]", "[[Cell Cycle and Mitosis]]", "[[Stem Cells and Differentiation]]"]

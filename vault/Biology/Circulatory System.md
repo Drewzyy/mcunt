@@ -8,6 +8,8 @@ aamc: [3B]
 knowledge_type: concept
 difficulty: 4
 verification: drafted
+reviewed: 2026-12-02
+reviewer_notes: "Read in full; no errors found. Numeric values (CO 5 L/min, EF 55-70%, veins 60-65% volume) are standard but not source-checked."
 provenance: tutor-generated
 sources: ["OpenStax Biology 2e, 40.1 Overview of the Circulatory System, https://openstax.org/books/biology-2e/pages/40-1-overview-of-the-circulatory-system", "OpenStax Biology 2e, 40.2 Components of the Blood, https://openstax.org/books/biology-2e/pages/40-2-components-of-the-blood", "OpenStax Biology 2e, 40.3 Mammalian Heart and Blood Vessels, https://openstax.org/books/biology-2e/pages/40-3-mammalian-heart-and-blood-vessels", "OpenStax Biology 2e, 40.4 Blood Flow and Blood Pressure Regulation, https://openstax.org/books/biology-2e/pages/40-4-blood-flow-and-blood-pressure-regulation"]
 related: ["[[Respiratory System]]", "[[Renal System]]", "[[Nervous System Organization]]", "[[Endocrine Hormones and Mechanisms]]", "[[Lymphatic and Immune Systems]]"]
