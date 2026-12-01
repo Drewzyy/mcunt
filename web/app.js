@@ -209,7 +209,7 @@ function planSection(plan) {
 VIEWS.schedule = async () => {
   const days = await api('/plan/schedule');
   if (!days.length) return page('Daily Schedule', null, null, h('div', { class: 'empty' }, 'No plan imported yet. Settings → Import your plan.'));
-  const t = new Date().toISOString().slice(0, 10);
+  const n = new Date(), t = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
   const list = days.filter(d => d.date >= t);
   const showPast = h('button', { class: 'ghost', onclick: () => go('schedule-all') }, 'Show past days');
   return page('Daily Schedule', null, `${list.length} remaining days of your plan.`, list.length < days.length ? showPast : null, scheduleList(list));

@@ -60,3 +60,13 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Restyle to the Command Center "water" palette with Baloo 2 + Inter bundled locally (OFL, web/fonts). Light mode is a separate daylight palette.
 - Verified against the user's real file in a scratch instance: 128 days, 849 items, phases match the original (Phase 1 = 438), 6 coach images.
 - Not imported yet from the original's localStorage: scores, weak topics, FL reviews, cross-exam misses (reported to the user on import).
+
+## v0.3.1 fixes (found in review)
+- Importing the plan on a second device could erase checkmarks everywhere (new items stamped "now" outranked older real checks). New items now get epoch timestamps; existing state always carried forward. Test added.
+- "Today" used the UTC date, so US evenings jumped to tomorrow. Now local date throughout (engine runs on the user's machine). Separate TZ test file.
+- Streak counts checklist days.
+
+### Next exact steps
+1. Import FL scores from the original page's localStorage (`store.scores[fl.key]`): find its shape in the original renderer, map to `exam`.
+2. Import weak topics / FL reviews / cross-exam misses similarly.
+3. Live-verify Anki sync and the tutor once the user has Anki + an API key.

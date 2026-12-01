@@ -49,7 +49,7 @@ export function buildCandidates(db, now = new Date()) {
 
   const traj = examTrajectory(db);
   const lastFL = traj.exams.at(-1)?.taken_on;
-  if (daysToExam != null && daysToExam > 7 && (!lastFL || daysBetween(lastFL, today(now)) >= 14) && [0, 6].includes(now.getUTCDay()))
+  if (daysToExam != null && daysToExam > 7 && (!lastFL || daysBetween(lastFL, today(now)) >= 14) && [0, 6].includes(now.getDay()))
     c.push({ kind: 'full_length', priority: 2, title: 'Full-length practice exam', minutes: 450, resource: 'AAMC or third-party FL',
       objective: 'Measure under test conditions', success_criteria: 'Complete all four sections in one sitting and log scores',
       reason: lastFL ? `Last full-length was ${lastFL}; ${daysToExam} days to the exam.` : `No full-length logged yet; a baseline is needed to plan the remaining ${daysToExam} days.` });
@@ -67,7 +67,7 @@ export function generateMission(db, now = new Date(), { force = false } = {}) {
   const existing = db.prepare('SELECT * FROM daily_mission WHERE date=?').get(date);
   if (existing && !force) return getMission(db, date);
   const { candidates, profile } = buildCandidates(db, now);
-  const rest = profile.rest_days.includes(now.getUTCDay());
+  const rest = profile.rest_days.includes(now.getDay());
   let budget = rest ? 0 : Math.round((profile.daily_hours || 0) * 60);
   candidates.sort((a, b) => a.priority - b.priority);
   const chosen = [];

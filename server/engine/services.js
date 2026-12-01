@@ -7,7 +7,8 @@ export const ERROR_CATEGORIES = ['content_gap', 'retrieval_failure', 'conceptual
   'distractor_selection', 'overthinking', 'timing', 'fatigue', 'carelessness', 'guessing'];
 export const SOURCES = ['aamc', 'uworld', 'blueprint', 'jackwestin', 'khan', 'kaplan', 'princeton', 'generated', 'manual', 'other'];
 
-const today = (d = new Date()) => d.toISOString().slice(0, 10);
+// Local calendar date: the engine runs on the user's own machine, so "today" is their day, not UTC's.
+const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const daysBetween = (a, b) => (new Date(b) - new Date(a)) / 86400000;
 const parseUTC = s => new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
 export class ValidationError extends Error { constructor(m) { super(m); this.status = 400; } }
@@ -254,14 +255,15 @@ export function awardXp(db, kind, points, ref) {
 }
 export function streakInfo(db, now = new Date()) {
   const days = new Set(db.prepare(`SELECT DISTINCT date(attempted_at) d FROM question_attempt
-    UNION SELECT DISTINCT date(reviewed_at) FROM flashcard_review
-    UNION SELECT DISTINCT date(started_at) FROM study_session WHERE completed=1`).all().map(r => r.d));
+    UNION SELECT DISTINCT date(reviewed_at, 'localtime') FROM flashcard_review
+    UNION SELECT DISTINCT date(started_at, 'localtime') FROM study_session WHERE completed=1
+    UNION SELECT DISTINCT date(done_at, 'localtime') FROM plan_item WHERE done_at IS NOT NULL`).all().map(r => r.d));
   let streak = 0; const d = new Date(now);
-  if (!days.has(today(d))) d.setUTCDate(d.getUTCDate() - 1); // today not yet studied doesn't break streak
-  while (days.has(today(d))) { streak++; d.setUTCDate(d.getUTCDate() - 1); }
+  if (!days.has(today(d))) d.setDate(d.getDate() - 1); // today not yet studied doesn't break streak
+  while (days.has(today(d))) { streak++; d.setDate(d.getDate() - 1); }
   const xp = db.prepare('SELECT coalesce(sum(points),0) p FROM xp_event').get().p;
   const level = Math.floor(Math.sqrt(xp / 50)) + 1;
-  const last7 = [...Array(7)].map((_, i) => { const x = new Date(now); x.setUTCDate(x.getUTCDate() - (6 - i)); return { date: today(x), active: days.has(today(x)) }; });
+  const last7 = [...Array(7)].map((_, i) => { const x = new Date(now); x.setDate(x.getDate() - (6 - i)); return { date: today(x), active: days.has(today(x)) }; });
   return { streak, xp, level, next_level_xp: 50 * level * level, last7 };
 }
 

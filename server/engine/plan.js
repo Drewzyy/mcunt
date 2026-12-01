@@ -26,10 +26,11 @@ const legacyKey = (label, idx) => label ? `${label.replace(/\s+/g, '_')}__${idx}
 /** Load parsed plan into the DB. Replaces plan structure but keeps completion state of identical items. */
 export function loadPlan(db, plan) {
   return tx(db, () => {
-    const keep = new Map(db.prepare('SELECT uid, done_at, updated_at FROM plan_item WHERE done_at IS NOT NULL').all().map(r => [r.uid, r]));
+    // carry every existing item's state forward; brand-new items get epoch so an import never outranks a real check/uncheck on another device
+    const keep = new Map(db.prepare('SELECT uid, done_at, updated_at FROM plan_item').all().map(r => [r.uid, r]));
     db.exec('DELETE FROM plan_item; DELETE FROM plan_day;');
     const insD = db.prepare('INSERT INTO plan_day(date,dow,type,phase,note) VALUES (?,?,?,?,?)');
-    const insI = db.prepare('INSERT INTO plan_item(uid,date,idx,label,cat,source_key,done_at,updated_at) VALUES (?,?,?,?,?,?,?,coalesce(?, strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\')))');
+    const insI = db.prepare("INSERT INTO plan_item(uid,date,idx,label,cat,source_key,done_at,updated_at) VALUES (?,?,?,?,?,?,?,coalesce(?, '1970-01-01T00:00:00.000Z'))");
     let items = 0;
     for (const d of plan.days) {
       insD.run(d.date, d.dow, d.type, d.phase, d.note);
@@ -39,7 +40,7 @@ export function loadPlan(db, plan) {
         items++;
       });
     }
-    return { days: plan.days.length, items, kept_progress: keep.size };
+    return { days: plan.days.length, items, kept_progress: [...keep.values()].filter(k => k.done_at).length };
   });
 }
 

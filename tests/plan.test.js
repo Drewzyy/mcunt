@@ -86,3 +86,21 @@ test('checklist completion syncs between devices; same file imported on both doe
   const c = fresh(); importSyncFiles(c, vault, { force: true });
   assert.equal(c.prepare('SELECT count(*) n FROM plan_item').get().n, 7);
 });
+
+test('importing the plan on a second device later never erases checkmarks made on the first', () => {
+  const vault = tmp('plan2nd-'), pc = fresh();
+  importCommandCenter(pc, FIXTURE, { vaultDir: vault });
+  const id = pc.prepare("SELECT id FROM plan_item WHERE label LIKE 'UWorld%'").get().id;
+  setItemDone(pc, id, true);
+  pc.prepare("UPDATE plan_item SET updated_at='2026-11-01T10:00:00.000Z' WHERE id=?").run(id); // checked weeks ago
+  writeSyncFile(pc, vault);
+  const laptop = fresh();
+  importCommandCenter(laptop, FIXTURE, { vaultDir: vault }); // imported today
+  writeSyncFile(laptop, vault);
+  importSyncFiles(pc, vault, { force: true }); importSyncFiles(laptop, vault, { force: true });
+  for (const db of [pc, laptop]) assert.ok(db.prepare("SELECT done_at FROM plan_item WHERE label LIKE 'UWorld%'").get().done_at);
+  // and an explicit uncheck later still wins
+  setItemDone(laptop, laptop.prepare("SELECT id FROM plan_item WHERE label LIKE 'UWorld%'").get().id, false);
+  writeSyncFile(laptop, vault); importSyncFiles(pc, vault, { force: true });
+  assert.equal(pc.prepare("SELECT done_at FROM plan_item WHERE label LIKE 'UWorld%'").get().done_at, null);
+});
