@@ -72,7 +72,7 @@ test('macOS: picks exactly MCAT-Ascend-macos, validates Mach-O, sets exec bit, k
   const r = await stageUpdate(info, cur, { fetchImpl: f, platform: 'darwin' });
   assert.equal(r.applied, true);
   assert.deepEqual(fs.readFileSync(cur), macho);
-  assert.equal(fs.statSync(cur).mode & 0o755, 0o755);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(cur).mode & 0o755, 0o755); // POSIX mode bits don't exist on Windows
   assert.equal(fs.readFileSync(path.join(dir, 'MCAT-Ascend-macos.old'), 'utf8'), 'old');
   // a Windows exe is rejected on macOS and leaves the binary alone
   const bad = Buffer.concat([Buffer.from('MZ'), crypto.randomBytes(100)]);

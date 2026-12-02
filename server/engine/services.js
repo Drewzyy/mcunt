@@ -262,10 +262,12 @@ export function awardXp(db, kind, points, ref) {
   return r.changes ? points : 0;
 }
 export function streakInfo(db, now = new Date()) {
-  const days = new Set(db.prepare(`SELECT DISTINCT date(attempted_at) d FROM question_attempt
-    UNION SELECT DISTINCT date(reviewed_at, 'localtime') FROM flashcard_review
-    UNION SELECT DISTINCT date(started_at, 'localtime') FROM study_session WHERE completed=1
-    UNION SELECT DISTINCT date(done_at, 'localtime') FROM plan_item WHERE done_at IS NOT NULL`).all().map(r => r.d));
+  // Local dates are computed in JS (same clock as today()), not SQLite 'localtime', which ignores a TZ set at runtime on Windows.
+  const localDay = ts => { const t = String(ts); return today(new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(' ', 'T') + 'Z')); };
+  const days = new Set([
+    ...db.prepare('SELECT DISTINCT date(attempted_at) d FROM question_attempt').all().map(r => r.d),
+    ...db.prepare(`SELECT reviewed_at t FROM flashcard_review UNION SELECT started_at FROM study_session WHERE completed=1
+      UNION SELECT done_at FROM plan_item WHERE done_at IS NOT NULL`).all().filter(r => r.t).map(r => localDay(r.t))]);
   let streak = 0; const d = new Date(now);
   if (!days.has(today(d))) d.setDate(d.getDate() - 1); // today not yet studied doesn't break streak
   while (days.has(today(d))) { streak++; d.setDate(d.getDate() - 1); }

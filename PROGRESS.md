@@ -117,9 +117,10 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Settings → Browser extension shows the folder (+ Open folder) and the key; Updates shows what the last update changed.
 - Verified with the built binary: extension written (16 files, version 0.6.0), stale file replaced, new note added, deleted note not restored, DB backed up. Tests: 44 unit, 22 app e2e, 10 extension e2e (chrome.runtime.reload itself not exercised in headless).
 
-## v0.6.1: macOS build and self-update
+## v0.6.1/0.6.2: macOS build and self-update
 - `scripts/build-sea.mjs` builds `dist/MCAT-Ascend-macos` on macOS (codesign --remove-signature before postject, ad-hoc `codesign --sign -` after). Windows/Linux unchanged.
 - Release workflow: `windows` and `macos` (macos-14) jobs upload artifacts; one `release` job attaches MCAT-Ascend.exe, the extension zip, MCAT-Ascend-macos (raw, for the updater) and MCAT-Ascend-macOS.zip (first install, via `ditto`).
 - Updater picks the asset per platform (win32 `.exe`; darwin exactly `MCAT-Ascend-macos`), validates magic bytes (MZ / Mach-O cffaedfe or cafebabe), chmod 755 on macOS, keeps `.old`. `runUpdate` allowed on darwin. Platform is injectable, tests run on Linux.
 - `portableHome` falls back to ~/Documents/MCAT Ascend on macOS App Translocation paths or read-only folders.
 - Not verified on real macOS here: the macOS build, codesign, Gatekeeper flow and the macOS self-update were only checked by reading docs and via CI.
+- 0.6.2: CI fix. Streak days now computed in JS (not SQLite 'localtime', which ignores a runtime TZ on Windows; the timezone test failed there after 19:00 ET). Mac-only chmod assertion skipped on Windows.
