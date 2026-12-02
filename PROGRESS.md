@@ -124,3 +124,4 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - `portableHome` falls back to ~/Documents/MCAT Ascend on macOS App Translocation paths or read-only folders.
 - Not verified on real macOS here: the macOS build, codesign, Gatekeeper flow and the macOS self-update were only checked by reading docs and via CI.
 - 0.6.2: CI fix. Streak days now computed in JS (not SQLite 'localtime', which ignores a runtime TZ on Windows; the timezone test failed there after 19:00 ET). Mac-only chmod assertion skipped on Windows.
+- 0.6.3: tried macos-latest after macos-14 job was cancelled with 'configuration macos-14-arm64-us-default is not supported'.
