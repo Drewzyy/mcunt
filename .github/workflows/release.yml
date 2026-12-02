@@ -33,12 +33,55 @@ jobs:
         run: Compress-Archive -Path extension\* -DestinationPath dist\MCAT-Ascend-Chrome-Extension.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: MCAT-Ascend-windows
-          path: dist/MCAT-Ascend.exe
+          name: windows
+          path: |
+            dist/MCAT-Ascend.exe
+            dist/MCAT-Ascend-Chrome-Extension.zip
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - run: npm test
+      - run: node --no-warnings scripts/build-sea.mjs
+      - name: Smoke test the binary
+        run: |
+          ASCEND_NO_BROWSER=1 PORT=4399 ASCEND_NO_UPDATE=1 ./dist/MCAT-Ascend-macos &
+          pid=$!
+          ok=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4399/ 2>/dev/null | grep -q "MCAT Ascend"; then ok=1; break; fi
+            sleep 1
+          done
+          kill $pid || true
+          [ "$ok" = 1 ] || { echo "binary did not serve the app"; exit 1; }
+      - name: Zip for first install
+        run: ditto -c -k --keepParent dist/MCAT-Ascend-macos dist/MCAT-Ascend-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            dist/MCAT-Ascend-macos
+            dist/MCAT-Ascend-macOS.zip
+          if-no-files-found: error
+
+  release:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
       - name: Read version
         id: ver
-        shell: bash
         run: echo "v=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - run: ls -l artifacts
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.v }}
@@ -46,8 +89,10 @@ jobs:
           name: MCAT Ascend ${{ steps.ver.outputs.v }}
           make_latest: true
           files: |
-            dist/MCAT-Ascend.exe
-            dist/MCAT-Ascend-Chrome-Extension.zip
+            artifacts/MCAT-Ascend.exe
+            artifacts/MCAT-Ascend-Chrome-Extension.zip
+            artifacts/MCAT-Ascend-macos
+            artifacts/MCAT-Ascend-macOS.zip
           body: |
             Download **MCAT-Ascend.exe** below and double-click it. A console window opens and your browser goes to http://127.0.0.1:4317. Keep the window open while studying.
 
@@ -56,3 +101,10 @@ jobs:
             - The app updates itself: every launch it checks here, downloads and verifies the new exe, and asks you to restart.
             - Chrome extension: download the zip, unzip, chrome://extensions → Developer mode → Load unpacked. Paste the key from Settings → Browser extension.
             - Windows SmartScreen will warn because the exe is not code-signed: More info, Run anyway.
+
+            **macOS (Apple Silicon)**
+            - Download **MCAT-Ascend-macOS.zip** and unzip it. Move **MCAT-Ascend-macos** anywhere (for example Documents/MCAT Ascend/).
+            - First launch: right-click the file, choose Open, then Open again (the app is unsigned, so Gatekeeper blocks a double-click). Terminal opens and your browser goes to http://127.0.0.1:4317.
+            - Data is kept in a `MCAT Ascend Data` folder next to the binary (or ~/Documents/MCAT Ascend if that folder is not writable).
+            - Open the Obsidian screen and point it at your synced vault folder.
+            - It updates itself the same way as Windows, using the raw **MCAT-Ascend-macos** file.

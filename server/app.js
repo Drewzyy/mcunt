@@ -31,10 +31,13 @@ const ROOT = IS_SEA ? path.dirname(process.execPath) : path.resolve(path.dirname
 // Packaged app keeps user data in the home folder so updates never touch it.
 // Portable: the packaged app keeps everything in a folder beside the exe (same drive). ASCEND_HOME overrides.
 export const DEFAULT_HOME = process.env.ASCEND_HOME || (IS_SEA ? portableHome() : ROOT);
-function portableHome() {
-  const dir = path.join(path.dirname(process.execPath), 'MCAT Ascend Data');
+export function portableHome(execPath = process.execPath, platform = process.platform, home = os.homedir()) {
+  // macOS: a quarantined binary run from Downloads/DMG is App-Translocated to a read-only mount; use a stable folder instead.
+  const fallback = platform === 'darwin' ? path.join(home, 'Documents', 'MCAT Ascend') : path.join(home, 'MCAT Ascend');
+  if (platform === 'darwin' && execPath.includes('/AppTranslocation/')) return fallback;
+  const dir = path.join(path.dirname(execPath), 'MCAT Ascend Data');
   try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); return dir; }
-  catch { return path.join(os.homedir(), 'MCAT Ascend'); } // exe folder not writable
+  catch { return fallback; } // exe folder not writable (read-only volume, DMG)
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
@@ -261,7 +264,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   let sync = null, ankiTimer = null;
   const updateState = { status: 'idle' };
   async function runUpdate(manual) {
-    if (!IS_SEA || process.platform !== 'win32') { Object.assign(updateState, { status: 'unsupported' }); return updateState; }
+    if (!IS_SEA || !['win32', 'darwin'].includes(process.platform)) { Object.assign(updateState, { status: 'unsupported' }); return updateState; }
     try {
       Object.assign(updateState, { status: 'checking', error: null });
       const info = await checkForUpdate(VERSION, { fetchImpl: fetchImpl || fetch });

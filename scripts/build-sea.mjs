@@ -1,5 +1,5 @@
 // Builds a single-file executable with Node SEA: bundle → blob (with web UI + starter vault as assets) → inject into a copy of node.
-// Usage: node scripts/build-sea.mjs  (output: dist/MCAT-Ascend[.exe]). Run on the target OS.
+// Usage: node scripts/build-sea.mjs  (output: dist/MCAT-Ascend[.exe], dist/MCAT-Ascend-macos on macOS). Run on the target OS.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,10 +37,12 @@ assets['extension-files.json'] = path.resolve('dist/extension-files.json');
 fs.writeFileSync('dist/sea-config.json', JSON.stringify({ main: 'dist/ascend.cjs', output: 'dist/sea-prep.blob', disableExperimentalSEAWarning: true, useCodeCache: false, assets }));
 run(process.execPath, ['--experimental-sea-config', 'dist/sea-config.json']);
 
-const exe = path.join('dist', win ? 'MCAT-Ascend.exe' : 'MCAT-Ascend');
+const exe = path.join('dist', win ? 'MCAT-Ascend.exe' : process.platform === 'darwin' ? 'MCAT-Ascend-macos' : 'MCAT-Ascend');
 fs.copyFileSync(process.execPath, exe);
+if (process.platform === 'darwin') run('codesign', ['--remove-signature', exe]); // required before injecting into a Mach-O
 const args = ['--yes', 'postject@1.0.0-alpha.6', exe, 'NODE_SEA_BLOB', 'dist/sea-prep.blob', '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2'];
 if (process.platform === 'darwin') args.push('--macho-segment-name', 'NODE_SEA');
 run(npx, args);
 if (!win) fs.chmodSync(exe, 0o755);
+if (process.platform === 'darwin') run('codesign', ['--sign', '-', exe]); // ad-hoc re-sign (required on Apple Silicon)
 console.log('built', exe, (fs.statSync(exe).size / 1e6).toFixed(1) + ' MB');
