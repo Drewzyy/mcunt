@@ -45,3 +45,9 @@ test('already current: nothing to do', async () => {
   const info = await checkForUpdate('0.9.0', { fetchImpl: fakeFetch(exe) });
   assert.equal(info.newer, false);
 });
+
+test('extension manifest version matches the app version (the extension self-updates when the app is newer)', () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const man = JSON.parse(fs.readFileSync(new URL('../extension/manifest.json', import.meta.url), 'utf8'));
+  assert.equal(man.version, pkg.version);
+});

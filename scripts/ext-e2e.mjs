@@ -175,5 +175,15 @@ try {
     const over = await panel.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(over <= 0, `horizontal overflow ${over}px`);
   }
+  await step('when the app is newer and a reload did not help, the panel shows where to load the extension from', async () => {
+    const fake = route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ app: 'MCAT Ascend', version: '99.0.0', extension_dir: 'D:\\MCAT\\MCAT Ascend Data\\extension' }) });
+    await ctx.route('**/api/ext/info', fake);
+    await panel.evaluate(() => chrome.storage.local.set({ lastReloadFor: '99.0.0' })); // already reloaded once for this version
+    await panel.reload();
+    await panel.waitForSelector('#extupdate:not([hidden])');
+    assert.match(await panel.locator('#extupdatepath').innerText(), /MCAT Ascend Data/);
+    await ctx.unroute('**/api/ext/info', fake);
+  });
   console.log(`\n${passed} extension steps passed`);
 } finally { await ctx.close(); app.server.close(); site.close(); }

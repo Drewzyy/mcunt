@@ -21,6 +21,19 @@ for (const f of fs.readdirSync('web', { recursive: true })) {
 fs.writeFileSync('dist/vault.json', JSON.stringify(readDirFiles(path.resolve('vault'))));
 assets['vault.json'] = path.resolve('dist/vault.json');
 assets['package.json'] = path.resolve('package.json');
+// The Chrome extension ships inside the app so an app update also updates the extension.
+const extFiles = [];
+for (const f of fs.readdirSync('extension', { recursive: true })) {
+  const abs = path.resolve('extension', f);
+  if (fs.statSync(abs).isFile()) { const rel = f.split(path.sep).join('/'); assets['extension/' + rel] = abs; extFiles.push(rel); }
+}
+// the shipped extension always carries the app's version, so the extension can tell when the app is newer
+const manifest = JSON.parse(fs.readFileSync('extension/manifest.json', 'utf8'));
+manifest.version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+fs.writeFileSync('dist/ext-manifest.json', JSON.stringify(manifest, null, 2));
+assets['extension/manifest.json'] = path.resolve('dist/ext-manifest.json');
+fs.writeFileSync('dist/extension-files.json', JSON.stringify(extFiles));
+assets['extension-files.json'] = path.resolve('dist/extension-files.json');
 fs.writeFileSync('dist/sea-config.json', JSON.stringify({ main: 'dist/ascend.cjs', output: 'dist/sea-prep.blob', disableExperimentalSEAWarning: true, useCodeCache: false, assets }));
 run(process.execPath, ['--experimental-sea-config', 'dist/sea-config.json']);
 

@@ -110,3 +110,9 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Reader also extracts explanation text, the page's "Time spent" (several formats), and an active flag/mark (bookmarks ignored).
 - Panel fills: result, both answer letters, question ID, concept, seconds (page timer, else panel timer from question shown → answer picked), confidence = Unsure when flagged on the page, tags (concept, site, "missed"), and an Anki card drafted after answering (`POST /api/cards/suggest`: AI when "Include this page" is on and a key is set, otherwise a plain card from stem + correct choice + first explanation sentence). Highlighted text takes priority for the card front. Auto-filled fields are visibly marked; typing in one stops auto-fill for it. "Why I chose it" is never auto-filled.
 - Tests: 43 unit, 22 app e2e, 9 extension e2e.
+
+## v0.6.0: one update updates everything
+- The exe bundles the Chrome extension (manifest version forced to the app version at build). On first launch after an update it rewrites `MCAT Ascend Data/extension` (in-place fallback if Windows holds the folder). The extension compares its version with the app's and calls chrome.runtime.reload() once; if still stale (loaded from another folder) it shows where to load it from.
+- Each update offers new bundled vault notes to the linked vault: only notes never offered before, never overwriting, so deleted notes stay deleted (`app_meta.offered_notes`).
+- Settings → Browser extension shows the folder (+ Open folder) and the key; Updates shows what the last update changed.
+- Verified with the built binary: extension written (16 files, version 0.6.0), stale file replaced, new note added, deleted note not restored, DB backed up. Tests: 44 unit, 22 app e2e, 10 extension e2e (chrome.runtime.reload itself not exercised in headless).

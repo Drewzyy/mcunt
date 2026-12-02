@@ -41,7 +41,25 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir: vaultArg, dbFile, anki, fetchImpl } = {}) {
   const db = openDb(dbFile || path.join(dataDir, 'ascend.sqlite'));
   let vaultDir = vaultArg || process.env.ASCEND_VAULT || getMeta(db, 'vault_path') || path.join(DEFAULT_HOME, 'vault');
-  if (IS_SEA && !fs.existsSync(vaultDir)) seedVault(vaultDir, readSeaVault());
+  // Notes the app has offered before are remembered, so a note you deleted is not brought back by a later update.
+  const bundledNotes = () => IS_SEA ? readSeaVault() : readDirFiles(path.join(ROOT, 'vault'));
+  function offerNewNotes(dir) {
+    const offered = new Set(JSON.parse(getMeta(db, 'offered_notes') || '[]'));
+    const all = bundledNotes(), fresh = Object.fromEntries(Object.entries(all).filter(([rel]) => !offered.has(rel)));
+    const added = seedVault(dir, fresh);
+    setMeta(db, 'offered_notes', JSON.stringify([...new Set([...offered, ...Object.keys(all)])]));
+    return added;
+  }
+  if (IS_SEA && !fs.existsSync(vaultDir)) offerNewNotes(vaultDir);
+  // After an app update: refresh the bundled extension folder and add new starter notes to the vault (never overwrite).
+  const extDir = IS_SEA ? path.join(DEFAULT_HOME, 'extension') : path.join(ROOT, 'extension');
+  const componentUpdate = { extension: null, vault_notes_added: 0 };
+  if (getMeta(db, 'components_version') !== VERSION) {
+    try { if (IS_SEA) componentUpdate.extension = writeBundledExtension(extDir); } catch (e) { componentUpdate.extension_error = e.message; }
+    try { if (fs.existsSync(vaultDir)) componentUpdate.vault_notes_added = offerNewNotes(vaultDir); } catch (e) { componentUpdate.vault_error = e.message; }
+    setMeta(db, 'components_version', VERSION);
+    componentUpdate.updated_to = VERSION;
+  }
   seedCurriculum(db);
   const token = ensureToken(db);
   const secretsFile = path.join(dataDir, 'secrets.json');
@@ -109,7 +127,13 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   });
   on('POST', '/api/cards/suggest', async ({ body }) => (await suggestCard(body || {}, { allowAI: !!body?.allow_ai, apiKey: apiKey(), fetchImpl })) || err(422, 'not enough on the page to make a card'));
   on('POST', '/api/concept/guess', ({ body }) => guessConcepts(db, body.text));
-  on('GET', '/api/ext/info', () => ({ app: 'MCAT Ascend', version: VERSION }));
+  on('GET', '/api/ext/info', () => ({ app: 'MCAT Ascend', version: VERSION, extension_dir: extDir }));
+  on('GET', '/api/components', () => ({ version: VERSION, extension_dir: extDir, extension_present: fs.existsSync(path.join(extDir, 'manifest.json')), last_update: componentUpdate }));
+  on('POST', '/api/ext/open-folder', () => {
+    if (!fs.existsSync(extDir)) err(404, 'extension folder not found');
+    spawn(process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open', [extDir], { detached: true, stdio: 'ignore' }).unref();
+    return { opened: extDir };
+  });
   on('GET', '/api/vault/search', ({ query }) => searchVault(db, query.get('q') || '', 10));
   on('POST', '/api/vault/reindex', () => indexVault(db, vaultDir));
   on('PUT', '/api/vault/path', ({ body }) => {
@@ -258,6 +282,24 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   const app = { server, db, token, dataDir, getVaultDir: () => vaultDir, get vaultDir() { return vaultDir; },
     startSync: opts => startAutoSync(opts), stopSync: () => { sync?.stop(); clearInterval(ankiTimer); } };
   return app;
+}
+
+/** Write the extension bundled in the exe to a fixed folder (app-owned: overwritten on every update). */
+function writeBundledExtension(dir) {
+  const files = JSON.parse(Buffer.from(sea.getAsset('extension-files.json')).toString());
+  const tmp = dir + '.new';
+  fs.rmSync(tmp, { recursive: true, force: true });
+  for (const rel of files) {
+    const out = path.join(tmp, rel);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, Buffer.from(sea.getAsset('extension/' + rel)));
+  }
+  try { fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir); }
+  catch { // Windows may hold the folder open while Chrome uses it: overwrite the files in place instead
+    for (const rel of files) { const out = path.join(dir, rel); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(path.join(tmp, rel), out); }
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  return { dir, files: files.length };
 }
 
 function readSeaVault() {

@@ -548,10 +548,7 @@ VIEWS.settings = async () => {
         h('td', {}, h('button', { class: 'ghost', onclick: async () => { if (confirm(`Delete ${r.provider} ${r.name}?`)) { await api('/resources/' + r.id, { method: 'DELETE' }); go('settings'); } } }, 'Delete'))))) : null),
     importCard(),
     trackerCard(),
-    h('div', { class: 'card c6' }, h('h2', {}, 'Browser extension'),
-      h('p', { class: 'muted', style: { marginTop: 0 } }, 'The Chrome extension adds Anki cards, logs questions, and opens the tutor from any MCAT site. Paste this key into the extension once to connect it.'),
-      h('div', { class: 'row' }, h('code', { class: 'snippet' }, TOKEN), h('button', { class: 'ghost', onclick: () => navigator.clipboard?.writeText(TOKEN).then(() => toast('Key copied')) }, 'Copy key')),
-      h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Install: download the extension zip from the latest GitHub release, unzip, open chrome://extensions, turn on Developer mode, click "Load unpacked" and pick the folder.')),
+    h('div', { class: 'card c6' }, h('h2', {}, 'Browser extension'), extensionInfo()),
     h('div', { class: 'card c6' }, h('h2', {}, 'Updates'), updateInfo()),
     h('div', { class: 'card c6' }, h('h2', {}, 'AI'), h('p', { class: 'muted' }, 'Key is stored locally in data/secrets.json (mode 600) or read from ANTHROPIC_API_KEY. It never leaves this machine except to call api.anthropic.com.'),
       keyIn, h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async () => { try { await api('/ai', { method: 'PUT', body: { anthropic: keyIn.value.trim() } }); toast('Saved'); go('settings'); } catch (e) { fail(e); } } }, 'Save key'),
@@ -565,15 +562,36 @@ VIEWS.settings = async () => {
         .map(([n, s, l]) => h('tr', {}, h('td', {}, n), h('td', { class: s.startsWith('Working') ? 'good' : s.startsWith('Early') ? 'warn' : 'muted' }, s), h('td', {}, l ? h('a', { href: l }, 'Open') : '')))))));
 };
 
+function extensionInfo() {
+  const box = h('div', {}, 'Loading…');
+  api('/components').then(c => box.replaceChildren(
+    h('p', { class: 'muted', style: { marginTop: 0 } }, 'The extension reads the MCAT page you are on, fills in your log and Anki cards, and opens the tutor. It ships inside this app, so updating the app updates the extension too.'),
+    h('ol', { style: { paddingLeft: '18px', margin: '6px 0' } },
+      h('li', {}, 'Open ', h('code', {}, 'chrome://extensions'), ' and turn on Developer mode.'),
+      h('li', {}, 'Click Load unpacked and choose this folder (once):'),
+    ),
+    h('div', { class: 'row' }, h('code', { class: 'snippet', style: { wordBreak: 'break-all' } }, c.extension_dir),
+      c.extension_present ? h('button', { class: 'ghost', onclick: () => api('/ext/open-folder', { method: 'POST' }).then(() => toast('Folder opened')).catch(fail) }, 'Open folder') : null),
+    !c.extension_present ? h('p', { class: 'warn', style: { fontSize: '12px' } }, 'The extension folder appears after the Windows app starts. In development, load the repo\'s extension folder.') : null,
+    h('p', { style: { margin: '10px 0 4px' } }, '3. Paste this key into the extension panel:'),
+    h('div', { class: 'row' }, h('code', { class: 'snippet' }, TOKEN), h('button', { class: 'ghost', onclick: () => navigator.clipboard?.writeText(TOKEN).then(() => toast('Key copied')) }, 'Copy key')),
+    h('p', { class: 'muted', style: { fontSize: '12px' } }, 'If you loaded the extension from a downloaded zip before, remove that copy and load this folder instead. Then updates reach it automatically.'),
+  )).catch(() => box.replaceChildren('Unavailable'));
+  return box;
+}
+
 function updateInfo() {
   const box = h('div', {}, 'Checking…');
+  const extra = h('div', {});
+  api('/components').then(c => { if (c.last_update?.updated_to) extra.replaceChildren(h('p', { class: 'muted', style: { fontSize: '12px' } },
+    `This version also updated: ${c.last_update.extension ? `the browser extension (${c.last_update.extension.files} files)` : 'nothing in the extension folder'}, ${c.last_update.vault_notes_added} new note${c.last_update.vault_notes_added === 1 ? '' : 's'} added to your vault (existing notes untouched).`)); }).catch(() => {});
   const draw = u => box.replaceChildren(h('div', {}, `Installed: v${u.version}${u.latest ? ` · Latest: ${u.latest}` : ''}`),
     h('div', { class: u.status === 'error' ? 'bad' : 'muted', style: { fontSize: '12px', margin: '4px 0 8px' } },
       { current: 'You are up to date.', ready: 'Update downloaded. Restart to use it.', downloading: 'Downloading update…', checking: 'Checking…', unsupported: 'Automatic updates run in the Windows app.', error: 'Update check failed: ' + u.error, idle: 'Checks automatically every time you open the app.' }[u.status] || u.status),
     h('div', { class: 'row' }, h('button', { onclick: async () => { box.firstChild.textContent = 'Checking…'; draw(await api('/update/check', { method: 'POST' }).then(r => ({ version: u.version, ...r })).catch(e => ({ ...u, status: 'error', error: e.message }))); } }, 'Check now'),
       u.status === 'ready' ? h('button', { class: 'primary', onclick: () => api('/restart', { method: 'POST' }).then(() => toast('Restarting…')) }, 'Restart now') : null));
   api('/update').then(draw).catch(() => box.replaceChildren('Unavailable'));
-  return box;
+  return h('div', {}, box, extra);
 }
 
 function trackerCard() {

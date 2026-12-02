@@ -27,10 +27,29 @@ async function api(path, opts = {}) {
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const setStatus = (cls, text) => { $('status').className = 'status ' + cls; $('status').querySelector('b').textContent = text; };
 
+// ---------- self-update: the app ships this extension; when the app is newer, reload from its folder ----------
+const cmpVer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+async function maybeSelfUpdate(info) {
+  const mine = chrome.runtime.getManifest().version;
+  const banner = $('extupdate');
+  if (!info?.version || cmpVer(info.version, mine) <= 0) { banner.hidden = true; return false; }
+  const { lastReloadFor } = await chrome.storage.local.get('lastReloadFor');
+  if (lastReloadFor !== info.version) {           // first time we see this app version: reload from disk
+    await chrome.storage.local.set({ lastReloadFor: info.version });
+    chrome.runtime.reload();
+    return true;
+  }
+  // already reloaded once and still older: Chrome is loading this extension from a different folder
+  banner.hidden = false;
+  $('extupdatepath').textContent = info.extension_dir || 'the MCAT Ascend Data\\extension folder';
+  return false;
+}
+
 // ---------- connection ----------
 async function connect() {
   try {
-    await api('/ext/info');
+    const info = await api('/ext/info');
+    if (await maybeSelfUpdate(info)) return;
     setStatus('ok', 'Connected');
     $('setup').hidden = true; $('ui').hidden = false;
     loadConcepts(); refreshAnki(); refreshToday(); scan(true);
@@ -259,6 +278,6 @@ chrome.tabs.onActivated.addListener(() => scan(true));
 chrome.tabs.onUpdated.addListener((_, info) => { if (info.status === 'complete') scan(true); });
 // keep up with single-page apps (qbanks change questions without reloading): cheap re-read while visible
 setInterval(() => { if (!$('ui').hidden && document.visibilityState === 'visible') scan(false); }, 2500);
-setInterval(() => { if (!$('ui').hidden) { refreshToday(); refreshAnki(); } }, 60000);
+setInterval(() => { if (!$('ui').hidden) { refreshToday(); refreshAnki(); api('/ext/info').then(maybeSelfUpdate).catch(() => {}); } }, 60000);
 
 chrome.storage.local.get('cfg').then(({ cfg: c }) => { if (c) { cfg = c; $('key').value = c.key; $('port').value = c.port; } connect(); });

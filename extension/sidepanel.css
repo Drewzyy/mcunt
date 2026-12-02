@@ -133,3 +133,5 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 input.auto, textarea.auto { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
 .autodot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; vertical-align: middle; margin-right: 3px; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
 .opt { font-style: normal; color: var(--faint); font-weight: 400; margin-left: 4px; }
+.extupdate { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--r-sm); font-size: 12px; background: color-mix(in srgb, var(--amber) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); }
+.extupdate code { font-size: 11px; word-break: break-all; }
