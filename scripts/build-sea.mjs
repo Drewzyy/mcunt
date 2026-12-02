@@ -44,5 +44,5 @@ const args = ['--yes', 'postject@1.0.0-alpha.6', exe, 'NODE_SEA_BLOB', 'dist/sea
 if (process.platform === 'darwin') args.push('--macho-segment-name', 'NODE_SEA');
 run(npx, args);
 if (!win) fs.chmodSync(exe, 0o755);
-if (process.platform === 'darwin') run('codesign', ['--sign', '-', exe]); // ad-hoc re-sign (required on Apple Silicon)
+if (process.platform === 'darwin') run('codesign', ['--force', '--sign', '-', '--entitlements', 'build/entitlements.mac.plist', exe]); // ad-hoc re-sign with JIT entitlements (V8 needs them on macOS)
 console.log('built', exe, (fs.statSync(exe).size / 1e6).toFixed(1) + ' MB');
