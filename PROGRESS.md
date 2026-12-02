@@ -166,3 +166,12 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - **Versions**: all components 0.9.0.
 - **Verified**: 102 unit tests (new: `arsenal.test.js`, `bulk.test.js`; fixture extended with synthetic resources/strats/links), 28 app e2e (arsenal card, unverified link not clickable, 10-day banner, Strategies note save, vault notes written), 13 extension e2e (synthetic UWorld-like table: preview, 5 rows imported, no question text anywhere in the DB, same page again adds 0, page without a table imports nothing). Parsed the user's real Command Center file read-only in a scratch DB: 17 resources, 16 strategy items, 7 links, AAMC expiry 2026-12-31 (critical on 2026-12-02), Captain Hook and Pankow links flagged unverified. Nothing from that file was committed.
 - **NOT verified**: that any link actually works (never fetched); the table reader against real UWorld / AAMC / Blueprint markup (only a synthetic table; their real column names and result icons may need a header or icon rule added); Tauri webview rendering of the new screens; derived progress against the user's real checkmarks (their progress paste was not available).
+
+## Session: Google Calendar planning (v0.10.0)
+### Built and tested (stubbed Claude + simulated calendar)
+- `calendarPlan.js` pure planner/diff; `gcal.js` courier + orchestrator + scheduler; migration 7; vault-sync of the mapping; `/api/gcal` routes; Settings → Google Calendar card (off by default, window, breaks, status, Run now, Remove MCAT Ascend events with confirm).
+- tests/gcal.test.js (21 tests): busy avoidance, breaks, rest days, FL/exam day, ✓ updates, rollover movement, deterministic keys, diff, never targets other calendars, exact CLI args per phase, tool-denied kill, create/no-op/update/delete/remove-all flows, two-device and lock behaviour.
+### Not verified
+- A real `claude -p` run against the real Google Calendar connector (none available in the build sandbox; no writes were made to any real calendar). First real run is the user's: enable the card and read the status line.
+### Next
+- Confirm the connector tool names with `claude -p` on a machine signed in with claude.ai; adjust `TOOL_PREFIX` in gcal.js if they differ.

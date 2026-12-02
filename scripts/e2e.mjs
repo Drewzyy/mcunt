@@ -256,6 +256,14 @@ try {
     assert.match(await page.locator('#import-data').innerText(), /Drag files[\s\S]*Anki \.apkg/);
     await page.screenshot({ path: `${shots}/10-settings-import.png`, fullPage: true });
   });
+  await step('settings: Google Calendar card is off by default, names the requirement, and Run now is disabled', async () => {
+    await page.goto(`${base}/#settings`); await page.waitForSelector('#g-enabled');
+    assert.equal(await page.locator('#g-enabled').isChecked(), false);
+    const card = await page.locator('.card:has(#g-enabled)').innerText();
+    assert.match(card, /claude\.ai → Settings → Connectors/); assert.match(card, /MCAT Ascend/); assert.match(card, /Never run/);
+    assert.equal(await page.locator('button:has-text("Run now")').isDisabled(), true);
+    await page.screenshot({ path: `${shots}/11-settings-gcal.png`, fullPage: true });
+  });
   await step('Anki screen explains why a sync failed (Anki not running) and keeps a Full resync button', async () => {
     await page.goto(`${base}/#anki`); await page.waitForSelector('button:has-text("Full resync")');
     await page.click('main button:has-text("Sync now")');
