@@ -9,11 +9,17 @@
   "app": {
     "withGlobalTauri": false,
     "windows": [],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "dmg", "deb"],
+    "targets": [
+      "nsis",
+      "dmg",
+      "deb"
+    ],
     "category": "Education",
     "shortDescription": "Local-first MCAT training system",
     "longDescription": "MCAT Ascend: adaptive MCAT training that runs entirely on your computer.",
@@ -24,10 +30,18 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": ["binaries/mcat-ascend-engine"],
+    "externalBin": [
+      "binaries/mcat-ascend-engine"
+    ],
     "windows": {
-      "nsis": { "installMode": "currentUser", "displayLanguageSelector": false }
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      }
     },
-    "macOS": { "minimumSystemVersion": "11.0" }
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    }
   }
 }
