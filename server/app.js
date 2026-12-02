@@ -121,10 +121,10 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     if (r.added) syncAnki(db, ankiClient).catch(() => {}); // refresh local stats right away
     return r;
   });
-  on('GET', '/api/update', () => ({ version: VERSION, packaged: IS_SEA, ...updateState }));
+  on('GET', '/api/update', () => ({ version: VERSION, packaged: IS_SEA, shell: process.env.ASCEND_SHELL || null, ...updateState }));
   on('POST', '/api/update/check', async () => runUpdate(true));
   on('POST', '/api/restart', () => {
-    if (!IS_SEA) err(400, 'restart is only available in the packaged app');
+    if (!IS_SEA || process.env.ASCEND_SHELL === 'tauri') err(400, 'restart is only available in the standalone app');
     setTimeout(() => { spawn(process.execPath, [], { detached: true, stdio: 'ignore', env: { ...process.env, ASCEND_RESTARTED: '1' } }).unref(); process.exit(0); }, 300);
     return { restarting: true };
   });
@@ -264,12 +264,14 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   let sync = null, ankiTimer = null;
   const updateState = { status: 'idle' };
   async function runUpdate(manual) {
-    if (!IS_SEA || !['win32', 'darwin'].includes(process.platform)) { Object.assign(updateState, { status: 'unsupported' }); return updateState; }
+    if (!(process.env.ASCEND_SHELL === 'tauri') && (!IS_SEA || !['win32', 'darwin'].includes(process.platform))) { Object.assign(updateState, { status: 'unsupported' }); return updateState; }
     try {
       Object.assign(updateState, { status: 'checking', error: null });
       const info = await checkForUpdate(VERSION, { fetchImpl: fetchImpl || fetch });
       Object.assign(updateState, { latest: info.latest, notes: info.notes, url: info.url });
       if (!info.newer) return Object.assign(updateState, { status: 'current' });
+      // Desktop app (Tauri): the engine lives inside a signed/read-only app bundle, so never swap it. Offer the release page instead.
+      if (process.env.ASCEND_SHELL === 'tauri') return Object.assign(updateState, { status: 'available' });
       Object.assign(updateState, { status: 'downloading' });
       const r = await stageUpdate(info, process.execPath, { fetchImpl: fetchImpl || fetch });
       return Object.assign(updateState, { status: r.applied ? 'ready' : 'current' });

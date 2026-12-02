@@ -5,3 +5,6 @@ node_modules/
 screenshots/
 dist/
 vault/MCAT Ascend Sync/
+desktop/src-tauri/target/
+desktop/src-tauri/binaries/
+desktop/src-tauri/gen/

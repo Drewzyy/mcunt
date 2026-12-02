@@ -15,6 +15,9 @@ app.server.on('error', e => {
   setTimeout(() => process.exit(1), 8000);
 });
 app.startSync();
+// Desktop shell: if the shell that launched this engine dies without stopping it, exit instead of holding the port and database.
+const parentPid = +process.env.ASCEND_PARENT_PID;
+if (parentPid) setInterval(() => { try { process.kill(parentPid, 0); } catch (e) { if (e.code === 'ESRCH') process.exit(0); } }, 3000);
 app.server.listen(port, '127.0.0.1', () => {
   console.log(`MCAT Ascend running at http://127.0.0.1:${port}`);
   console.log(`Data: ${app.dataDir}`);

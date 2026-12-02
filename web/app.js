@@ -601,9 +601,10 @@ function updateInfo() {
     `This version also updated: ${c.last_update.extension ? `the browser extension (${c.last_update.extension.files} files)` : 'nothing in the extension folder'}, ${c.last_update.vault_notes_added} new note${c.last_update.vault_notes_added === 1 ? '' : 's'} added to your vault (existing notes untouched).`)); }).catch(() => {});
   const draw = u => box.replaceChildren(h('div', {}, `Installed: v${u.version}${u.latest ? ` · Latest: ${u.latest}` : ''}`),
     h('div', { class: u.status === 'error' ? 'bad' : 'muted', style: { fontSize: '12px', margin: '4px 0 8px' } },
-      { current: 'You are up to date.', ready: 'Update downloaded. Restart to use it.', downloading: 'Downloading update…', checking: 'Checking…', unsupported: 'Automatic updates run in the Windows app.', error: 'Update check failed: ' + u.error, idle: 'Checks automatically every time you open the app.' }[u.status] || u.status),
+      { current: 'You are up to date.', ready: 'Update downloaded. Restart to use it.', available: `Update available: ${u.latest}. Download the new installer from the release page.`, downloading: 'Downloading update…', checking: 'Checking…', unsupported: 'Automatic updates run in the Windows app.', error: 'Update check failed: ' + u.error, idle: 'Checks automatically every time you open the app.' }[u.status] || u.status),
     h('div', { class: 'row' }, h('button', { onclick: async () => { box.firstChild.textContent = 'Checking…'; draw(await api('/update/check', { method: 'POST' }).then(r => ({ version: u.version, ...r })).catch(e => ({ ...u, status: 'error', error: e.message }))); } }, 'Check now'),
-      u.status === 'ready' ? h('button', { class: 'primary', onclick: () => api('/restart', { method: 'POST' }).then(() => toast('Restarting…')) }, 'Restart now') : null));
+      u.status === 'ready' ? h('button', { class: 'primary', onclick: () => api('/restart', { method: 'POST' }).then(() => toast('Restarting…')) }, 'Restart now') : null,
+      u.status === 'available' && u.url ? h('button', { class: 'primary', onclick: () => window.open(u.url, '_blank', 'noopener') }, 'Download') : null));
   api('/update').then(draw).catch(() => box.replaceChildren('Unavailable'));
   return h('div', {}, box, extra);
 }
@@ -735,6 +736,11 @@ async function watchUpdate() {
     if (u.status === 'ready') {
       document.body.append(h('div', { class: 'update-banner', role: 'status' }, `MCAT Ascend ${u.latest} is downloaded. Restart to use it.`,
         h('button', { class: 'primary', onclick: async () => { await api('/restart', { method: 'POST' }).catch(fail); toast('Restarting…'); setTimeout(() => location.reload(), 4000); } }, 'Restart now')));
+      return;
+    }
+    if (u.status === 'available' && u.url) {
+      document.body.append(h('div', { class: 'update-banner', role: 'status' }, `MCAT Ascend ${u.latest} is available.`,
+        h('button', { class: 'primary', onclick: () => window.open(u.url, '_blank', 'noopener') }, 'Download')));
       return;
     }
     if (!['checking', 'downloading', 'idle'].includes(u.status)) return;

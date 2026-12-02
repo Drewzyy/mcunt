@@ -86,3 +86,10 @@ test('portable home falls back to ~/Documents/MCAT Ascend on macOS translocated 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-'));
   assert.equal(portableHome(path.join(dir, 'MCAT-Ascend-macos'), 'darwin', '/Users/u'), path.join(dir, 'MCAT Ascend Data'));
 });
+
+test('the standalone updater never picks the desktop installer', () => {
+  const assets = [{ name: 'MCAT-Ascend-Setup.exe' }, { name: 'MCAT-Ascend.exe' }, { name: 'MCAT-Ascend.dmg' }, { name: 'MCAT-Ascend-macos' }];
+  assert.equal(pickAsset(assets, 'win32').name, 'MCAT-Ascend.exe');
+  assert.equal(pickAsset([assets[0]], 'win32'), undefined);
+  assert.equal(pickAsset(assets, 'darwin').name, 'MCAT-Ascend-macos');
+});

@@ -1,0 +1,20 @@
+[package]
+name = "mcat-ascend-desktop"
+version = "0.7.0"
+description = "MCAT Ascend desktop shell (Tauri 2) around the local Node engine"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

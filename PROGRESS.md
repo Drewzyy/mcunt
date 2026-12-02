@@ -125,3 +125,12 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Not verified on real macOS here: the macOS build, codesign, Gatekeeper flow and the macOS self-update were only checked by reading docs and via CI.
 - 0.6.2: CI fix. Streak days now computed in JS (not SQLite 'localtime', which ignores a runtime TZ on Windows; the timezone test failed there after 19:00 ET). Mac-only chmod assertion skipped on Windows.
 - 0.6.3: tried macos-latest after macos-14 job was cancelled with 'configuration macos-14-arm64-us-default is not supported'.
+
+## v0.7.0: native desktop app (Tauri 2 shell)
+- `desktop/`: Tauri 2 project (tauri 2.13, dialog 2.9, opener 2.7). Icon redrawn from the triangle logo as `desktop/icon.svg` → 1024px PNG (Playwright) → `cargo tauri icon` (ico/icns/png). `desktop/stage-sidecar.mjs` renames `dist/MCAT-Ascend[.exe|-macos]` to `src-tauri/binaries/mcat-ascend-engine-<triple>`.
+- `main.rs`: port pick, sidecar spawn (no console window on Windows), readiness wait, window "MCAT Ascend" 1280x820 (min 900x600), native error dialog on failure, external links to system browser, engine killed on exit. Data-folder rules in DECISIONS.md #12.
+- Engine: `ASCEND_SHELL=tauri` makes updates check-only (`available` + release URL; Settings and a top banner show Download); `/api/restart` refused in that mode; `ASCEND_PARENT_PID` watchdog. Standalone behavior unchanged.
+- Release workflow: `desktop-windows` (NSIS → MCAT-Ascend-Setup.exe) and `desktop-macos` (DMG → MCAT-Ascend.dmg) reuse the SEA artifacts, smoke-start the desktop binary, and feed the existing `release` job; release body recommends installers.
+- Verified locally (Linux): `cargo build` of src-tauri; ran the debug shell under Xvfb with the real SEA engine: engine spawned, served on 4317, the WebKitGTK window rendered the full dashboard (token, CSP, fonts OK), engine stopped when the shell was killed. New tests: desktop update mode, updater asset choice.
+- NOT verified here: Windows WebView2 / NSIS installer, macOS WKWebView / DMG / Gatekeeper, the system-browser handoff for external links, the error dialog, `CREATE_NO_WINDOW` behavior. These are only exercised by CI builds and smoke starts (which check the engine, not the window).
+- Not built: code signing/notarization, single-instance handling (a second launch shows the "already running" dialog), desktop auto-install of updates.

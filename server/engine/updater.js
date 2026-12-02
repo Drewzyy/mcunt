@@ -15,7 +15,8 @@ export function compareVersions(a, b) {
 
 /** Pick the release asset for a platform: Windows → *.exe, macOS → exactly "MCAT-Ascend-macos". */
 export function pickAsset(assets, platform = process.platform) {
-  if (platform === 'win32') return (assets || []).find(a => /\.exe$/i.test(a.name));
+  // exact name first: releases also carry the desktop installer (MCAT-Ascend-Setup.exe), which must never replace the standalone exe
+  if (platform === 'win32') return (assets || []).find(a => a.name === 'MCAT-Ascend.exe') || (assets || []).find(a => /\.exe$/i.test(a.name) && !/setup/i.test(a.name));
   if (platform === 'darwin') return (assets || []).find(a => a.name === 'MCAT-Ascend-macos');
   return undefined;
 }

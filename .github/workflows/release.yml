@@ -69,8 +69,89 @@ jobs:
             dist/MCAT-Ascend-macOS.zip
           if-no-files-found: error
 
+  desktop-windows:
+    needs: [windows]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Stage engine sidecar
+        run: node desktop/stage-sidecar.mjs
+      - name: Build NSIS installer
+        working-directory: desktop/src-tauri
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+      - name: Smoke test the desktop app (engine starts and serves)
+        shell: pwsh
+        run: |
+          $env:ASCEND_HOME = Join-Path $env:RUNNER_TEMP "ascend-home"; $env:ASCEND_NO_UPDATE = "1"
+          $p = Start-Process desktop\src-tauri\target\release\mcat-ascend-desktop.exe -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) { try { $r = Invoke-WebRequest http://127.0.0.1:4317/ -UseBasicParsing; if ($r.Content -match 'MCAT Ascend') { $ok = $true; break } } catch {}; Start-Sleep 1 }
+          Stop-Process $p.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep 2
+          if (-not $ok) { Get-Content (Join-Path $env:ASCEND_HOME engine.log) -ErrorAction SilentlyContinue; throw "desktop app did not start the engine" }
+      - name: Name the installer
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem desktop\src-tauri\target\release\bundle\nsis\*-setup.exe | Select-Object -First 1
+          Copy-Item $f.FullName MCAT-Ascend-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: MCAT-Ascend-Setup.exe
+          if-no-files-found: error
+
+  desktop-macos:
+    needs: [macos]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Stage engine sidecar
+        run: node desktop/stage-sidecar.mjs
+      - name: Build DMG
+        working-directory: desktop/src-tauri
+        run: npx --yes @tauri-apps/cli@2 build --bundles dmg
+      - name: Smoke test the desktop app (engine starts and serves)
+        run: |
+          export ASCEND_HOME="$RUNNER_TEMP/ascend-home" ASCEND_NO_UPDATE=1
+          desktop/src-tauri/target/release/mcat-ascend-desktop &
+          pid=$!
+          ok=0
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4317/ 2>/dev/null | grep -q "MCAT Ascend"; then ok=1; break; fi
+            sleep 1
+          done
+          kill $pid || true
+          [ "$ok" = 1 ] || { cat "$ASCEND_HOME/engine.log" || true; echo "desktop app did not start the engine"; exit 1; }
+      - name: Name the dmg
+        run: cp desktop/src-tauri/target/release/bundle/dmg/*.dmg MCAT-Ascend.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos
+          path: MCAT-Ascend.dmg
+          if-no-files-found: error
+
   release:
-    needs: [windows, macos]
+    needs: [windows, macos, desktop-windows, desktop-macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,22 +170,27 @@ jobs:
           name: MCAT Ascend ${{ steps.ver.outputs.v }}
           make_latest: true
           files: |
+            artifacts/MCAT-Ascend-Setup.exe
+            artifacts/MCAT-Ascend.dmg
             artifacts/MCAT-Ascend.exe
             artifacts/MCAT-Ascend-Chrome-Extension.zip
             artifacts/MCAT-Ascend-macos
             artifacts/MCAT-Ascend-macOS.zip
           body: |
-            Download **MCAT-Ascend.exe** below and double-click it. A console window opens and your browser goes to http://127.0.0.1:4317. Keep the window open while studying.
+            ## Install the desktop app (recommended)
 
-            - Portable: data is stored in a `MCAT Ascend Data` folder next to the exe. Put the exe on D: and everything stays on D:. To update, replace only the exe.
+            - **Windows:** download **MCAT-Ascend-Setup.exe** and run it. MCAT Ascend gets its own window, an app icon and a Start menu entry. No console, no browser tab. Windows SmartScreen will warn because the installer is not code-signed: More info, Run anyway.
+            - **macOS (Apple Silicon):** download **MCAT-Ascend.dmg**, drag MCAT Ascend to Applications. First launch: right-click the app, choose Open, then Open again (the app is not notarized, so Gatekeeper blocks a double-click).
+            - Data lives in your per-user app-data folder (Windows `%APPDATA%\MCAT Ascend`, macOS `~/Library/Application Support/MCAT Ascend`). If you used the standalone app before and its data folder is in a standard place, the desktop app reuses it.
+            - The desktop app checks for updates on launch and shows an **Update available: Download** banner that opens this page. Install the new installer over the old one; your data is untouched.
+            - Chrome extension: download the zip, unzip, chrome://extensions → Developer mode → Load unpacked (or load `extension` inside your data folder, which the app keeps current). Paste the key from Settings → Browser extension.
+
+            ## Standalone builds (still available)
+
+            Download **MCAT-Ascend.exe** and double-click it. A console window opens and your browser goes to http://127.0.0.1:4317. Keep the window open while studying. Close the desktop app before running the standalone one (both use port 4317).
+
+            - Portable: data is stored in a `MCAT Ascend Data` folder next to the exe. To update, replace only the exe.
             - Link your Obsidian vault: Obsidian screen, Vault location, paste the folder path.
-            - The app updates itself: every launch it checks here, downloads and verifies the new exe, and asks you to restart.
-            - Chrome extension: download the zip, unzip, chrome://extensions → Developer mode → Load unpacked. Paste the key from Settings → Browser extension.
-            - Windows SmartScreen will warn because the exe is not code-signed: More info, Run anyway.
+            - The standalone app updates itself: every launch it checks here, downloads and verifies the new exe, and asks you to restart.
 
-            **macOS (Apple Silicon)**
-            - Download **MCAT-Ascend-macOS.zip** and unzip it. Move **MCAT-Ascend-macos** anywhere (for example Documents/MCAT Ascend/).
-            - First launch: right-click the file, choose Open, then Open again (the app is unsigned, so Gatekeeper blocks a double-click). Terminal opens and your browser goes to http://127.0.0.1:4317.
-            - Data is kept in a `MCAT Ascend Data` folder next to the binary (or ~/Documents/MCAT Ascend if that folder is not writable).
-            - Open the Obsidian screen and point it at your synced vault folder.
-            - It updates itself the same way as Windows, using the raw **MCAT-Ascend-macos** file.
+            **macOS standalone (Apple Silicon):** download **MCAT-Ascend-macOS.zip**, unzip, move **MCAT-Ascend-macos** anywhere, right-click, Open, Open. Data is kept in a `MCAT Ascend Data` folder next to the binary (or ~/Documents/MCAT Ascend if that is not writable). It updates itself using the raw **MCAT-Ascend-macos** file.
