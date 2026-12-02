@@ -146,3 +146,16 @@ svg text { fill: var(--muted); font-size: 10px; }
 .task > .tag { align-self: start; margin-top: 2px; }
 a { color: var(--accent); } a:hover { color: color-mix(in srgb, var(--accent) 75%, var(--text)); }
 .update-banner { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--accent); box-shadow: var(--shadow); }
+
+/* drop-anywhere import overlay */
+.dropzone { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(4px); animation: dz-in .15s ease-out; }
+.dropzone[hidden] { display: none; }
+.dz-box { max-width: 520px; width: 100%; text-align: center; padding: 34px 40px; border: 3px dashed var(--accent); border-radius: 24px; background: var(--panel); box-shadow: var(--shadow); animation: dz-pulse 1.4s ease-in-out infinite; }
+.dz-box h2 { font-family: var(--font-display); font-size: 28px; margin: 4px 0 10px; color: var(--accent); }
+.dz-box ul { list-style: none; padding: 0; margin: 0 0 12px; text-align: left; display: inline-block; }
+.dz-box li { padding: 3px 0; }
+.dz-arrow { font-size: 44px; line-height: 1; color: var(--accent); animation: dz-bob 1s ease-in-out infinite; }
+@keyframes dz-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dz-pulse { 50% { transform: scale(1.015); border-color: var(--accent-soft); } }
+@keyframes dz-bob { 50% { transform: translateY(6px); } }

@@ -27,7 +27,8 @@ const step = async (name, fn) => { await fn(); passed++; console.log('ok -', nam
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // 415 (unsupported file) and 502 (Anki not running) are deliberate in the import/diagnostic steps; Chromium logs every non-2xx fetch.
+  page.on('console', m => { if (m.type() === 'error' && !/status of (415|502)\b/.test(m.text())) errors.push(m.text()); });
 
   await step('API rejects missing token and foreign Host', async () => {
     assert.equal((await fetch(base + '/api/profile')).status, 401);
@@ -171,6 +172,64 @@ try {
     await page.waitForSelector('.msg:has-text("Claude Code is not installed")');
     await page.waitForSelector('.meta button:has-text("Enzyme Inhibition")');
     await page.screenshot({ path: `${shots}/05-tutor.png` });
+  });
+
+  // ---- drop-anywhere import ----
+  const fixture = n => fs.readFileSync(path.resolve('tests/fixtures', n)).toString('base64');
+  const dropFiles = async (files, type = 'drop') => {
+    const dt = await page.evaluateHandle(({ files }) => { const d = new DataTransfer(); for (const [name, b64] of files) d.items.add(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], name)); return d; }, { files });
+    await page.dispatchEvent('body', type, { dataTransfer: dt });
+    return dt;
+  };
+  await step('dragging a file over the window shows the overlay (and nothing for plain text drags); leaving hides it', async () => {
+    await page.goto(`${base}/#anki`); await page.waitForSelector('main h1:has-text("Anki")');
+    assert.equal(await page.locator('#dropzone').isVisible(), false);
+    const dt = await dropFiles([['export.txt', fixture('anki-export.txt')]], 'dragenter');
+    await page.dispatchEvent('body', 'dragover', { dataTransfer: dt });
+    await page.waitForSelector('#dropzone:not([hidden])');
+    assert.match(await page.locator('#dropzone').innerText(), /Drop to import[\s\S]*Command Center[\s\S]*Q Tracker[\s\S]*Anki \.apkg[\s\S]*text export/);
+    await page.waitForTimeout(350); await page.screenshot({ path: `${shots}/08-drop-overlay.png` });
+    await page.dispatchEvent('body', 'dragleave', { dataTransfer: dt });
+    await page.waitForSelector('#dropzone', { state: 'hidden' });
+    const text = await page.evaluateHandle(() => { const d = new DataTransfer(); d.setData('text/plain', 'just text'); return d; });
+    await page.dispatchEvent('body', 'dragenter', { dataTransfer: text });
+    assert.equal(await page.locator('#dropzone').isVisible(), false, 'text drags are ignored');
+  });
+  await step('dropping four files at once imports each by content; the Anki screen refreshes behind the result card', async () => {
+    assert.equal(await page.locator('main :text("Total cards")').locator('xpath=following-sibling::*').first().innerText(), '0');
+    await dropFiles([['my-plan.html', fixture('command-center.html')], ['tracker.xlsx', fixture('q-tracker.xlsx')], ['deck.apkg', fixture('anki-old.apkg')], ['cards.txt', fixture('anki-export.txt')]]);
+    await page.waitForSelector('.modal h2:has-text("Import complete")', { timeout: 20000 });
+    assert.equal(await page.locator('#dropzone').isVisible(), false);
+    const kinds = await page.locator('.import-result').evaluateAll(n => n.map(e => e.dataset.kind));
+    assert.deepEqual(kinds.sort(), ['anki_package', 'anki_text', 'plan', 'tracker']);
+    const txt = await page.locator('.modal').innerText();
+    assert.match(txt, /4 cards from 3 notes/); assert.match(txt, /5 reviews added/); assert.match(txt, /3 new cards/); assert.match(txt, /graded questions read/); assert.match(txt, /plan items/);
+    await page.screenshot({ path: `${shots}/09-import-result.png` });
+    await page.keyboard.press('Escape'); await page.click('.modal button:has-text("Close")').catch(() => {});
+    await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('Total cards'));
+    await page.waitForFunction(() => /Total cards\s*\n?\s*7/.test(document.querySelector('main').innerText));
+  });
+  await step('dropping something unsupported is refused with what it looks like; re-dropping imports nothing twice', async () => {
+    await dropFiles([['notes.pdf', Buffer.from('%PDF-1.7 fake').toString('base64')]]);
+    await page.waitForSelector('.modal h2:has-text("Nothing was imported")');
+    assert.match(await page.locator('.modal [role=alert]').innerText(), /PDF document[\s\S]*Command Center/);
+    await page.click('.modal button:has-text("Close")');
+    await dropFiles([['deck.apkg', fixture('anki-old.apkg')]]);
+    await page.waitForSelector('.modal h2:has-text("Import complete")');
+    assert.match(await page.locator('.modal').innerText(), /0 reviews added, 5 already stored/);
+    await page.click('.modal button:has-text("Close")');
+    await page.goto(`${base}/#settings`); await page.waitForSelector('#import-data');
+    assert.match(await page.locator('#import-data').innerText(), /Drag files[\s\S]*Anki \.apkg/);
+    await page.screenshot({ path: `${shots}/10-settings-import.png`, fullPage: true });
+  });
+  await step('Anki screen explains why a sync failed (Anki not running) and keeps a Full resync button', async () => {
+    await page.goto(`${base}/#anki`); await page.waitForSelector('button:has-text("Full resync")');
+    await page.click('main button:has-text("Sync now")');
+    await page.waitForSelector('.modal h2:has-text("Anki is not running")', { timeout: 15000 });
+    assert.match(await page.locator('.modal').innerText(), /AnkiConnect[\s\S]*2055492159/);
+    await page.click('.modal button:has-text("Close")');
+    await page.waitForSelector('[role=alert]:has-text("Anki is not running")');
+    await page.screenshot({ path: `${shots}/11-anki-diagnostic.png`, fullPage: true });
   });
 
   await step('mobile layout has no horizontal scroll', async () => {

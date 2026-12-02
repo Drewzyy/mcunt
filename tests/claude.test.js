@@ -141,3 +141,70 @@ test('status: --version then a tiny call; cached; not installed reported', async
   const s2 = await createClaude({ spawnImpl: out.spawnImpl }).status();
   assert.equal(s2.installed, true); assert.equal(s2.signed_in, false);
 });
+
+// ---- Windows: locating the CLI and the npm .cmd shim ----
+import { resolveClaude, buildShellArgs } from '../server/engine/claude.js';
+
+test('resolveClaude (win32): native claude.exe in ~/.local/bin wins, then PATH exe, then npm .cmd shim (shell), else plain name', () => {
+  const env = { USERPROFILE: 'C:\\Users\\Ann', PATH: 'C:\\Windows;C:\\Tools', APPDATA: 'C:\\Users\\Ann\\AppData\\Roaming' };
+  const has = set => p => set.includes(p);
+  assert.deepEqual(resolveClaude({ env, platform: 'win32', exists: has(['C:\\Users\\Ann\\.local\\bin\\claude.exe', 'C:\\Tools\\claude.cmd']) }),
+    { bin: 'C:\\Users\\Ann\\.local\\bin\\claude.exe', shell: false, kind: 'native' });
+  assert.equal(resolveClaude({ env, platform: 'win32', exists: has(['C:\\Tools\\claude.exe']) }).bin, 'C:\\Tools\\claude.exe');
+  const shim = resolveClaude({ env, platform: 'win32', exists: has(['C:\\Users\\Ann\\AppData\\Roaming\\npm\\claude.cmd']) });
+  assert.deepEqual(shim, { bin: 'C:\\Users\\Ann\\AppData\\Roaming\\npm\\claude.cmd', shell: true, kind: 'npm-shim' });
+  assert.deepEqual(resolveClaude({ env, platform: 'win32', exists: () => false }), { bin: 'claude', shell: false, kind: 'path' });
+  assert.deepEqual(resolveClaude({ env: {}, platform: 'linux' }), { bin: 'claude', shell: false, kind: 'path' });
+});
+
+test('resolveClaude: ASCEND_CLAUDE_BIN overrides everything; a .cmd override on Windows runs through the shell', () => {
+  assert.deepEqual(resolveClaude({ env: { ASCEND_CLAUDE_BIN: 'D:\\x\\claude.exe', USERPROFILE: 'C:\\u' }, platform: 'win32', exists: () => true }), { bin: 'D:\\x\\claude.exe', shell: false, kind: 'override' });
+  assert.equal(resolveClaude({ env: { ASCEND_CLAUDE_BIN: 'D:\\x\\claude.cmd' }, platform: 'win32' }).shell, true);
+  assert.equal(resolveClaude({ env: { ASCEND_CLAUDE_BIN: '/opt/claude.cmd' }, platform: 'linux' }).shell, false);
+});
+
+test('shell mode (.cmd shim): constant args only, quoted paths, system prompt and MCP config in files, prompt on stdin', async () => {
+  const secret = 'USER TEXT & calc.exe | "quoted" %PATH%';
+  const { spawnImpl, calls } = fakeSpawn((child) => emit(child, SAMPLE));
+  const bin = 'C:\\Users\\Ann Lee\\AppData\\Roaming\\npm\\claude.cmd';
+  await runClaude({ model: 'haiku', system: 'SYSTEM "RULES" & more', prompt: secret, spawnImpl, bin, shell: true, platform: 'linux' });
+  const c = calls[0];
+  assert.equal(c.opts.shell, true);
+  assert.equal(c.bin, `"${bin}"`);                       // path with a space is quoted as one token
+  const joined = c.args.join(' ');
+  assert.ok(!joined.includes('calc') && !joined.includes('USER TEXT') && !joined.includes('SYSTEM'), 'no free text on the command line');
+  assert.ok(!c.args.some(a => /[&|<>^]/.test(a.replace(/^"[^"]*"$/, ''))), 'no unquoted cmd metacharacters');
+  assert.equal(c.stdin, secret);
+  const sysArg = c.args[c.args.indexOf('--system-prompt-file') + 1], mcpArg = c.args[c.args.indexOf('--mcp-config') + 1];
+  assert.match(sysArg, /^".*system\.txt"$/); assert.match(mcpArg, /^".*mcp\.json"$/);
+  assert.ok(c.args.includes('--tools') && c.args[c.args.indexOf('--tools') + 1] === '""', 'tools still disabled');
+  assert.ok(!c.args.includes('--system-prompt'));
+});
+
+test('shell mode: temp arg files hold the system prompt and are removed afterwards; unsafe model/paths are refused', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shellargs-'));
+  const args = buildShellArgs({ model: 'haiku', system: 'SYS "x" & y', dir });
+  assert.equal(fs.readFileSync(path.join(dir, 'system.txt'), 'utf8'), 'SYS "x" & y');
+  assert.equal(fs.readFileSync(path.join(dir, 'mcp.json'), 'utf8'), '{"mcpServers":{}}');
+  assert.ok(args.every(a => !a.includes('SYS')));
+  assert.throws(() => buildShellArgs({ model: 'haiku & calc', dir }), /not allowed/);
+  fs.rmSync(dir, { recursive: true });
+
+  const seen = []; const { spawnImpl } = fakeSpawn((child, call) => { seen.push(call.args.map(a => a.replace(/^"|"$/g, '')).filter(a => a.endsWith('system.txt'))); emit(child, SAMPLE); });
+  await runClaude({ system: 'S', prompt: 'p', spawnImpl, bin: 'C:\\n\\claude.cmd', shell: true, platform: 'linux' });
+  await new Promise(r => setImmediate(r));
+  assert.ok(seen[0].length === 1 && !fs.existsSync(seen[0][0]), 'temp args removed after the process closes');
+  await assert.rejects(runClaude({ prompt: 'p', spawnImpl, bin: 'C:\\100%\\claude.cmd', shell: true }), e => e.code === 'claude_error' && /cmd\.exe/.test(e.message));
+});
+
+test('createClaude on Windows with only an npm shim: status probes through the shell', async () => {
+  const { spawnImpl, calls } = fakeSpawn((child, call) => call.args[0] === '--version' ? emit(child, '2.1.0 (Claude Code)\n') : emit(child, SAMPLE));
+  const env = { PATH: 'C:\\n', USERPROFILE: 'C:\\u' };
+  const orig = resolveClaude({ env: { ASCEND_CLAUDE_BIN: 'C:\\n\\claude.cmd' }, platform: 'win32' });
+  assert.equal(orig.shell, true);
+  const cl = createClaude({ env: { ...env, ASCEND_CLAUDE_BIN: 'C:\\n\\claude.cmd' }, platform: 'win32', spawnImpl });
+  const st = await cl.status();
+  assert.equal(st.installed, true); assert.equal(st.signed_in, true);
+  assert.ok(calls.every(c => c.opts.shell === true));
+  assert.equal(calls[0].bin, '"C:\\n\\claude.cmd"');
+});

@@ -1,0 +1,144 @@
+import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { openDb, getMeta } from '../server/db.js';
+import { seedCurriculum } from '../server/engine/curriculum.js';
+import { AnkiClient, AnkiError, syncAnki, ankiSummary, classifyAnkiError } from '../server/engine/anki.js';
+import { createApp } from '../server/app.js';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anki-test-'));
+const fresh = () => { const db = openDb(':memory:'); seedCurriculum(db); return db; };
+const card = (id, extra = {}) => ({ cardId: id, note: id * 10, deckName: 'MCAT::Bio', modelName: 'Basic', tags: [], question: `Q${id}`, answer: `A${id}`, lapses: 0, reps: 1, interval: 5, due: 1, type: 2, queue: 2, ...extra });
+
+/** AnkiConnect double with a mutable collection. `legacy: true` has no cardReviews/deckNames (older add-on). */
+function fakeAnki({ legacy = false } = {}) {
+  const st = { cards: [card(1), card(2)], revs: [[1000, 1, 0, 3, 5, 1, 2500, 8000, 1], [2000, 2, 0, 1, 1, 4, 2300, 9000, 1]], calls: [] };
+  const fetchImpl = async (url, opts) => {
+    const { action, params } = JSON.parse(opts.body); st.calls.push({ action, params });
+    const out = r => ({ ok: true, status: 200, json: async () => ({ result: r, error: null }) });
+    const unsupported = { ok: true, status: 200, json: async () => ({ result: null, error: 'unsupported action' }) };
+    switch (action) {
+      case 'version': return out(6);
+      case 'findCards': return out(/rated:|edited:|added:/.test(params.query) ? st.changed || [] : params.query.includes('is:due') ? [1] : st.cards.map(c => c.cardId));
+      case 'cardsInfo': return out(params.cards.map(id => st.cards.find(c => c.cardId === id) || {}));
+      case 'getReviewsOfCards': return out(Object.fromEntries(params.cards.map(id => [id, st.revs.filter(r => r[1] === id).map(r => ({ id: r[0], ease: r[3], ivl: r[4], lastIvl: r[5], factor: r[6], time: r[7], type: r[8] }))])));
+      case 'deckNames': return legacy ? unsupported : out(['MCAT::Bio']);
+      case 'cardReviews': return legacy ? unsupported : out(st.revs.filter(r => r[0] > params.startID));
+      default: return unsupported;
+    }
+  };
+  return { st, client: new AnkiClient('http://x', fetchImpl) };
+}
+const names = st => st.calls.map(c => c.action);
+
+test('first sync is full; the next one fetches only new reviews and only changed cards', async () => {
+  const db = fresh(), { st, client } = fakeAnki();
+  const s1 = await syncAnki(db, client);
+  assert.equal(s1.mode, 'full'); assert.equal(s1.new_reviews, 2); assert.equal(s1.cards, 2);
+  assert.ok(names(st).includes('getReviewsOfCards'));
+  st.calls.length = 0;
+  // a new review of card 2 happens; card 1 untouched
+  st.revs.push([3000, 2, 0, 3, 6, 4, 2300, 7000, 1]); st.cards[1] = card(2, { reps: 2, interval: 6 }); st.changed = [2];
+  const s2 = await syncAnki(db, client);
+  assert.equal(s2.mode, 'incremental'); assert.equal(s2.new_reviews, 1); assert.equal(s2.changed_cards, 1);
+  const info = st.calls.filter(c => c.action === 'cardsInfo');
+  assert.equal(info.length, 1); assert.deepEqual(info[0].params.cards, [2], 'cardsInfo only for the changed card');
+  assert.ok(!names(st).includes('getReviewsOfCards'), 'no per-card history re-read');
+  const cr = st.calls.find(c => c.action === 'cardReviews'); assert.equal(cr.params.startID, 2000, 'startID is the newest review already stored');
+  assert.equal(db.prepare('SELECT reps FROM flashcard WHERE anki_card_id=2').get().reps, 2);
+  assert.equal(db.prepare('SELECT count(*) n FROM flashcard_review').get().n, 3);
+  // nothing new: nothing written, still incremental
+  st.calls.length = 0; st.changed = [];
+  const s3 = await syncAnki(db, client);
+  assert.equal(s3.mode, 'incremental'); assert.equal(s3.new_reviews, 0); assert.ok(!names(st).includes('cardsInfo'));
+});
+
+test('a review on a card whose note was not edited still refreshes that card (counters)', async () => {
+  const db = fresh(), { st, client } = fakeAnki();
+  await syncAnki(db, client); st.calls.length = 0;
+  st.revs.push([5000, 1, 0, 1, 1, 5, 2100, 6000, 1]); st.cards[0] = card(1, { lapses: 1, reps: 2 }); st.changed = [];
+  const s = await syncAnki(db, client);
+  assert.equal(s.new_reviews, 1); assert.equal(db.prepare('SELECT lapses FROM flashcard WHERE anki_card_id=1').get().lapses, 1);
+});
+
+test('full resync re-reads everything on demand; legacy AnkiConnect falls back to rated:N cards', async () => {
+  const db = fresh(), { st, client } = fakeAnki({ legacy: true });
+  await syncAnki(db, client);
+  st.calls.length = 0; st.revs.push([4000, 1, 0, 3, 8, 5, 2500, 5000, 1]); st.cards[0] = card(1, { reps: 2 }); st.changed = [1];
+  const s = await syncAnki(db, client);
+  assert.equal(s.mode, 'incremental'); assert.equal(s.via, 'rated'); assert.equal(s.new_reviews, 1);
+  assert.deepEqual(st.calls.find(c => c.action === 'getReviewsOfCards').params.cards, [1]);
+  assert.match(st.calls.find(c => c.action === 'findCards').params.query, /rated:\d+ OR edited:\d+ OR added:\d+/);
+  st.calls.length = 0;
+  const f = await syncAnki(db, client, { full: true });
+  assert.equal(f.mode, 'full'); assert.equal(f.changed_cards, 2); assert.equal(f.new_reviews, 0);
+  assert.deepEqual(st.calls.find(c => c.action === 'cardsInfo').params.cards.sort(), [1, 2]);
+});
+
+test('a long gap or a different query goes back to a full sync', async () => {
+  const db = fresh(), { client } = fakeAnki();
+  await syncAnki(db, client, { now: new Date('2026-01-01T00:00:00Z') });
+  assert.equal((await syncAnki(db, client, { now: new Date('2026-01-02T00:00:00Z') })).mode, 'incremental');
+  assert.equal((await syncAnki(db, client, { now: new Date('2026-12-01T00:00:00Z') })).mode, 'full');
+  assert.equal((await syncAnki(db, client, { query: 'deck:MCAT', now: new Date('2026-12-01T01:00:00Z') })).mode, 'full');
+});
+
+test('the cursor is what AnkiConnect delivered, not rows that came from a file import', async () => {
+  const db = fresh(), { st, client } = fakeAnki();
+  await syncAnki(db, client);
+  db.prepare('INSERT INTO flashcard_review(anki_review_id,anki_card_id,reviewed_at,ease) VALUES (99999999,1,?,3)').run(new Date().toISOString());
+  st.calls.length = 0; await syncAnki(db, client);
+  assert.equal(st.calls.find(c => c.action === 'cardReviews').params.startID, 2000);
+});
+
+const failing = (make) => new AnkiClient('http://127.0.0.1:8765', async () => { throw make(); });
+test('diagnostics: connection refused, 403, API key, timeout are told apart, recorded, and shown with a hint', async () => {
+  const refused = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:8765'), { code: 'ECONNREFUSED' }) });
+  let e = await failing(() => refused).call('version').catch(x => x);
+  assert.ok(e instanceof AnkiError); assert.equal(e.kind, 'not_running'); assert.match(e.hint, /not running|not installed/); assert.match(e.hint, /2055492159/);
+
+  const c403 = new AnkiClient('http://x', async () => ({ ok: false, status: 403, json: async () => ({}) }));
+  e = await c403.call('version').catch(x => x);
+  assert.equal(e.kind, 'blocked'); assert.match(e.hint, /webCorsOriginList/);
+
+  const cKey = new AnkiClient('http://x', async () => ({ ok: true, status: 200, json: async () => ({ result: null, error: 'valid api key must be provided' }) }));
+  assert.equal((await cKey.call('version').catch(x => x)).kind, 'api_key');
+
+  const to = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+  e = await failing(() => to).call('version').catch(x => x);
+  assert.equal(e.kind, 'timeout'); assert.ok(e.hint.includes('defaults write net.ankiweb.dtop NSAppSleepDisabled -bool true'));
+  assert.equal(classifyAnkiError(new Error('weird')).kind, 'other');
+
+  const db = fresh();
+  await assert.rejects(syncAnki(db, failing(() => refused)), x => x.kind === 'not_running');
+  const sum = ankiSummary(db);
+  assert.equal(sum.sync.error.kind, 'not_running'); assert.equal(sum.connected, false);
+  // a later success clears it
+  const { client } = fakeAnki(); await syncAnki(db, client);
+  assert.equal(ankiSummary(db).sync.error, null); assert.equal(ankiSummary(db).connected, true);
+});
+
+test('AnkiClient passes a timeout signal', async () => {
+  let sig; const c = new AnkiClient('http://x', async (u, o) => { sig = o.signal; return { ok: true, status: 200, json: async () => ({ result: 6, error: null }) }; }, { timeoutMs: 5 });
+  await c.call('version'); assert.ok(sig instanceof AbortSignal);
+});
+
+test('HTTP: /api/anki/sync passes full, and errors carry kind + hint with a useful status', async () => {
+  const { client, st } = fakeAnki();
+  const app = createApp({ dataDir: tmp(), dbFile: ':memory:', vaultDir: tmp(), anki: client, claude: { run: async () => { throw new Error('x'); }, status: async () => ({}) } });
+  await new Promise(r => app.server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  const post = (body) => fetch(base + '/api/anki/sync', { method: 'POST', headers: { 'x-ascend-token': app.token, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await (await post({})).json()).mode, 'full');
+    assert.equal((await (await post({})).json()).mode, 'incremental');
+    assert.equal((await (await post({ full: true })).json()).mode, 'full');
+    const bad = createApp({ dataDir: tmp(), dbFile: ':memory:', vaultDir: tmp(), anki: new AnkiClient('http://x', async () => ({ ok: false, status: 403, json: async () => ({}) })), claude: { run: async () => {}, status: async () => ({}) } });
+    await new Promise(r => bad.server.listen(0, '127.0.0.1', r));
+    const r = await fetch(`http://127.0.0.1:${bad.server.address().port}/api/anki/sync`, { method: 'POST', headers: { 'x-ascend-token': bad.token, 'content-type': 'application/json' }, body: '{}' });
+    const j = await r.json(); assert.equal(r.status, 502); assert.equal(j.kind, 'blocked'); assert.ok(j.hint);
+    bad.server.close();
+  } finally { app.server.close(); }
+});

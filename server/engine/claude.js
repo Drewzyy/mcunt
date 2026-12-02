@@ -32,16 +32,46 @@ export function buildArgs({ model = MODELS.fast, system, stream = true } = {}) {
   return args;
 }
 
-export function claudeBin(env = process.env, platform = process.platform) {
-  if (env.ASCEND_CLAUDE_BIN) return env.ASCEND_CLAUDE_BIN;
-  if (platform === 'win32') {
-    // Spawned without a shell, so a .cmd shim cannot run; the native installer ships claude.exe.
-    for (const dir of (env.PATH || env.Path || '').split(path.delimiter).filter(Boolean)) {
-      const p = path.join(dir, 'claude.exe');
-      try { if (fs.statSync(p).isFile()) return p; } catch {}
-    }
-  }
-  return 'claude';
+// ---- Locating the CLI ----
+// macOS/Linux: `claude` on PATH. Windows: the native installer's claude.exe (spawned directly, no shell). Only when the CLI was
+// installed through npm (a `claude.cmd` shim, which Windows cannot execute without cmd.exe) do we use a shell, and then only
+// with constant arguments (see buildShellArgs): nothing derived from user input ever reaches the command line.
+const isFile = p => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+
+/** `{ bin, shell, kind }`. Injectable env/platform/exists so Windows behavior is testable anywhere. */
+export function resolveClaude({ env = process.env, platform = process.platform, exists = isFile } = {}) {
+  const win = platform === 'win32', P = win ? path.win32 : path;
+  const shellFor = bin => win && /\.(cmd|bat)$/i.test(bin);
+  if (env.ASCEND_CLAUDE_BIN) return { bin: env.ASCEND_CLAUDE_BIN, shell: shellFor(env.ASCEND_CLAUDE_BIN), kind: 'override' };
+  if (!win) return { bin: 'claude', shell: false, kind: 'path' };
+  const dirs = (env.PATH || env.Path || '').split(';').filter(Boolean);
+  const native = [env.USERPROFILE && P.join(env.USERPROFILE, '.local', 'bin', 'claude.exe'), ...dirs.map(d => P.join(d, 'claude.exe'))].filter(Boolean);
+  for (const p of native) if (exists(p)) return { bin: p, shell: false, kind: 'native' };
+  const shims = [...dirs.map(d => P.join(d, 'claude.cmd')), env.APPDATA && P.join(env.APPDATA, 'npm', 'claude.cmd')].filter(Boolean);
+  for (const p of shims) if (exists(p)) return { bin: p, shell: true, kind: 'npm-shim' };
+  return { bin: 'claude', shell: false, kind: 'path' };
+}
+export const claudeBin = (env, platform) => resolveClaude({ env, platform }).bin;
+
+const SHELL_UNSAFE = /["%!\r\n\0]/;
+const shellQuote = (s, what) => {
+  if (SHELL_UNSAFE.test(s)) throw Object.assign(new Error(`cannot run Claude through the Windows shell: ${what} contains a character that cmd.exe would interpret. Install the native Claude Code (claude.exe) or set ASCEND_CLAUDE_BIN.`), { code: 'claude_error' });
+  return `"${s}"`;
+};
+
+/**
+ * Arguments for a shell-run `.cmd` shim. Everything is a constant flag, a model alias that passes a strict pattern, or a path we
+ * created ourselves; the system prompt and MCP config go through files (`--system-prompt-file`, `--mcp-config <file>`) so no
+ * free text and no JSON (quotes) ever sits on a cmd.exe command line. The prompt stays on stdin.
+ */
+export function buildShellArgs({ model = MODELS.fast, system, stream = true, dir } = {}) {
+  if (!/^[A-Za-z0-9._\[\]-]{1,64}$/.test(model)) throw Object.assign(new Error(`model alias not allowed through the Windows shell: ${model}`), { code: 'claude_error' });
+  const file = (name, text) => { const f = path.join(dir, name); fs.writeFileSync(f, text); return shellQuote(f, 'the temp path'); };
+  const args = ['-p', '--model', model];
+  if (stream) args.push('--output-format', 'stream-json', '--verbose', '--include-partial-messages'); else args.push('--output-format', 'json');
+  args.push('--tools', '""', '--strict-mcp-config', '--mcp-config', file('mcp.json', '{"mcpServers":{}}'), '--disable-slash-commands', '--setting-sources', '""', '--no-session-persistence');
+  if (system) args.push('--system-prompt-file', file('system.txt', system));
+  return args;
 }
 
 /** Environment for the child: ours minus anything that would switch it to API-key billing. */
@@ -66,16 +96,23 @@ const aiError = (code, message, extra = {}) => Object.assign(new Error(message),
  * Resolves {text, model, usage, firstTokenMs}. Rejects with err.code in
  * 'not_installed' | 'not_signed_in' | 'timeout' | 'aborted' | 'claude_error'.
  */
-export function runClaude({ model = MODELS.fast, system, prompt, onText, signal, timeoutMs = 180_000, bin = claudeBin(), spawnImpl = spawn, env = childEnv(), cwd } = {}) {
+export function runClaude({ model = MODELS.fast, system, prompt, onText, signal, timeoutMs = 180_000, bin, shell, platform = process.platform, spawnImpl = spawn, env = childEnv(), cwd } = {}) {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(aiError('aborted', 'cancelled'));
     let child;
-    try { child = spawnImpl(bin, buildArgs({ model, system }), { cwd: cwd || workDir(), env, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); }
-    catch (e) { return reject(e.code === 'ENOENT' ? aiError('not_installed', 'Claude Code is not installed') : aiError('claude_error', e.message)); }
+    const r = bin == null ? resolveClaude() : { bin, shell: !!shell };
+    try {
+      if (r.shell) { // npm .cmd shim on Windows: constant args only, free text goes through files (see buildShellArgs)
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ascend-claude-args-'));
+        try { child = spawnImpl(shellQuote(r.bin, 'the claude path'), buildShellArgs({ model, system, dir }), { cwd: cwd || workDir(), env, shell: true, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); }
+        catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
+        child.once?.('close', () => fs.rmSync(dir, { recursive: true, force: true }));
+      } else child = spawnImpl(r.bin, buildArgs({ model, system }), { cwd: cwd || workDir(), env, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (e) { return reject(e.code === 'ENOENT' ? aiError('not_installed', 'Claude Code is not installed') : aiError('claude_error', e.message)); }
     const t0 = Date.now();
     let text = '', firstTokenMs = null, usage = {}, resolvedModel = null, resultLine = null, buf = '', stderr = '', settled = false;
     const finish = (fn, v) => { if (settled) return; settled = true; clearTimeout(timer); signal?.removeEventListener?.('abort', onAbort); fn(v); };
-    const kill = () => { try { child.kill('SIGKILL'); } catch {} };
+    const kill = () => { try { if (r.shell && platform === 'win32' && child.pid) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); else child.kill('SIGKILL'); } catch {} };
     const timer = setTimeout(() => { kill(); finish(reject, aiError('timeout', `Claude did not answer within ${Math.round(timeoutMs / 1000)} s`)); }, timeoutMs);
     const onAbort = () => { kill(); finish(reject, aiError('aborted', 'cancelled')); };
     signal?.addEventListener?.('abort', onAbort, { once: true });
@@ -123,15 +160,17 @@ export const runClaudeText = opts => runClaude(opts).then(r => r.text);
  * Availability: `claude --version` (installed) then one tiny `-p` call (signed in). Cached; failures expire quickly so
  * installing or signing in is noticed. `{ installed, version, signed_in, error }`.
  */
-export function createClaude({ bin = claudeBin(), spawnImpl = spawn, env = childEnv(), okTtlMs = 10 * 60_000, failTtlMs = 15_000, probeTimeoutMs = 60_000 } = {}) {
+export function createClaude({ bin, shell, platform = process.platform, spawnImpl = spawn, env = childEnv(), okTtlMs = 10 * 60_000, failTtlMs = 15_000, probeTimeoutMs = 60_000 } = {}) {
   let cache = null, inflight = null;
-  const run = opts => runClaude({ bin, spawnImpl, env, ...opts }).then(r => { if (cache && !cache.signed_in) cache = null; else if (cache) cache.at = Date.now(); return r; },
+  const resolved = bin == null ? resolveClaude({ env, platform }) : { bin, shell: !!shell };
+  bin = resolved.bin; shell = resolved.shell;
+  const run = opts => runClaude({ bin, shell, platform, spawnImpl, env, ...opts }).then(r => { if (cache && !cache.signed_in) cache = null; else if (cache) cache.at = Date.now(); return r; },
     e => { if (e.code === 'not_signed_in') cache = { installed: true, version: cache?.version ?? null, signed_in: false, error: e.message, at: Date.now() }; throw e; });
   const version = () => new Promise(resolve => {
     let out = '', done = false, c;
     const fin = v => { if (!done) { done = true; clearTimeout(t); resolve(v); } };
     const t = setTimeout(() => { try { c?.kill('SIGKILL'); } catch {} fin({ error: 'claude --version timed out' }); }, 15_000);
-    try { c = spawnImpl(bin, ['--version'], { cwd: workDir(), env, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return fin({ missing: e.code === 'ENOENT', error: e.message }); }
+    try { c = spawnImpl(shell ? shellQuote(bin, 'the claude path') : bin, ['--version'], { cwd: workDir(), env, shell: !!shell, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return fin({ missing: e.code === 'ENOENT', error: e.message }); }
     c.stdout.on('data', d => { out += d; });
     c.on('error', e => fin({ missing: e.code === 'ENOENT', error: e.message }));
     c.on('close', code => fin(code === 0 && out.trim() ? { version: out.trim().replace(/\s*\(Claude Code\)\s*$/, '') } : { error: `claude --version exited with code ${code}` }));
@@ -139,7 +178,7 @@ export function createClaude({ bin = claudeBin(), spawnImpl = spawn, env = child
   async function probe() {
     const v = await version();
     if (v.error) return { installed: false, version: null, signed_in: false, error: v.missing ? 'Claude Code is not installed (the `claude` command was not found).' : v.error };
-    try { await runClaude({ model: MODELS.fast, prompt: 'Reply with the single word OK.', bin, spawnImpl, env, timeoutMs: probeTimeoutMs }); return { installed: true, version: v.version, signed_in: true, error: null }; }
+    try { await runClaude({ model: MODELS.fast, prompt: 'Reply with the single word OK.', bin, shell, platform, spawnImpl, env, timeoutMs: probeTimeoutMs }); return { installed: true, version: v.version, signed_in: true, error: null }; }
     catch (e) { return { installed: true, version: v.version, signed_in: false, error: e.code === 'timeout' ? e.message : e.message }; }
   }
   async function status({ force = false } = {}) {

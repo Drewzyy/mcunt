@@ -5,12 +5,18 @@ import zlib from 'node:zlib';
 const MAX_ENTRY = 64 * 1024 * 1024; // zip-bomb guard per entry
 const MAX_FILE = 30 * 1024 * 1024;
 
-export function unzip(buf) {
-  if (buf.length > MAX_FILE) throw new Error('file too large');
+/**
+ * Read a zip's central directory; entries are inflated lazily and only when asked for.
+ * Limits (defaults suit spreadsheets; the Anki importer passes larger ones): maxFile = whole archive, maxEntry = one entry's
+ * uncompressed size, maxEntries = number of entries, maxRatio = refuse entries that claim to expand more than this (zip bombs).
+ */
+export function unzip(buf, { maxFile = MAX_FILE, maxEntry = MAX_ENTRY, maxEntries = 100_000, maxRatio = 1500 } = {}) {
+  if (buf.length > maxFile) throw new Error('file too large');
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new Error('not a zip/xlsx file');
   const count = buf.readUInt16LE(eocd + 10), cdOffset = buf.readUInt32LE(eocd + 16);
+  if (count > maxEntries) throw new Error('zip has too many entries');
   const files = new Map();
   let p = cdOffset;
   for (let n = 0; n < count; n++) {
@@ -19,13 +25,14 @@ export function unzip(buf) {
     const nlen = buf.readUInt16LE(p + 28), xlen = buf.readUInt16LE(p + 30), clen = buf.readUInt16LE(p + 32), lho = buf.readUInt32LE(p + 42);
     const name = buf.toString('utf8', p + 46, p + 46 + nlen);
     p += 46 + nlen + xlen + clen;
-    if (usize > MAX_ENTRY) throw new Error(`entry too large: ${name}`);
     if (buf.readUInt32LE(lho) !== 0x04034b50) throw new Error('corrupt zip entry');
     const start = lho + 30 + buf.readUInt16LE(lho + 26) + buf.readUInt16LE(lho + 28); // local header lengths can differ from central
     const data = buf.subarray(start, start + csize);
-    files.set(name, () => method === 0 ? data : method === 8 ? zlib.inflateRawSync(data, { maxOutputLength: MAX_ENTRY }) : (() => { throw new Error(`unsupported compression in ${name}`); })());
+    // Limits apply when an entry is read, so a large unrelated entry (e.g. a video inside an .apkg) never blocks the one we need.
+    const guard = () => { if (usize > maxEntry) throw new Error(`entry too large: ${name}`); if (usize > 1024 * 1024 && csize > 0 && usize / csize > maxRatio) throw new Error(`suspicious compression ratio: ${name}`); };
+    files.set(name, () => (guard(), method === 0 ? data : method === 8 ? zlib.inflateRawSync(data, { maxOutputLength: maxEntry }) : (() => { throw new Error(`unsupported compression in ${name}`); })()));
   }
-  return { has: n => files.has(n), text: n => { const f = files.get(n); if (!f) throw new Error(`missing ${n}`); return f().toString('utf8'); } };
+  return { has: n => files.has(n), names: () => [...files.keys()], bytes: n => { const f = files.get(n); if (!f) throw new Error(`missing ${n}`); return f(); }, text: n => { const f = files.get(n); if (!f) throw new Error(`missing ${n}`); return f().toString('utf8'); } };
 }
 
 const decode = s => s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e) =>

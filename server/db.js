@@ -293,6 +293,12 @@ export const MIGRATIONS = [
   ALTER TABLE question_record ADD COLUMN topic_label TEXT;
   CREATE INDEX idx_question_topic_label ON question_record(topic_label);
   `,
+  // 5: where a flashcard row came from. NULL = Anki itself (AnkiConnect or an .apkg: real Anki ids, dedup on anki_card_id);
+  // 'text' = Anki plain-text export / CSV (front and back only, no Anki ids, no review history).
+  `
+  ALTER TABLE flashcard ADD COLUMN source TEXT;
+  CREATE INDEX idx_flashcard_source ON flashcard(source);
+  `,
 ];
 
 export function openDb(file) {

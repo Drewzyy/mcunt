@@ -1,6 +1,6 @@
 // MCAT Ascend side panel. Reads the active page (all frames) while open and adapts: question pages pre-fill the log,
 // suggest the concept, and give the tutor full context. Nothing read from the page is stored unless you log/save it.
-import { readPage } from './reader.js';
+import { readPage, probePage } from './reader.js';
 
 const $ = id => document.getElementById(id);
 const SITES = [
@@ -94,12 +94,26 @@ function mergeFrames(results) {
   const top = snaps.find(s => !s.frame) || best;
   return { ...best, url: top.url, title: top.title, host: top.host, selection: snaps.map(s => s.selection).find(Boolean) || '' };
 }
+let probeSig = null, scanning = false, rescan = null;
 async function scan(force = false) {
+  if (scanning) { rescan = rescan || force; return; } // never overlap; remember that another pass (forced?) was asked for
+  scanning = true;
+  try { await scanOnce(force); } finally { scanning = false; }
+  if (rescan != null) { const f = rescan; rescan = null; scan(f); }
+}
+async function scanOnce(force) {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.url || !/^https?:/.test(tab.url)) { renderPage(null, 'Open a web page to read it'); return; }
+  if (!tab?.url || !/^https?:/.test(tab.url)) { probeSig = null; renderPage(null, 'Open a web page to read it'); return; }
   let snap = null;
-  try { snap = mergeFrames(await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: readPage })); }
-  catch { renderPage(null, 'This page can’t be read by extensions'); return; }
+  try {
+    // Cheap signature first (URL, text length, checked/selected count, selection length per frame): full parse only when it changed.
+    const probes = (await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: probePage })).map(r => r.result).filter(Boolean);
+    if (!force && probes.length && probes.every(p => p.vis === 'hidden')) return; // tab hidden (minimized window): nothing can have changed for the user
+    const ps = probes.map(p => [p.url, p.len, p.state, p.sel, p.title].join('~')).join('||');
+    if (!force && ps === probeSig && page.snap) return;
+    probeSig = ps;
+    snap = mergeFrames(await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: readPage }));
+  } catch { probeSig = null; renderPage(null, 'This page can’t be read by extensions'); return; }
   if (!snap) return;
   const sig = [snap.url, snap.kind, snap.length, snap.chosen, snap.correct, snap.qid, snap.selection.length].join('|');
   if (!force && sig === page.sig) return;
@@ -277,7 +291,10 @@ $('openapp').onclick = () => chrome.tabs.create({ url: base() });
 chrome.tabs.onActivated.addListener(() => scan(true));
 chrome.tabs.onUpdated.addListener((_, info) => { if (info.status === 'complete') scan(true); });
 // keep up with single-page apps (qbanks change questions without reloading): cheap re-read while visible
-setInterval(() => { if (!$('ui').hidden && document.visibilityState === 'visible') scan(false); }, 2500);
-setInterval(() => { if (!$('ui').hidden) { refreshToday(); refreshAnki(); api('/ext/info').then(maybeSelfUpdate).catch(() => {}); } }, 60000);
+// Paused while the panel or the tab is hidden; 4 s cadence; the probe makes an unchanged tick nearly free.
+const panelVisible = () => !$('ui').hidden && document.visibilityState === 'visible';
+setInterval(() => { if (panelVisible()) scan(false); }, 4000);
+document.addEventListener('visibilitychange', () => { if (panelVisible()) scan(false); });
+setInterval(() => { if (panelVisible()) { refreshToday(); refreshAnki(); api('/ext/info').then(maybeSelfUpdate).catch(() => {}); } }, 60000);
 
 chrome.storage.local.get('cfg').then(({ cfg: c }) => { if (c) { cfg = c; $('key').value = c.key; $('port').value = c.port; } connect(); });

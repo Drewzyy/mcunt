@@ -184,6 +184,8 @@ fn main() {
                         .inner_size(1280.0, 820.0)
                         .min_inner_size(900.0, 600.0)
                         .center()
+                        // Let the page receive HTML5 file drops (drop-anywhere import). With Tauri's own handler on, Windows never fires them.
+                        .disable_drag_drop_handler()
                         .on_navigation(|u| {
                             if is_local(u) { true } else { open_external(u.as_str()); false }
                         })

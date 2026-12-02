@@ -135,7 +135,7 @@ try {
     await sitePage.evaluate(() => getSelection().removeAllRanges());
     await sitePage.frameLocator('#f').locator('main').evaluate(m => { m.innerHTML = `<div>Question Id: 50001</div><p>Light passes from air into glass. Which quantity stays the same as it crosses the boundary?</p>
       <ol><li>A. Wavelength</li><li>B. Speed</li><li class="option">C. Frequency</li><li>D. Direction</li></ol>`; });
-    await panel.waitForFunction(() => document.getElementById('detected').textContent.includes('ID 50001'), null, { timeout: 8000 });
+    await panel.waitForFunction(() => document.getElementById('detected').textContent.includes('ID 50001'), null, { timeout: 14000 });
     await panel.click('.tabs button[data-tab=log]');
     assert.equal(await panel.inputValue('#qid'), '50001');
     assert.equal(await panel.locator('#mine button.on').count(), 0);  // no stale answer from the previous question
@@ -146,13 +146,13 @@ try {
       m.querySelectorAll('li')[2].className = 'option correct-answer';
       m.insertAdjacentHTML('beforeend', '<h3>Explanation</h3><p>Correct answer: C. Frequency is set by the source and does not change at a boundary.</p>');
     });
-    await panel.waitForFunction(() => document.getElementById('secs').value !== '', null, { timeout: 8000 });
+    await panel.waitForFunction(() => document.getElementById('secs').value !== '', null, { timeout: 14000 });
     const secs = +(await panel.inputValue('#secs'));
     assert.ok(secs >= 3 && secs <= 12, `measured ${secs}s`);           // timed by the panel (page shows no timer)
     assert.equal(await panel.locator('#mine button.on').innerText(), 'B');
     assert.equal(await panel.locator('#keyans button.on').innerText(), 'C');
     await panel.click('.tabs button[data-tab=card]');
-    await panel.waitForFunction(() => document.getElementById('back').value === 'Frequency', null, { timeout: 8000 });
+    await panel.waitForFunction(() => document.getElementById('back').value === 'Frequency', null, { timeout: 14000 });
     assert.equal(await panel.inputValue('#front'), 'What stays constant when light enters glass?');
     assert.match(await panel.inputValue('#tags'), /missed/);
     assert.match(await panel.locator('#cardhint').innerText(), /AI/);
@@ -161,6 +161,19 @@ try {
     await panel.setViewportSize({ width: 380, height: 760 }); await panel.waitForTimeout(400);
     await panel.screenshot({ path: 'screenshots/09-ext-autocard.png' });
   });
+  await step('idle page: periodic ticks only run the cheap probe (no full re-read) and pause while the panel is hidden', async () => {
+    await panel.evaluate(() => { window.__calls = []; const orig = chrome.scripting.executeScript.bind(chrome.scripting);
+      chrome.scripting.executeScript = o => { window.__calls.push(o.func.name); return orig(o); }; });
+    await panel.waitForTimeout(9500); // > 2 ticks at the 4 s cadence
+    const calls = await panel.evaluate(() => window.__calls);
+    assert.ok(calls.filter(n => n === 'probePage').length >= 2, 'probe runs on each tick: ' + calls);
+    assert.equal(calls.filter(n => n === 'readPage').length, 0, 'unchanged page must not be fully re-read: ' + calls);
+    await panel.evaluate(() => { window.__calls = []; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); });
+    await panel.waitForTimeout(8500);
+    assert.deepEqual(await panel.evaluate(() => window.__calls), [], 'hidden panel does no work');
+    await panel.evaluate(() => { delete document.visibilityState; });
+  });
+
   await step('foreign web origins are refused by the app', async () => {
     const st = await sitePage.evaluate(async () => (await fetch('http://127.0.0.1:4317/api/ext/info', { method: 'POST', headers: { 'x-ascend-token': 'x' } }).catch(() => ({ status: 'blocked' }))).status);
     assert.ok(st === 403 || st === 'blocked', `got ${st}`);

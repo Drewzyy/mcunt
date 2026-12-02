@@ -1,0 +1,9 @@
+#separator:tab
+#html:true
+#guid column:1
+#notetype column:2
+#deck column:3
+#tags column:6
+g-a	Basic	MCAT::Psych	Define classical conditioning	Learning by <b>association</b> of two stimuli	psych learning
+g-b	Basic	MCAT::Psych	Operant vs classical	Operant: consequences shape behavior	psych
+g-c	Basic	MCAT::Chem	pKa of acetic acid	4.76	

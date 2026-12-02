@@ -20,6 +20,7 @@ import { seedVault, guessConcepts } from './engine/vault.js';
 import { importCommandCenter, importProgress, planToday, planSchedule, setItemDone, COACH_DIR } from './engine/plan.js';
 import { checkForUpdate, stageUpdate } from './engine/updater.js';
 import { importTracker } from './engine/trackerImport.js';
+import { importAuto, MAX_IMPORT_BYTES } from './engine/importAuto.js';
 import { spawn } from 'node:child_process';
 import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
@@ -71,7 +72,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   try { indexVault(db, vaultDir); } catch (e) { console.warn('vault index:', e.message); }
 
   const routes = [];
-  const on = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn });
+  const on = (method, pattern, fn, opts = {}) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn, opts });
   const today = () => S.today();
 
   on('GET', '/api/profile', () => S.getProfile(db));
@@ -114,7 +115,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('POST', '/api/sessions', ({ body }) => ({ id: S.saveSession(db, body) }));
   on('GET', '/api/streak', () => S.streakInfo(db));
   on('GET', '/api/anki', () => ankiSummary(db));
-  on('POST', '/api/anki/sync', async ({ body }) => syncAnki(db, ankiClient, { query: body.query || 'deck:*' }));
+  on('POST', '/api/anki/sync', async ({ body }) => syncAnki(db, ankiClient, { query: body.query || 'deck:*', full: !!body.full }));
   on('POST', '/api/anki/card', async ({ body }) => {
     const r = await addCard(ankiClient, body);
     if (r.added) syncAnki(db, ankiClient).catch(() => {}); // refresh local stats right away
@@ -163,6 +164,13 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     if (buf.length < 100) err(400, 'file is empty');
     return importTracker(db, buf, { vaultDir });
   });
+  // One door for every importer: the file's content decides what it is (see engine/importAuto.js). Accepts the JSON form
+  // {name, data(base64)} and, for large Anki packages, a raw body (content-type application/octet-stream, ?name=...).
+  on('POST', '/api/import/auto', ({ body, query }) => {
+    const buf = Buffer.isBuffer(body.data) ? body.data : Buffer.from(String(body.data || ''), 'base64');
+    if (!buf.length) err(400, 'the file is empty');
+    return importAuto(db, { name: String(body.name || query.get('name') || 'file').slice(0, 200), buf }, { vaultDir });
+  }, { limit: Math.ceil(MAX_IMPORT_BYTES * 1.4), upload: true });
   on('POST', '/api/plan/progress', ({ body }) => importProgress(db, body.progress));
   on('GET', '/api/plan/today', () => planToday(db, vaultDir));
   on('GET', '/api/plan/schedule', () => planSchedule(db));
@@ -217,12 +225,14 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     if (url.pathname === '/api/tutor' && req.method === 'POST') return tutorStream(req, res);
     if (!route) return json(res, 404, { error: 'not found' });
     try {
-      const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
+      const raw = route.opts?.upload && /^application\/octet-stream/i.test(req.headers['content-type'] || '');
+      const body = !['POST', 'PUT'].includes(req.method) ? {} : raw ? { data: await readRaw(req, MAX_IMPORT_BYTES) } : await readBody(req, route.opts?.limit);
       const result = await route.fn({ params: route.re.exec(url.pathname).groups || {}, query: url.searchParams, body });
       if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync')) sync?.markDirty();
       json(res, 200, result ?? null);
     } catch (e) {
-      json(res, e.status || (e instanceof S.ValidationError ? 400 : /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500), { error: e.message });
+      json(res, e.status || (e instanceof S.ValidationError ? 400 : e.kind === 'timeout' ? 504 : e.kind || /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500),
+        { error: e.message, ...(e.kind ? { kind: e.kind } : {}), ...(e.hint ? { hint: e.hint } : {}) });
     }
   }
 
@@ -316,10 +326,19 @@ function readDirFiles(dir, base = dir, out = {}) {
 export { readDirFiles };
 
 function json(res, status, obj) { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); }
-function readBody(req) {
+/** Whole request body as a Buffer. Over the limit: keep draining (so the client gets a readable 413, not a reset) and reject at the end. */
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0, over = false; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > limit) { over = true; chunks.length = 0; } else if (!over) chunks.push(c); });
+    req.on('end', () => over ? reject(Object.assign(new Error(`file is larger than ${Math.round(limit / 1048576)} MB`), { status: 413 })) : resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+function readBody(req, limit = 16_000_000) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > 16_000_000) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > limit) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { if (!chunks.length) return resolve({}); try { resolve(JSON.parse(Buffer.concat(chunks).toString())); } catch { reject(Object.assign(new Error('invalid JSON'), { status: 400 })); } });
   });
 }

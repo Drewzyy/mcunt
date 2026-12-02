@@ -1,18 +1,38 @@
 // Page reader. Injected into every frame of the active tab while the side panel is open.
 // Pure function of the DOM: returns a structured snapshot. Stores nothing, sends nothing by itself.
 // Must stay self-contained (chrome.scripting serializes the function).
+
+/**
+ * Cheap change probe, run in every frame before the full read: a handful of O(1)/O(n-small) lookups, no layout, no cloning, no regexes.
+ * The side panel only runs readPage when the combined signature differs from the last one (or the user pressed Re-read).
+ * Self-contained for chrome.scripting.
+ */
+export function probePage() {
+  const root = document.querySelector('main, [role="main"], article, #main, .main-content') || document.body;
+  const state = document.querySelectorAll('input:checked, [aria-checked="true"], [aria-selected="true"], [aria-pressed="true"]').length;
+  return { url: location.href, len: root ? (root.textContent || '').length : 0, state, sel: String(getSelection() || '').length,
+    title: document.title, vis: document.visibilityState };
+}
+
 export function readPage() {
+  const CAP = 30000; // text handed to the regexes below; huge pages are never fully scanned
   const clean = s => String(s || '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
   const visible = el => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
   const host = location.hostname.replace(/^www\./, '');
 
   // Main content: prefer semantic containers, fall back to body. Drop nav/chrome.
   const root = document.querySelector('main, [role="main"], article, #main, .main-content') || document.body;
-  let text = '';
+  let text = '', fullLength = 0;
   if (root) {
-    const clone = root.cloneNode(true);
-    clone.querySelectorAll('script, style, noscript, nav, header, footer, aside, [role="navigation"], [aria-hidden="true"]').forEach(n => n.remove());
-    text = clean(root === document.body ? document.body.innerText : (root.innerText || clone.textContent));
+    let raw = root.innerText;
+    if (!raw) { // no layout text (hidden/detached): fall back to the DOM text without nav/chrome, cloning only in this rare case
+      const clone = root.cloneNode(true);
+      clone.querySelectorAll('script, style, noscript, nav, header, footer, aside, [role="navigation"], [aria-hidden="true"]').forEach(n => n.remove());
+      raw = clone.textContent;
+    }
+    raw = String(raw || '');
+    fullLength = raw.length;
+    text = clean(raw.slice(0, CAP * 2)).slice(0, CAP); // cap BEFORE the regexes; clean() shrinks whitespace so read twice the cap
   }
   const selection = clean(String(getSelection() || ''));
 
@@ -20,7 +40,7 @@ export function readPage() {
   const choices = {};
   const choiceRe = /^\s*\(?([A-E])[\).:]\s+([\s\S]{1,400})$/;
   for (const el of document.querySelectorAll('li, label, [role="radio"], [class*="choice" i], [class*="answer" i], [class*="option" i], tr, div, p')) {
-    if (el.children.length > 6 || !visible(el)) continue;
+    if (el.children.length > 6 || (el.textContent || '').length > 600 || !visible(el)) continue; // cheap length test before layout work
     const t = clean(el.innerText);
     const m = choiceRe.exec(t);
     if (m && !t.includes('\n\n') && t.length < 420 && !choices[m[1]]) choices[m[1]] = { text: clean(m[2]), el };
@@ -94,6 +114,6 @@ export function readPage() {
   return {
     url: location.href, host, title: document.title, frame: window !== window.top,
     kind, stem, passage, choices: Object.fromEntries(letters.map(l => [l, choices[l].text])), chosen, correct, qid,
-    position: pos ? `${pos[1]} of ${pos[2]}` : null, hasExplanation, explanation, timeSpent, flagged, selection, text: text.slice(0, 30000), length: text.length,
+    position: pos ? `${pos[1]} of ${pos[2]}` : null, hasExplanation, explanation, timeSpent, flagged, selection, text, length: Math.max(fullLength, text.length),
   };
 }

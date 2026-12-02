@@ -5,7 +5,7 @@ const api = async (path, opts = {}) => {
   const r = await fetch('/api' + path, { ...opts, headers: { 'content-type': 'application/json', 'x-ascend-token': TOKEN, ...(opts.headers || {}) },
     body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { kind: j.kind, hint: j.hint, status: r.status });
   return j;
 };
 function h(tag, attrs, ...kids) {
@@ -41,7 +41,7 @@ const INFO = {
   blind: ['Blind review', 'Before checking the answer, re-answer the question untimed. If you get it right on blind review, the issue was likely timing or test conditions; if not, it is a knowledge or reasoning gap.'],
   patterns: ['Error patterns', 'Counts of your error categories in the last 60 days, and concepts you have missed more than once. This is what the planner uses to pick remediation.'],
   questions: ['Question lab', 'Log attempts from any qbank (metadata and your own notes only, not copyrighted question text), or practice original questions generated for your weak concepts. Generated questions are only shown if an independent model solved them blind and agreed with the key.'],
-  anki: ['Anki and retention', 'Syncs cards and full review history from Anki through the AnkiConnect add-on (code 2055492159). Retention = share of mature/young review answers not pressed Again in 30 days. Read-only: Ascend never reschedules cards.'],
+  anki: ['Anki and retention', 'Syncs cards and review history from Anki through the AnkiConnect add-on (code 2055492159): the first sync reads everything, later ones only new reviews and changed cards (Full resync re-reads all). You can also drop an .apkg/.colpkg or a text export anywhere in the app. Retention = share of mature/young review answers not pressed Again in 30 days. Read-only: Ascend never reschedules cards.'],
   curriculum: ['Curriculum', 'The AAMC content outline: foundational concepts and content categories, with a starting set of concepts under each. Coverage shows which concepts have notes in your vault and whether they are verified.'],
   exams: ['Full-length exams', 'Log every full-length. Section scores must be 118-132 and must sum to the total.'],
   tutor: ['AI tutor', 'Ask anything from any screen (Ctrl+/). The tutor searches your vault, sees your weak concepts and error patterns, and knows which screen you are on. Simple questions go to a fast model; passage, calculation and multi-step questions escalate. Runs through Claude Code signed in with your Claude account (Settings → AI); no API key.'],
@@ -56,7 +56,7 @@ function modal(title, ...body) {
   const back = $('#modal'); back.replaceChildren(h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' }, h('h2', {}, title), ...body,
     h('div', { class: 'row', style: { justifyContent: 'flex-end', marginTop: '14px' } }, h('button', { onclick: () => (back.hidden = true) }, 'Close'))));
   back.hidden = false; back.onclick = e => { if (e.target === back) back.hidden = true; };
-  back.querySelector('button:last-child').focus();
+  back.querySelector('button:last-child').focus({ preventScroll: true });
 }
 
 // ---------- routing ----------
@@ -153,7 +153,7 @@ VIEWS.dashboard = async () => {
       h('div', { class: 'card c3' }, h('h2', {}, 'Latest full-length', info('readiness')), h('div', { class: 'stat' }, latest ? latest.total : '—', latest ? h('small', {}, fmtDate(latest.taken_on)) : null),
         h('div', { class: 'muted' }, PROFILE.target_score && latest ? `${PROFILE.target_score - latest.total > 0 ? PROFILE.target_score - latest.total + ' below' : 'at or above'} target` : `${ex.exams.length} logged`)),
       h('div', { class: 'card c3' }, h('h2', {}, 'Questions'), h('div', { class: 'stat' }, a.n || 0, h('small', {}, a.n ? pct(a.k / a.n) + ' correct' : '')), h('div', { class: 'muted' }, `${a.week || 0} this week`)),
-      h('div', { class: 'card c3' }, h('h2', {}, 'Anki retention', info('anki')), h('div', { class: 'stat' }, pct(anki.retention_30d), h('small', {}, '30d')), h('div', { class: 'muted' }, anki.total ? `${anki.due_today} due · ${anki.total} cards` : 'Not synced')),
+      h('div', { class: 'card c3' }, h('h2', {}, 'Anki retention', info('anki')), h('div', { class: 'stat' }, pct(anki.retention_30d), h('small', {}, '30d')), h('div', { class: 'muted' }, anki.total ? `${anki.due_known ? `${anki.due_today} due · ` : ''}${anki.total} cards` : 'Not synced')),
       h('div', { class: 'card c3' }, h('h2', {}, 'Streak', info('streak')), h('div', { class: 'stat' }, s.streak, h('small', {}, `days · L${s.level}`)),
         h('div', { class: 'week', style: { marginTop: '6px' } }, s.last7.map(x => h('span', { class: x.active ? 'on' : '', title: x.date }, 'SMTWTFS'[new Date(x.date + 'T12:00:00').getDay()])))),
       h('div', { class: 'card c7' }, h('h2', {}, 'Score trajectory', info('readiness')),
@@ -401,14 +401,24 @@ function missedCard(m) {
 // ---------- Anki ----------
 VIEWS.anki = async () => {
   const a = await api('/anki');
-  const syncBtn = h('button', { class: 'primary', onclick: async e => { e.target.disabled = true; e.target.textContent = 'Syncing…';
-    try { const r = await api('/anki/sync', { method: 'POST', body: {} }); toast(`Synced ${r.cards} cards, ${r.new_reviews} new reviews`); go('anki'); }
-    catch (er) { modal('Could not reach Anki', h('p', {}, er.message), h('p', { class: 'muted' }, 'Open Anki desktop with the AnkiConnect add-on (code 2055492159) installed. Ascend talks to it on 127.0.0.1:8765.')); e.target.disabled = false; e.target.textContent = 'Sync now'; } } }, 'Sync now');
+  const ANKI_TITLE = { not_running: 'Anki is not running (or AnkiConnect is not installed)', blocked: 'AnkiConnect blocked the request', api_key: 'AnkiConnect needs an API key', timeout: 'Anki did not answer in time' };
+  const runSync = (full, label) => async e => {
+    const btn = e.target; btn.disabled = true; btn.textContent = full ? 'Resyncing…' : 'Syncing…';
+    try { const r = await api('/anki/sync', { method: 'POST', body: { full } }); toast(`${r.mode === 'full' ? 'Full sync' : 'Synced'}: ${r.cards} cards updated, ${r.new_reviews} new reviews`); go('anki'); }
+    catch (er) { modal(ANKI_TITLE[er.kind] || 'Could not sync with Anki', h('p', {}, er.message), er.hint ? h('p', { class: 'muted' }, er.hint) : null); btn.disabled = false; btn.textContent = label; go('anki'); } };
+  const syncBtn = h('button', { class: 'primary', onclick: runSync(false, 'Sync now') }, 'Sync now');
+  const fullBtn = h('button', { class: 'ghost', title: 'Re-read every card and the whole review history. Slower; also picks up cards deleted or moved in Anki.', onclick: runSync(true, 'Full resync') }, 'Full resync');
+  const sy = a.sync || {};
+  const problem = sy.error ? h('div', { class: 'card', role: 'alert', style: { borderColor: 'var(--bad, #c0392b)', marginBottom: '14px' } },
+    h('b', { class: 'bad' }, ANKI_TITLE[sy.error.kind] || 'Last sync failed'), h('div', {}, sy.error.message), sy.error.hint ? h('div', { class: 'muted', style: { marginTop: '4px' } }, sy.error.hint) : null,
+    h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '4px' } }, `Tried ${new Date(sy.error.at).toLocaleString()}. Ascend retries every 10 minutes while it is open.`)) : null;
   const front = h('textarea', { placeholder: 'Front: one atomic question' }), back = h('textarea', { placeholder: 'Back: shortest correct answer' });
-  return page('Anki & Retention', 'anki', a.connected ? `Last due count ${a.due_as_of ? 'from ' + new Date(a.due_as_of).toLocaleString() : 'unknown'}` : 'Not synced yet.',
-    h('div', { class: 'row', style: { marginBottom: '16px' } }, syncBtn),
+  return page('Anki & Retention', 'anki', a.connected ? `Last due count ${a.due_as_of ? 'from ' + new Date(a.due_as_of).toLocaleString() : 'unknown'}` : a.total ? `${a.total} cards from imported files. Not synced with Anki yet, so the due count is unknown.` : 'Not synced yet.',
+    problem,
+    h('div', { class: 'row', style: { marginBottom: '16px' } }, syncBtn, fullBtn,
+      sy.at ? h('span', { class: 'muted', style: { fontSize: '12px' } }, `Last successful sync ${new Date(sy.at).toLocaleString()} (${sy.mode === 'full' ? 'full' : 'new reviews only'}).${sy.last_full_at && sy.mode !== 'full' ? ` Last full resync ${fmtDate(sy.last_full_at)}.` : ''}`) : null),
     h('div', { class: 'grid' },
-      ...[['Due', a.due_today], ['Total cards', a.total], ['Mature', a.mature ?? 0], ['Young', a.young ?? 0], ['Learning', a.learning ?? 0], ['New', a.new_cards ?? 0]].map(([l, v]) => h('div', { class: 'card c2', style: { gridColumn: 'span 2' } }, h('div', { class: 'muted' }, l), h('div', { class: 'stat' }, v ?? 0))),
+      ...[['Due', a.due_known ? a.due_today : '—'], ['Total cards', a.total], ['Mature', a.mature ?? 0], ['Young', a.young ?? 0], ['Learning', a.learning ?? 0], ['New', a.new_cards ?? 0]].map(([l, v]) => h('div', { class: 'card c2', style: { gridColumn: 'span 2' } }, h('div', { class: 'muted' }, l), h('div', { class: 'stat' }, v ?? 0))),
       h('div', { class: 'card c4' }, h('h2', {}, 'Retention (30d)'), h('div', { class: 'stat' }, pct(a.retention_30d, 1)), h('div', { class: 'muted' }, `${a.reviews_30d} reviews · ${a.avg_seconds ? a.avg_seconds.toFixed(1) + 's avg' : '—'}`),
         h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Flashcard retention measures recall of cards, not MCAT application. Compare with Question Lab accuracy.')),
       h('div', { class: 'card c8' }, h('h2', {}, 'Daily reviews'), lineChart(a.daily.map(d => ({ x: d.d, y: d.n })), { min: 0, label: fmtDate })),
@@ -571,6 +581,7 @@ VIEWS.settings = async () => {
     h('div', { class: 'card c12' }, h('h2', {}, 'Resources', info('resources')), resForm,
       res.length ? h('table', { style: { marginTop: '12px' } }, res.map(r => h('tr', {}, h('td', {}, `${r.provider} · ${r.name}`), h('td', {}, `${r.completed_items}/${r.total_items}`), h('td', {}, r.expires_on || '—'),
         h('td', {}, h('button', { class: 'ghost', onclick: async () => { if (confirm(`Delete ${r.provider} ${r.name}?`)) { await api('/resources/' + r.id, { method: 'DELETE' }); go('settings'); } } }, 'Delete'))))) : null),
+    importDataCard(),
     importCard(),
     trackerCard(),
     h('div', { class: 'card c6' }, h('h2', {}, 'Browser extension'), extensionInfo()),
@@ -580,7 +591,7 @@ VIEWS.settings = async () => {
       h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api('/backup', { method: 'POST' }); toast('Backup: ' + r.file); } }, 'Back up now'),
         h('button', { onclick: async () => { const j = await api('/export'); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })), download: `mcat-ascend-export-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); } }, 'Export JSON'))),
     h('div', { class: 'card c12' }, h('h2', {}, 'Integrations'), h('table', {},
-      [['Anki (AnkiConnect)', 'Working: read cards and review history, add cards', '#anki'], ['Obsidian vault', 'Working: index, search, read; new notes only', '#obsidian'],
+      [['Anki (AnkiConnect)', 'Working: new reviews only after the first full sync (Full resync on demand), add cards', '#anki'], ['Anki files (.apkg, .colpkg, text export)', 'Working: drop them anywhere (see Import data above)', null], ['Obsidian vault', 'Working: index, search, read; new notes only', '#obsidian'],
         ['Chrome extension', 'Working: side panel adds Anki cards, logs questions, asks the tutor (see Browser extension above)', null], ['Discord bot', 'Not built', null], ['App updates', 'Working: checks GitHub on every launch, downloads and verifies, applies on restart', null]]
         .map(([n, s, l]) => h('tr', {}, h('td', {}, n), h('td', { class: s.startsWith('Working') ? 'good' : s.startsWith('Early') ? 'warn' : 'muted' }, s), h('td', {}, l ? h('a', { href: l }, 'Open') : '')))))));
 };
@@ -630,16 +641,7 @@ function trackerCard() {
         const bytes = new Uint8Array(await f.arrayBuffer()); let bin = '';
         for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
         const r = await api('/import/tracker', { method: 'POST', body: { data: btoa(bin) } });
-        out.replaceChildren(h('div', { class: 'card', style: { background: 'var(--panel-2)', marginTop: '10px' } }, h('b', {}, 'Import report'), h('ul', {},
-          h('li', {}, `${r.graded} graded questions read: ${r.by_result.Y} correct, ${r.by_result.G} guessed, ${r.by_result.N} incorrect`),
-          h('li', {}, `${r.added} new, ${r.already_present} already in the app`),
-          h('li', {}, `Sources: ${Object.entries(r.by_source).map(([k, v]) => `${k} ${v}`).join(', ')}`),
-          h('li', {}, `${r.misses} misses and shaky answers in Missed Questions; ${r.diagnosed} already diagnosed from your sheet`),
-          h('li', {}, `Matched to a specific concept: ${r.concept_mapped}; to an AAMC category only: ${r.topic_only}. Your topic label is kept on every question.`),
-          r.unmapped.length ? h('li', { class: 'warn' }, `Not matched (too broad or ambiguous): ${r.unmapped.map(u => `${u.label} (${u.n})`).join(', ')}`) : null,
-          r.skipped.length ? h('li', { class: 'warn' }, `Skipped ${r.skipped.length} row(s) with no Y/G/N result: ${r.skipped.slice(0, 8).join('; ')}`) : null,
-          r.time_warnings.length ? h('li', { class: 'warn' }, `Times not read: ${r.time_warnings.join('; ')}`) : null,
-          r.strategies_note ? h('li', {}, `Exam strategies → vault: ${r.strategies_note}`) : null)));
+        out.replaceChildren(reportCard('Import report', trackerReportList(r)));
         toast('Tracker imported');
       } catch (er) { fail(er); } finally { e.target.disabled = false; e.target.textContent = 'Import'; } } }, 'Import')), out);
 }
@@ -649,16 +651,7 @@ function importCard() {
   const prog = h('textarea', { placeholder: 'Optional: paste your saved progress here (see step 2)', style: { minHeight: '48px' } });
   const out = h('div', {});
   const snippet = "copy(localStorage.getItem('mcat_feb12_v1'))";
-  const report = r => out.replaceChildren(h('div', { class: 'card', style: { background: 'var(--panel-2)', marginTop: '10px' } }, h('b', {}, 'Import report'),
-    h('ul', {}, r.items != null ? h('li', {}, `${r.days} days, ${r.items} plan items (${fmtDate(r.first_day)} → ${fmtDate(r.last_day)})`) : null,
-      r.kept_progress ? h('li', {}, `${r.kept_progress} existing checkmarks kept`) : null,
-      r.profile_filled?.length ? h('li', {}, `Filled in: ${r.profile_filled.join(', ')} (fields you had already set were left alone)`) : null,
-      r.coach_images != null ? h('li', {}, `${r.coach_images} coach images saved to your vault`) : null,
-      (r.progress || r).checks_imported != null ? h('li', {}, `${(r.progress || r).checks_imported} checkmarks imported, ${(r.progress || r).checks_unmatched} didn't match a plan item`) : null,
-      (r.progress || r).exams_imported ? h('li', {}, `${(r.progress || r).exams_imported} full-length score${(r.progress || r).exams_imported === 1 ? '' : 's'} imported into Full-Length Exams`) : null,
-      ...((r.progress || r).exams_skipped || []).map(x => h('li', { class: 'warn' }, `Score not imported: ${x}`)),
-      (r.progress || r).not_imported_fields?.length ? h('li', { class: 'warn' }, `Not imported (not supported yet): ${(r.progress || r).not_imported_fields.join(', ')}`) : null,
-      ...(r.warnings || []).map(w => h('li', { class: 'warn' }, w)))));
+  const report = r => out.replaceChildren(reportCard('Import report', planReportList(r)));
   return h('div', { class: 'card c12' }, h('h2', {}, 'Import your plan'),
     h('p', { class: 'muted', style: { marginTop: 0 } }, 'Brings in your day-by-day schedule and coach from your MCAT Command Center file. Re-importing keeps checkmarks on unchanged items.'),
     h('label', {}, '1. Choose your Command Center .html file'), file,
@@ -674,6 +667,110 @@ function importCard() {
         try { report(await api('/plan/import', { method: 'POST', body: { html: await f.text(), progress: prog.value.trim() || undefined } })); PROFILE = await api('/profile'); renderCountdown(); toast('Plan imported'); }
         catch (er) { fail(er); } finally { e.target.disabled = false; e.target.textContent = 'Import'; } } }, 'Import')),
     out);
+}
+
+
+// ---------- import reports (shared by Settings and drop-anywhere) ----------
+const reportCard = (title, list) => h('div', { class: 'card', style: { background: 'var(--panel-2)', marginTop: '10px' } }, h('b', {}, title), list);
+function planReportList(r) {
+  return h('ul', {}, r.items != null ? h('li', {}, `${r.days} days, ${r.items} plan items (${fmtDate(r.first_day)} → ${fmtDate(r.last_day)})`) : null,
+    r.kept_progress ? h('li', {}, `${r.kept_progress} existing checkmarks kept`) : null,
+    r.profile_filled?.length ? h('li', {}, `Filled in: ${r.profile_filled.join(', ')} (fields you had already set were left alone)`) : null,
+    r.coach_images != null ? h('li', {}, `${r.coach_images} coach images saved to your vault`) : null,
+    (r.progress || r).checks_imported != null ? h('li', {}, `${(r.progress || r).checks_imported} checkmarks imported, ${(r.progress || r).checks_unmatched} didn't match a plan item`) : null,
+    (r.progress || r).exams_imported ? h('li', {}, `${(r.progress || r).exams_imported} full-length score${(r.progress || r).exams_imported === 1 ? '' : 's'} imported into Full-Length Exams`) : null,
+    ...((r.progress || r).exams_skipped || []).map(x => h('li', { class: 'warn' }, `Score not imported: ${x}`)),
+    (r.progress || r).not_imported_fields?.length ? h('li', { class: 'warn' }, `Not imported (not supported yet): ${(r.progress || r).not_imported_fields.join(', ')}`) : null,
+    ...(r.warnings || []).map(w => h('li', { class: 'warn' }, w)));
+}
+function trackerReportList(r) {
+  return h('ul', {},
+    h('li', {}, `${r.graded} graded questions read: ${r.by_result.Y} correct, ${r.by_result.G} guessed, ${r.by_result.N} incorrect`),
+    h('li', {}, `${r.added} new, ${r.already_present} already in the app`),
+    h('li', {}, `Sources: ${Object.entries(r.by_source).map(([k, v]) => `${k} ${v}`).join(', ')}`),
+    h('li', {}, `${r.misses} misses and shaky answers in Missed Questions; ${r.diagnosed} already diagnosed from your sheet`),
+    h('li', {}, `Matched to a specific concept: ${r.concept_mapped}; to an AAMC category only: ${r.topic_only}. Your topic label is kept on every question.`),
+    r.unmapped.length ? h('li', { class: 'warn' }, `Not matched (too broad or ambiguous): ${r.unmapped.map(u => `${u.label} (${u.n})`).join(', ')}`) : null,
+    r.skipped.length ? h('li', { class: 'warn' }, `Skipped ${r.skipped.length} row(s) with no Y/G/N result: ${r.skipped.slice(0, 8).join('; ')}`) : null,
+    r.time_warnings.length ? h('li', { class: 'warn' }, `Times not read: ${r.time_warnings.join('; ')}`) : null,
+    r.strategies_note ? h('li', {}, `Exam strategies → vault: ${r.strategies_note}`) : null);
+}
+function ankiPackageReportList(r) {
+  const n = x => Number(x).toLocaleString();
+  return h('ul', {},
+    h('li', {}, `${n(r.cards.in_file)} cards from ${n(r.notes)} notes in ${r.decks} deck${r.decks === 1 ? '' : 's'}: ${n(r.cards.added)} new, ${n(r.cards.updated)} refreshed${r.cards.kept ? `, ${n(r.cards.kept)} kept (the app already had newer numbers)` : ''}`),
+    h('li', {}, `${n(r.reviews.added)} reviews added${r.reviews.already_present ? `, ${n(r.reviews.already_present)} already stored` : ''}${r.reviews.first ? ` (${r.reviews.first} → ${r.reviews.last})` : ''}`),
+    r.top_decks?.length ? h('li', {}, `Largest decks: ${r.top_decks.map(d => `${d.deck} (${n(d.n)})`).join(', ')}`) : null,
+    h('li', { class: 'muted' }, 'Read-only: nothing in Anki was changed. Card ids are Anki’s own, so syncing through AnkiConnect later will not duplicate anything.'),
+    ...(r.warnings || []).map(w => h('li', { class: 'warn' }, w)));
+}
+function ankiTextReportList(r) {
+  return h('ul', {},
+    h('li', {}, `${r.rows} row${r.rows === 1 ? '' : 's'} read (${r.separator}-separated): ${r.cards.added} new cards, ${r.cards.updated} updated, ${r.cards.already_present} already in the app`),
+    h('li', {}, `Decks: ${Object.entries(r.decks).map(([d, c]) => `${d} (${c})`).join(', ')}`),
+    ...(r.warnings || []).map(w => h('li', { class: 'warn' }, w)));
+}
+const REPORT_LIST = { plan: planReportList, tracker: trackerReportList, anki_package: ankiPackageReportList, anki_text: ankiTextReportList };
+const KIND_LABEL = { plan: 'Study plan', tracker: 'Question tracker', anki_package: 'Anki package', anki_text: 'Anki text export' };
+
+// ---------- drop anywhere ----------
+// A full-window overlay while files are dragged over the app (also inside the Tauri webview, whose own drag-drop handler is disabled so
+// these HTML5 events fire). A depth counter copes with dragenter/dragleave firing for every child element; a short silence timer
+// recovers if the browser never sends the final dragleave. preventDefault on dragover/drop stops the browser navigating to the file.
+const DROP_TYPES = [['Command Center .html', 'your day-by-day plan'], ['Q Tracker .xlsx', 'every logged question'], ['Anki .apkg / .colpkg', 'cards and full review history'], ['Anki text export .txt / .csv', 'flashcards (no history)']];
+const dropEl = h('div', { id: 'dropzone', class: 'dropzone', hidden: true, 'aria-hidden': 'true' },
+  h('div', { class: 'dz-box' }, h('div', { class: 'dz-arrow' }, '⇩'), h('h2', {}, 'Drop to import'),
+    h('ul', {}, DROP_TYPES.map(([t, d]) => h('li', {}, h('b', {}, t), ` · ${d}`))),
+    h('p', { class: 'muted' }, 'Release anywhere. Files stay on this computer; Ascend works out what each one is.')));
+document.body.append(dropEl);
+let dropDepth = 0, dropTimer = null;
+const dropShow = on => { dropEl.hidden = !on; clearTimeout(dropTimer); if (on) dropTimer = setTimeout(() => { dropDepth = 0; dropEl.hidden = true; }, 1500); if (!on) dropDepth = 0; };
+const dragHasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+window.addEventListener('dragenter', e => { if (!dragHasFiles(e)) return; e.preventDefault(); dropDepth++; dropShow(true); });
+window.addEventListener('dragover', e => { if (!dragHasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; dropShow(true); });
+window.addEventListener('dragleave', e => { if (!dragHasFiles(e)) return; if (--dropDepth <= 0) dropShow(false); });
+window.addEventListener('drop', e => { if (!dragHasFiles(e)) return; e.preventDefault(); dropShow(false); importFiles([...e.dataTransfer.files]); });
+
+async function uploadForImport(file) {
+  const r = await fetch('/api/import/auto?name=' + encodeURIComponent(file.name), { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-ascend-token': TOKEN }, body: file });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { status: r.status });
+  return j;
+}
+let importing = false;
+async function importFiles(files) {
+  files = files.filter(f => f && (f.size > 0 || f.type)); // a dropped folder arrives as an empty, typeless "file"
+  if (!files.length) return toast('Nothing to import: drop files, not folders.');
+  if (importing) return toast('An import is already running.');
+  importing = true;
+  const results = [];
+  try {
+    for (const [i, f] of files.entries()) {
+      modal(`Importing ${i + 1} of ${files.length}`, h('p', {}, f.name), h('p', { class: 'muted' }, 'Reading it and working out what it is…'));
+      try { results.push(await uploadForImport(f)); } catch (e) { results.push({ file: f.name, error: e.message }); }
+    }
+    try { PROFILE = await api('/profile'); renderCountdown(); } catch {}
+    go(current); // refresh the screen underneath with the new data
+    const ok = results.filter(r => !r.error).length;
+    modal(ok === results.length ? 'Import complete' : ok ? 'Import finished with problems' : 'Nothing was imported', ...results.map(r => r.error
+      ? h('div', { class: 'card', style: { background: 'var(--panel-2)', marginBottom: '10px' }, role: 'alert' }, h('b', {}, r.file), h('div', { class: 'bad' }, r.error))
+      : h('div', { class: 'card import-result', 'data-kind': r.kind, style: { background: 'var(--panel-2)', marginBottom: '10px' } }, h('b', {}, `${r.file} `), h('span', { class: 'tag' }, KIND_LABEL[r.kind] || r.kind),
+        h('div', { class: 'muted', style: { fontSize: '12px' } }, `Detected: ${r.detected}`), REPORT_LIST[r.kind]?.(r.report))));
+    if (ok) toast(`Imported ${ok} file${ok === 1 ? '' : 's'}`);
+  } finally { importing = false; }
+}
+
+function importDataCard() {
+  const pick = h('input', { type: 'file', multiple: true, id: 'import-pick', style: { display: 'none' }, onchange: e => { importFiles([...e.target.files]); e.target.value = ''; } });
+  return h('div', { class: 'card c12', id: 'import-data' }, h('h2', {}, 'Import data'),
+    h('p', { class: 'muted', style: { marginTop: 0 } }, 'Drag files from your computer onto this window, on any screen, and Ascend works out what each one is from its contents (not its name). You can drop several at once.'),
+    h('ul', { style: { paddingLeft: '18px', margin: '6px 0' } },
+      h('li', {}, h('b', {}, 'Command Center .html'), ': your day-by-day plan, coach and full-length scores.'),
+      h('li', {}, h('b', {}, 'Q Tracker .xlsx'), ': every logged question (needs the “Question Review” sheet).'),
+      h('li', {}, h('b', {}, 'Anki .apkg or .colpkg'), ': cards and full review history, read-only, deduplicated with AnkiConnect. If a package from a recent Anki version cannot be read, export again with “Support older Anki versions” ticked.'),
+      h('li', {}, h('b', {}, 'Anki text export .txt / .csv'), ': front/back flashcards only (these files hold no review history).')),
+    h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Re-importing is safe: nothing is duplicated. Imports never change Anki, and vault notes are never overwritten. Anything else you drop is refused with a message saying what it looks like.'),
+    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => pick.click() }, 'Choose files…'), pick, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'or just drop them anywhere')));
 }
 
 // ---------- Help center ----------
