@@ -107,3 +107,15 @@ test('upgrading a populated v1 database: backup taken, uids filled and unique, p
   assert.equal(S.getProfile(other).target_score, 528);
   assert.equal(S.listMissed(other)[0].why_wrong, 'x');
 });
+
+test('cloud-drive conflict copies (e.g. "abc123 (1).md") never double-count and own copies are ignored', () => {
+  const v = vault(), pc = dev(), mac = dev();
+  S.recordAttempt(pc, { source: 'uworld', external_id: '7', concept_id: 'titration', correct: false, confidence: 3 });
+  writeSyncFile(pc, v); writeSyncFile(mac, v);
+  const dir = path.join(v, SYNC_DIR), pcFile = deviceInfo(pc).id + '.md', macFile = deviceInfo(mac).id + '.md';
+  fs.copyFileSync(path.join(dir, pcFile), path.join(dir, pcFile.replace('.md', ' (1).md')));   // Google Drive style
+  fs.copyFileSync(path.join(dir, macFile), path.join(dir, macFile.replace('.md', '-conflict.md')));
+  importSyncFiles(mac, v, { force: true }); importSyncFiles(pc, v, { force: true });
+  assert.equal(mac.prepare('SELECT count(*) n FROM question_attempt').get().n, 1);
+  assert.equal(pc.prepare('SELECT count(*) n FROM question_attempt').get().n, 1);
+});

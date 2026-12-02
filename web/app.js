@@ -47,7 +47,7 @@ const INFO = {
   tutor: ['AI tutor', 'Ask anything from any screen (Ctrl+/). The tutor searches your vault, sees your weak concepts and error patterns, and knows which screen you are on. Simple questions go to a fast model; passage, calculation and multi-step questions escalate. Requires an Anthropic API key in Settings.'],
   obsidian: ['Obsidian vault', 'Markdown notes are the source of truth. Ascend keeps a local search index and re-indexes only changed files. It never overwrites an existing note.'],
   pomodoro: ['Focus timer', 'Completed focus blocks of 20+ minutes count toward your streak and study time. Interruptions are tracked so you can see focus quality.'],
-  sync: ['Sync across devices', 'Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: your API key, Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
+  sync: ['Sync across devices', 'Works with any free cloud folder (Google Drive, OneDrive, iCloud Drive, Dropbox); Obsidian Sync is not required. Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: your API key, Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
   weaktopics: ['Weakest topics', 'Your own topic labels from logged questions (including your imported tracker), merged regardless of capitalization, ranked by accuracy. Needs at least 2 attempts. Unlike Weakest concepts, this works even when a label is too broad to map to one curriculum concept.'],
   analytics: ['Analytics', 'Deeper cuts of the same records: timing, calibration, patterns, and per-concept mastery estimates combining accuracy with modeled recall decay (FSRS).'],
 };
@@ -486,12 +486,26 @@ VIEWS.obsidian = async () => {
       h('table', {}, h('tr', {}, ['Category', '', 'Concepts', 'Drafted', 'Verified'].map(x => h('th', {}, x))), cov.topics.map(t => h('tr', {}, h('td', {}, t.topic), h('td', {}, t.name), h('td', {}, t.concepts), h('td', { class: t.drafted ? 'warn' : 'faint' }, t.drafted), h('td', { class: t.verified ? 'good' : 'faint' }, t.verified))))));
 };
 
+// Which free cloud folder (if any) the vault lives in. Sync between computers only works if the vault is inside one.
+function cloudOf(p) {
+  const x = String(p || '').replace(/\\/g, '/').toLowerCase();
+  if (/google ?drive|googledrive|\/my drive\//.test(x)) return { name: 'Google Drive', tip: 'On the Mac, right-click the vault folder in Finder → "Available offline" so files are always on disk.' };
+  if (/onedrive/.test(x)) return { name: 'OneDrive', tip: 'On both computers, right-click the vault folder → "Always keep on this device".' };
+  if (/icloud|mobile documents|com~apple~clouddocs/.test(x)) return { name: 'iCloud Drive', tip: 'Turn off "Optimize Mac Storage" or keep the vault folder downloaded.' };
+  if (/dropbox/.test(x)) return { name: 'Dropbox', tip: 'Mark the vault folder "Available offline".' };
+  if (/sync/.test(x)) return { name: 'a sync folder', tip: '' };
+  return null;
+}
+
 async function syncCard() {
   const st = await api('/sync');
+  const cloud = cloudOf(st.folder);
   const name = h('input', { value: st.device.name, 'aria-label': 'This device name', style: { maxWidth: '220px' } });
   const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : fmtDate(t); };
   return h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Sync across devices', info('sync')),
-    h('p', { class: 'muted', style: { marginTop: 0 } }, 'Your study data is saved into the vault folder "MCAT Ascend Sync". Whatever syncs your vault (Obsidian Sync, OneDrive, Google Drive, Dropbox, Syncthing) carries it to your other devices. Point each device at the same vault.'),
+    h('p', { class: 'muted', style: { marginTop: 0 } }, 'Your study data is saved into your vault (folder "MCAT Ascend Sync"). To use it on another computer, keep the vault inside a free cloud folder such as Google Drive or OneDrive, install that app on both computers, and link the same folder here on each. Obsidian Sync is not needed.'),
+    cloud ? h('p', { class: 'good', style: { margin: '0 0 8px' } }, `✓ Your vault is inside ${cloud.name}. ${cloud.tip}`)
+      : h('p', { class: 'warn', style: { margin: '0 0 8px' } }, '⚠ Your vault does not look like it is inside a cloud folder, so other computers will not see your progress. Move the vault folder into Google Drive or OneDrive, then link the new location below.'),
     h('div', { class: 'row' }, h('span', { class: 'muted' }, 'This device'), name,
       h('button', { onclick: async () => { try { await api('/sync', { method: 'PUT', body: { device_name: name.value } }); toast('Renamed'); } catch (e) { fail(e); } } }, 'Rename'),
       h('button', { class: 'primary', onclick: async () => { try { const r = await api('/sync/now', { method: 'POST' }); const n = r.imported.reduce((a, x) => a + (x.added || 0) + (x.updated || 0), 0);
