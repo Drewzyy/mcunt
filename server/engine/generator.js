@@ -59,7 +59,7 @@ export async function suggestCard({ stem, choices = {}, correct, explanation, co
     const back = [right && `${correct}. ${right}`, firstSentence(explanation)].filter(Boolean).join(' · ').slice(0, 500);
     return back ? { front, back, source: 'page' } : null;
   };
-  if (!allowAI || !deps.apiKey) return plain();
+  if (!allowAI || !deps.runClaude) return plain();
   try {
     const r = await callJson({ ...deps, model: MODELS.fast, maxTokens: 400,
       system: 'You write ONE atomic Anki card (minimum information principle) that tests the single idea a student needed for this question. Never copy the question; test the underlying fact or relationship. Be scientifically exact. Return only JSON.',

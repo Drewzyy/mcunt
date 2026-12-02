@@ -14,7 +14,10 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ascend-e2e-'));
 const shots = path.resolve('screenshots'); fs.mkdirSync(shots, { recursive: true });
 const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ascend-e2e-vault-'));
 fs.cpSync(path.resolve('vault'), vaultDir, { recursive: true });
-const app = createApp({ dataDir, vaultDir });
+// Claude Code is stubbed as "not installed" so the run is deterministic and never spends the developer's plan.
+const claude = { run: async () => { throw Object.assign(new Error('Claude Code is not installed'), { code: 'not_installed', status: 412 }); },
+  status: async () => ({ installed: false, version: null, signed_in: false, error: 'Claude Code is not installed (the `claude` command was not found).' }) };
+const app = createApp({ dataDir, vaultDir, claude });
 await new Promise(r => app.server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${app.server.address().port}`;
 const browser = await chromium.launch();
@@ -161,11 +164,11 @@ try {
     await page.screenshot({ path: `${shots}/07-sync.png`, fullPage: true });
   });
 
-  await step('tutor without key streams honest offline answer with citations', async () => {
+  await step('tutor without Claude Code streams honest offline answer with citations', async () => {
     await page.keyboard.press('Control+/');
     await page.fill('#tq', 'why does a competitive inhibitor raise Km');
     await page.keyboard.press('Enter');
-    await page.waitForSelector('.msg:has-text("No Anthropic API key")');
+    await page.waitForSelector('.msg:has-text("Claude Code is not installed")');
     await page.waitForSelector('.meta button:has-text("Enzyme Inhibition")');
     await page.screenshot({ path: `${shots}/05-tutor.png` });
   });

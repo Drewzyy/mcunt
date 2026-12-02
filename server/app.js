@@ -11,6 +11,7 @@ import { AnkiClient, syncAnki, addCard, ankiSummary } from './engine/anki.js';
 import { indexVault, searchVault, readNote, coverage } from './engine/vault.js';
 import { askTutor, routeModel } from './engine/tutor.js';
 import { generateQuestion, listGenerated, revealKey, suggestCard } from './engine/generator.js';
+import { createClaude } from './engine/claude.js';
 
 import os from 'node:os';
 import * as sea from 'node:sea';
@@ -41,7 +42,7 @@ export function portableHome(execPath = process.execPath, platform = process.pla
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
-export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir: vaultArg, dbFile, anki, fetchImpl } = {}) {
+export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir: vaultArg, dbFile, anki, fetchImpl, claude } = {}) {
   const db = openDb(dbFile || path.join(dataDir, 'ascend.sqlite'));
   let vaultDir = vaultArg || process.env.ASCEND_VAULT || getMeta(db, 'vault_path') || path.join(DEFAULT_HOME, 'vault');
   // Notes the app has offered before are remembered, so a note you deleted is not brought back by a later update.
@@ -65,9 +66,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   }
   seedCurriculum(db);
   const token = ensureToken(db);
-  const secretsFile = path.join(dataDir, 'secrets.json');
-  const readSecrets = () => { try { return JSON.parse(fs.readFileSync(secretsFile, 'utf8')); } catch { return {}; } };
-  const apiKey = () => process.env.ANTHROPIC_API_KEY || readSecrets().anthropic;
+  const ai = claude || createClaude();
   const ankiClient = anki || new AnkiClient(process.env.ANKICONNECT_URL);
   try { indexVault(db, vaultDir); } catch (e) { console.warn('vault index:', e.message); }
 
@@ -128,7 +127,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     setTimeout(() => { spawn(process.execPath, [], { detached: true, stdio: 'ignore', env: { ...process.env, ASCEND_RESTARTED: '1' } }).unref(); process.exit(0); }, 300);
     return { restarting: true };
   });
-  on('POST', '/api/cards/suggest', async ({ body }) => (await suggestCard(body || {}, { allowAI: !!body?.allow_ai, apiKey: apiKey(), fetchImpl })) || err(422, 'not enough on the page to make a card'));
+  on('POST', '/api/cards/suggest', async ({ body }) => (await suggestCard(body || {}, { allowAI: !!body?.allow_ai, runClaude: ai.run })) || err(422, 'not enough on the page to make a card'));
   on('POST', '/api/concept/guess', ({ body }) => guessConcepts(db, body.text));
   on('GET', '/api/ext/info', () => ({ app: 'MCAT Ascend', version: VERSION, extension_dir: extDir }));
   on('GET', '/api/components', () => ({ version: VERSION, extension_dir: extDir, extension_present: fs.existsSync(path.join(extDir, 'manifest.json')), last_update: componentUpdate }));
@@ -150,8 +149,10 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   });
   on('GET', '/api/vault/note', ({ query }) => ({ path: query.get('path'), content: readNote(vaultDir, query.get('path')) }));
   on('GET', '/api/vault/coverage', () => ({ vault: vaultDir, notes: db.prepare('SELECT count(*) n FROM vault_note').get().n, topics: coverage(db) }));
-  on('GET', '/api/ai', () => ({ configured: !!apiKey(), source: process.env.ANTHROPIC_API_KEY ? 'env' : readSecrets().anthropic ? 'local file' : null,
-    usage: db.prepare("SELECT model, count(*) n, sum(input_tokens) input, sum(output_tokens) output, avg(latency_first_ms) first_ms FROM tutor_message WHERE role='assistant' GROUP BY model").all() }));
+  const aiUsage = () => db.prepare("SELECT model, count(*) n, sum(input_tokens) input, sum(output_tokens) output, avg(latency_first_ms) first_ms FROM tutor_message WHERE role='assistant' GROUP BY model").all();
+  on('GET', '/api/ai', async () => ({ ...(await ai.status()), provider: 'claude-cli', usage: aiUsage() }));
+  on('GET', '/api/ai/usage', () => ({ usage: aiUsage() }));
+  on('POST', '/api/ai/check', async () => ai.status({ force: true }));
   on('POST', '/api/plan/import', ({ body }) => {
     if (typeof body.html !== 'string' || body.html.length < 100) err(400, 'choose your Command Center .html file');
     return importCommandCenter(db, body.html, { vaultDir, progressJson: body.progress || null });
@@ -173,14 +174,8 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     if (body.device_name != null) { const n = String(body.device_name).trim().slice(0, 40); if (!n) err(400, 'name required'); setMeta(db, 'device_name', n); }
     sync?.runNow(); return syncStatus(db, vaultDir);
   });
-  on('PUT', '/api/ai', ({ body }) => {
-    if (body.anthropic != null && !/^(sk-ant-[\w-]{20,})?$/.test(body.anthropic)) err(400, 'key format not recognised');
-    const s = readSecrets(); if (body.anthropic) s.anthropic = body.anthropic; else delete s.anthropic;
-    fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(secretsFile, JSON.stringify(s), { mode: 0o600 });
-    return { configured: !!apiKey() };
-  });
   on('GET', '/api/tutor/route', ({ query }) => ({ tier: routeModel(query.get('q') || '') }));
-  on('POST', '/api/generate', async ({ body }) => generateQuestion(db, body, { apiKey: apiKey(), fetchImpl }));
+  on('POST', '/api/generate', async ({ body }) => generateQuestion(db, body, { runClaude: ai.run }));
   on('GET', '/api/generated', ({ query }) => listGenerated(db, { concept_id: query.get('concept') || undefined, status: query.get('status') || 'verified' }));
   on('POST', '/api/generated/:id/answer', ({ params, body }) => {
     const key = revealKey(db, +params.id); if (!key) err(404, 'not found');
@@ -235,9 +230,10 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     let body; try { body = await readBody(req); } catch (e) { return json(res, 400, { error: e.message }); }
     if (!body.question?.trim()) return json(res, 400, { error: 'question required' });
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' });
+    const ac = new AbortController(); res.on('close', () => { if (!res.writableEnded) ac.abort(); });
     const send = (ev, d) => res.write(`event: ${ev}\ndata: ${JSON.stringify(d)}\n\n`);
     try {
-      const r = await askTutor({ db, vaultDir, question: body.question, ctx: body.context || {}, history: body.history || [], apiKey: apiKey(), fetchImpl,
+      const r = await askTutor({ db, vaultDir, question: body.question, ctx: body.context || {}, history: body.history || [], runClaude: ai.run, signal: ac.signal,
         onText: t => send('text', t) });
       send('done', { model: r.model, tier: r.tier, citations: r.citations, firstTokenMs: r.firstTokenMs, offline: !!r.offline });
     } catch (e) { send('error', { error: e.message }); }

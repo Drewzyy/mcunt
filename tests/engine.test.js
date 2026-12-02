@@ -181,14 +181,16 @@ test('model routing escalates only for complex questions', () => {
 test('generator stores verified only when blind verifier agrees; key hidden from list', async () => {
   const db = fresh();
   const q = { passage: null, stem: 'An enzyme assay...?', choices: { A: 'a', B: 'b', C: 'c', D: 'd' }, answer: 'B', explanation: 'because', distractor_notes: { A: 'x' } };
-  const mk = verifierAnswer => async (url, opts) => {
-    const sys = JSON.parse(opts.body).system;
-    const payload = sys.includes('independent') ? { answer: verifierAnswer, single_best_answer: true, scientific_errors: [], ambiguities: [], reasoning: 'r' } : q;
-    return { ok: true, json: async () => ({ content: [{ type: 'text', text: JSON.stringify(payload) }] }) };
+  const models = [];
+  const mk = verifierAnswer => async ({ system, model }) => {
+    models.push(model);
+    const payload = system.includes('independent') ? { answer: verifierAnswer, single_best_answer: true, scientific_errors: [], ambiguities: [], reasoning: 'r' } : q;
+    return { text: JSON.stringify(payload) };
   };
-  const ok = await generateQuestion(db, { concept_id: 'enzyme-inhibition' }, { apiKey: 'k', fetchImpl: mk('B') });
+  const ok = await generateQuestion(db, { concept_id: 'enzyme-inhibition' }, { runClaude: mk('B') });
+  assert.deepEqual(models, ['haiku', 'sonnet']); // generate cheap, verify with the stronger model
   assert.equal(ok.status, 'verified');
-  const bad = await generateQuestion(db, { concept_id: 'enzyme-inhibition' }, { apiKey: 'k', fetchImpl: mk('C') });
+  const bad = await generateQuestion(db, { concept_id: 'enzyme-inhibition' }, { runClaude: mk('C') });
   assert.equal(bad.status, 'rejected');
   const list = listGenerated(db);
   assert.equal(list.length, 1); assert.equal(list[0].answer, undefined);
@@ -211,8 +213,8 @@ test('card suggestion: plain card from the page without AI; AI card when allowed
   const q = { stem: 'Light passes from air into glass. Which quantity stays the same?', choices: { A: 'Wavelength', B: 'Speed', C: 'Frequency' }, correct: 'C',
     explanation: 'Correct answer: C. Frequency is set by the source. Speed and wavelength both drop.' };
   assert.deepEqual(await suggestCard(q), { front: q.stem, back: 'C. Frequency · Frequency is set by the source.', source: 'page' });
-  const fetchImpl = async () => ({ ok: true, json: async () => ({ content: [{ type: 'text', text: '{"front":"What stays constant at a boundary?","back":"Frequency"}' }] }) });
-  assert.equal((await suggestCard(q, { allowAI: true, apiKey: 'k', fetchImpl })).source, 'ai');
-  assert.equal((await suggestCard(q, { allowAI: false, apiKey: 'k', fetchImpl })).source, 'page'); // page toggle off → never sent to AI
+  const runClaude = async () => ({ text: '{"front":"What stays constant at a boundary?","back":"Frequency"}' });
+  assert.equal((await suggestCard(q, { allowAI: true, runClaude })).source, 'ai');
+  assert.equal((await suggestCard(q, { allowAI: false, runClaude })).source, 'page'); // page toggle off → never sent to AI
   assert.equal(await suggestCard({}), null);
 });

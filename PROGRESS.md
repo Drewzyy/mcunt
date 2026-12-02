@@ -21,13 +21,13 @@ Repo was empty. No HTML dashboard reference was provided, so the design was buil
 
 ### Implemented but NOT verified live
 - Anki sync against real Anki desktop (protocol double only)
-- Tutor and question generator against the real Anthropic API (needs key)
+- Tutor and question generator through the real Claude CLI: runner verified with a live call; generator/tutor UI flows use stubs
 
 ### Not built
 Chrome extension, Anki add-on, Discord bot, video/audio recommendations, GitHub updater, Tauri shell, bidirectional Obsidian sync with conflict handling, learning-method experiments, interactive labs, passage annotation, practice exams, weekly reports, notification scheduler.
 
 ### Next steps, in order
-1. User adds an Anthropic key and runs the tutor and generator once to verify live behavior.
+1. User installs Claude Code, runs `claude` once to sign in, then tries the tutor and generator.
 2. Have the content-reviewer agent verify the 6 drafted notes; then write notes for every concept (research queue per category).
 3. Chrome MV3 extension: side panel + manual capture posting to /api/attempts (token pasted in options).
 4. Practice exam mode from verified generated questions (timed, flagging, review).
@@ -134,3 +134,11 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Verified locally (Linux): `cargo build` of src-tauri; ran the debug shell under Xvfb with the real SEA engine: engine spawned, served on 4317, the WebKitGTK window rendered the full dashboard (token, CSP, fonts OK), engine stopped when the shell was killed. New tests: desktop update mode, updater asset choice.
 - NOT verified here: Windows WebView2 / NSIS installer, macOS WKWebView / DMG / Gatekeeper, the system-browser handoff for external links, the error dialog, `CREATE_NO_WINDOW` behavior. These are only exercised by CI builds and smoke starts (which check the engine, not the window).
 - Not built: code signing/notarization, single-instance handling (a second launch shows the "already running" dialog), desktop auto-install of updates.
+
+## Session 2: AI through your Claude login (v0.7.1)
+- No API keys anywhere. `server/engine/claude.js` runs the local `claude -p` CLI (tools off, no MCP, empty cwd, prompt on stdin, Haiku default, Sonnet only for the deep tier / verifier). Tutor streaming, question generator, card suggestion all go through it; callers take an injectable `runClaude`.
+- Settings → AI (Claude login): status (installed / version / signed in), setup steps, Check again. `GET /api/ai`, `POST /api/ai/check`. Key UI and `PUT /api/ai` removed.
+- Offline (not installed / not signed in): tutor lists matching vault notes with a clear message; card suggestion falls back to the plain card.
+- Tests: new `tests/claude.test.js` (args never contain user text, tools disabled, haiku/sonnet routing, recorded stream-json fixture `tests/fixtures/claude-stream.jsonl`, not installed, not signed in, timeout/abort, status cache). e2e scripts stub the runner.
+- Verified live here: real CLI call streamed text via the runner, and a prompt asking for `ls` executed nothing (tools disabled). Sandbox auth is provided by the host, so the "user signs in with `claude`" flow itself was not exercised.
+- Observed once: a real CLI call kept running after streaming finished (did not exit before a 120 s shell limit); the runner's timeout (180 s) kills such processes.

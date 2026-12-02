@@ -21,15 +21,17 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-e2e-'));
 const vaultDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ext-e2e-vault-'));
 fs.cpSync(path.resolve('vault'), vaultDir, { recursive: true });
 const aiRequests = [];
-const aiFetch = async (url, opts) => {
-  const body = JSON.parse(opts.body); aiRequests.push(body);
-  if (!body.stream) return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ front: 'What stays constant when light enters glass?', back: 'Frequency' }) }] }), { status: 200 });
-  const sse = ['message_start', 'content_block_delta', 'message_delta'].map(t => `event: ${t}\ndata: ${JSON.stringify(t === 'content_block_delta'
-    ? { type: t, delta: { type: 'text_delta', text: 'Stub tutor answer.' } } : t === 'message_start' ? { type: t, message: { usage: { input_tokens: 1 } } } : { type: t, usage: { output_tokens: 3 } })}\n\n`).join('');
-  return new Response(sse, { status: 200 });
+// Claude Code runner stub: records what would be sent to the CLI (the prompt goes on stdin in the real runner).
+const claude = {
+  run: async ({ system, prompt, model, onText }) => {
+    aiRequests.push({ system, prompt, model });
+    if (/atomic Anki card/.test(system)) return { text: JSON.stringify({ front: 'What stays constant when light enters glass?', back: 'Frequency' }), model };
+    onText?.('Stub tutor answer.');
+    return { text: 'Stub tutor answer.', model, usage: { input_tokens: 1, output_tokens: 3 }, firstTokenMs: 1 };
+  },
+  status: async () => ({ installed: true, version: 'stub', signed_in: true, error: null }),
 };
-fs.writeFileSync(path.join(dataDir, 'secrets.json'), JSON.stringify({ anthropic: 'sk-ant-test-key-for-e2e-only-000000' }));
-const app = createApp({ dataDir, vaultDir, anki: new AnkiClient('http://x', ankiFetch), fetchImpl: aiFetch });
+const app = createApp({ dataDir, vaultDir, anki: new AnkiClient('http://x', ankiFetch), claude });
 await new Promise(r => app.server.listen(4317, '127.0.0.1', r));
 
 // A qbank-like site: the question lives in an iframe (as many qbanks render it) and changes without a reload.

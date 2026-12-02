@@ -3,4 +3,4 @@
 - `npm run e2e:ext`: 6 steps, real unpacked extension in Chromium
 - `npm run e2e`: 21 Playwright steps against the real server, covering token/Host rejection, tour, settings, logging, diagnosis, missions, exams, dashboard numbers, dark mode persistence, info modal, vault search, offline tutor, mobile overflow, and every route.
 
-Not yet tested against live services: real Anki desktop, the Anthropic API (tutor streaming, generator). Both use documented protocols and are covered by protocol doubles only.
+Not yet tested against live services: real Anki desktop, the Claude CLI tutor/generator flows (the runner itself was exercised once against the real CLI). Covered by a stubbed runner and a recorded stream-json fixture.

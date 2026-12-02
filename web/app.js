@@ -44,10 +44,10 @@ const INFO = {
   anki: ['Anki and retention', 'Syncs cards and full review history from Anki through the AnkiConnect add-on (code 2055492159). Retention = share of mature/young review answers not pressed Again in 30 days. Read-only: Ascend never reschedules cards.'],
   curriculum: ['Curriculum', 'The AAMC content outline: foundational concepts and content categories, with a starting set of concepts under each. Coverage shows which concepts have notes in your vault and whether they are verified.'],
   exams: ['Full-length exams', 'Log every full-length. Section scores must be 118-132 and must sum to the total.'],
-  tutor: ['AI tutor', 'Ask anything from any screen (Ctrl+/). The tutor searches your vault, sees your weak concepts and error patterns, and knows which screen you are on. Simple questions go to a fast model; passage, calculation and multi-step questions escalate. Requires an Anthropic API key in Settings.'],
+  tutor: ['AI tutor', 'Ask anything from any screen (Ctrl+/). The tutor searches your vault, sees your weak concepts and error patterns, and knows which screen you are on. Simple questions go to a fast model; passage, calculation and multi-step questions escalate. Runs through Claude Code signed in with your Claude account (Settings → AI); no API key.'],
   obsidian: ['Obsidian vault', 'Markdown notes are the source of truth. Ascend keeps a local search index and re-indexes only changed files. It never overwrites an existing note.'],
   pomodoro: ['Focus timer', 'Completed focus blocks of 20+ minutes count toward your streak and study time. Interruptions are tracked so you can see focus quality.'],
-  sync: ['Sync across devices', 'Works with any free cloud folder (Google Drive, OneDrive, iCloud Drive, Dropbox); Obsidian Sync is not required. Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: your API key, Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
+  sync: ['Sync across devices', 'Works with any free cloud folder (Google Drive, OneDrive, iCloud Drive, Dropbox); Obsidian Sync is not required. Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
   weaktopics: ['Weakest topics', 'Your own topic labels from logged questions (including your imported tracker), merged regardless of capitalization, ranked by accuracy. Needs at least 2 attempts. Unlike Weakest concepts, this works even when a label is too broad to map to one curriculum concept.'],
   analytics: ['Analytics', 'Deeper cuts of the same records: timing, calibration, patterns, and per-concept mastery estimates combining accuracy with modeled recall decay (FSRS).'],
 };
@@ -243,8 +243,8 @@ VIEWS.missions = async () => {
 // ---------- Tutor ----------
 const tutorState = { history: [], conversation: 'c' + Date.now() };
 VIEWS.tutor = async () => {
-  const ai = await api('/ai');
-  return page('AI Tutor', 'tutor', ai.configured ? 'Ask anything. The tutor uses your vault and your performance history.' : 'No API key configured: the tutor will only list matching vault notes. Add a key in Settings.',
+  const ai = await api('/ai/usage'); // usage only: never waits on a Claude sign-in probe
+  return page('AI Tutor', 'tutor', 'Ask anything. The tutor uses your vault and your performance history. Without Claude Code signed in (Settings → AI) it only lists matching vault notes.',
     h('div', { class: 'grid' }, h('div', { class: 'card c8' }, h('h2', {}, 'Start a session'),
       h('div', { class: 'chips' }, ['Explain enzyme inhibition with ELI5 first', 'Quiz me Socratically on buffers, one question at a time', 'Why is negative reinforcement not punishment?', 'Give me a brutal but accurate mnemonic for anode vs cathode']
         .map(q => h('span', { class: 'chip', role: 'button', tabindex: 0, onclick: () => openTutor(q, { screen: 'tutor' }) }, q))),
@@ -339,7 +339,7 @@ VIEWS.questions = async () => {
     h('div', { class: 'grid' },
       h('div', { class: 'card c6' }, h('h2', {}, 'Log an attempt'), logForm),
       h('div', { class: 'card c6' }, h('h2', {}, 'Original practice'), genForm,
-        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Requires an API key. Each question is solved blind by a second model; disagreements are discarded.'),
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Needs Claude Code signed in with your Claude account (Settings → AI). Each question is solved blind by a second model; disagreements are discarded.'),
         gen.length ? gen.slice(0, 20).map(q => practiceItem(q)) : h('div', { class: 'empty' }, 'No verified questions yet.'))));
 };
 function practiceItem(q) {
@@ -534,6 +534,18 @@ VIEWS.videos = async () => page('Video Library', null, null, h('div', { class: '
   h('p', { class: 'muted' }, 'Planned in Stage 6. See FEATURE_ROADMAP.md.')));
 
 // ---------- Settings ----------
+function aiCard(ai) {
+  const ready = ai.installed && ai.signed_in;
+  const state = ready ? `Ready. Claude Code ${ai.version || ''} is signed in.` : ai.installed ? 'Claude Code is installed but not signed in.' : 'Claude Code is not installed.';
+  const out = h('p', { class: 'muted', id: 'ai-status' }, state + (ai.error && !ready ? ` (${ai.error})` : ''));
+  return h('div', { class: 'card c6' }, h('h2', {}, 'AI (Claude login)'), out,
+    h('p', { class: 'muted' }, 'The tutor, question generator and card suggestions run through the Claude Code app on this computer, using your own Claude account. There is no API key. Usage counts against your Claude plan. Fast answers use Haiku; hard multi-step questions use Sonnet.'),
+    ready ? null : h('ol', { class: 'muted', style: { paddingLeft: '18px' } },
+      h('li', {}, 'Install Claude Code (see claude.com/claude-code).'),
+      h('li', {}, 'Open a terminal, run claude once, and sign in with your Claude account.'),
+      h('li', {}, 'Come back here and press Check again.')),
+    h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async e => { e.target.disabled = true; out.textContent = 'Checking…'; try { await api('/ai/check', { method: 'POST' }); go('settings'); } catch (er) { fail(er); e.target.disabled = false; } } }, 'Check again')));
+}
 VIEWS.settings = async () => {
   const [p, ai, res] = await Promise.all([api('/profile'), api('/ai'), api('/resources')]);
   const field = (k, l, type = 'text', extra = {}) => h('div', {}, h('label', { for: 's-' + k }, l), h('input', { id: 's-' + k, type, value: p[k] ?? '', ...extra }));
@@ -545,7 +557,6 @@ VIEWS.settings = async () => {
     h('div', {}, h('label', { for: 'r-kind' }, 'Kind'), h('select', { id: 'r-kind' }, ['qbank', 'full-length', 'content', 'video', 'other'].map(k => h('option', {}, k)))),
     h('div', {}, h('label', { for: 'r-pri' }, 'Priority'), h('select', { id: 'r-pri' }, [1, 2, 3].map(n => h('option', { value: n, selected: n === 2 }, n)))),
     h('div', { style: { alignSelf: 'end' } }, h('button', { class: 'primary' }, 'Add resource')));
-  const keyIn = h('input', { type: 'password', placeholder: ai.configured ? `Configured (${ai.source})` : 'sk-ant-…', autocomplete: 'off' });
   return page('Settings', null, null, h('div', { class: 'grid' },
     h('div', { class: 'card c6' }, h('h2', {}, 'Profile'), h('div', { class: 'form' }, field('name', 'Name'), field('exam_date', 'Exam date', 'date'), field('target_score', 'Target score', 'number', { min: 472, max: 528 }), field('daily_hours', 'Study hours / day', 'number', { min: 0, max: 16, step: 0.5 })),
       h('label', {}, 'Rest days'), h('div', { class: 'chips' }, 'Sun Mon Tue Wed Thu Fri Sat'.split(' ').map((d, i) => h('span', { class: 'chip' + (days.has(i) ? ' on' : ''), role: 'button', tabindex: 0, onclick: e => { days.has(i) ? days.delete(i) : days.add(i); e.target.classList.toggle('on'); } }, d))),
@@ -564,9 +575,7 @@ VIEWS.settings = async () => {
     trackerCard(),
     h('div', { class: 'card c6' }, h('h2', {}, 'Browser extension'), extensionInfo()),
     h('div', { class: 'card c6' }, h('h2', {}, 'Updates'), updateInfo()),
-    h('div', { class: 'card c6' }, h('h2', {}, 'AI'), h('p', { class: 'muted' }, 'Key is stored locally in data/secrets.json (mode 600) or read from ANTHROPIC_API_KEY. It never leaves this machine except to call api.anthropic.com.'),
-      keyIn, h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async () => { try { await api('/ai', { method: 'PUT', body: { anthropic: keyIn.value.trim() } }); toast('Saved'); go('settings'); } catch (e) { fail(e); } } }, 'Save key'),
-        h('button', { onclick: async () => { await api('/ai', { method: 'PUT', body: { anthropic: '' } }); toast('Removed'); go('settings'); } }, 'Remove'))),
+    aiCard(ai),
     h('div', { class: 'card c6' }, h('h2', {}, 'Data'), h('p', { class: 'muted' }, 'A backup is made automatically once a day at launch (last 20 kept).'),
       h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api('/backup', { method: 'POST' }); toast('Backup: ' + r.file); } }, 'Back up now'),
         h('button', { onclick: async () => { const j = await api('/export'); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })), download: `mcat-ascend-export-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); } }, 'Export JSON'))),
@@ -686,7 +695,7 @@ const TOUR = [
   ['nav-anki', 'Anki', 'Sync review history to measure real retention.', 'dashboard'],
   ['nav-obsidian', 'Obsidian', 'Your permanent knowledge vault, searchable by you and the tutor.', 'dashboard'],
   ['pomodoro', 'Focus timer', 'Run focus blocks; completed ones count toward your streak.', 'dashboard'],
-  ['nav-settings', 'Settings', 'Exam date, study hours, resources, theme, coach, API key, backups.', 'dashboard'],
+  ['nav-settings', 'Settings', 'Exam date, study hours, resources, theme, coach, AI (Claude login), backups.', 'dashboard'],
 ];
 function startTour(i) {
   const root = $('#tour');
