@@ -611,6 +611,26 @@ VIEWS.videos = async () => page('Video Library', null, null, h('div', { class: '
   h('p', { class: 'muted' }, 'Planned in Stage 6. See FEATURE_ROADMAP.md.')));
 
 // ---------- Settings ----------
+function gcalCard(g) {
+  const st = g.settings, s = g.status || {}, vals = {};
+  const num = (k, label, min, max) => h('div', {}, h('label', { for: 'g-' + k }, label), h('input', { id: 'g-' + k, type: 'number', min, max, value: st[k] }));
+  const save = async (body, msg = 'Saved') => { try { await api('/gcal', { method: 'PUT', body }); toast(msg); go('settings'); } catch (e) { fail(e); } };
+  const ops = s.ops ? `${s.ops.create || 0} created, ${s.ops.update || 0} updated, ${s.ops.delete || 0} removed (${s.ops_applied ?? 0}/${s.ops_total ?? 0} verified)` : null;
+  const status = !s.last_run_at && !s.skipped_at ? 'Never run.' : s.ok === false ? `Last run ${new Date(s.last_run_at).toLocaleString()}: failed. ${s.error || ''}` : `Last run ${new Date(s.last_run_at || s.skipped_at).toLocaleString()}: ${ops || s.note || 'nothing to change'}.`;
+  return h('div', { class: 'card c12' }, h('h2', {}, 'Google Calendar'),
+    h('p', { class: 'muted' }, 'The app builds your study schedule from today’s checklist, carried-over items and adaptive tasks, then asks Claude (your own login, no keys) to put it on a separate calendar named "' + g.calendar_name + '" using your claude.ai Google Calendar connector. It reads your main calendar only to avoid busy times and never edits any other calendar.'),
+    h('p', { class: 'muted' }, 'Needs: ', g.requirement),
+    h('div', { class: 'row' }, h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', id: 'g-enabled', checked: st.enabled, onchange: e => { if (e.target.checked && !confirm('Turn this on? The app will create and update events on your "' + g.calendar_name + '" Google calendar through your Claude login.')) { e.target.checked = false; return; } save({ enabled: e.target.checked }, e.target.checked ? 'On: first sync running' : 'Off'); } }), 'Keep my Google Calendar up to date')),
+    h('div', { class: 'form' }, h('div', {}, h('label', { for: 'g-start' }, 'Study window starts'), h('input', { id: 'g-start', type: 'time', value: st.start })),
+      h('div', {}, h('label', { for: 'g-end' }, 'Study window ends'), h('input', { id: 'g-end', type: 'time', value: st.end })),
+      num('break_minutes', 'Break length (min)', 0, 60), num('break_every', 'Break after (min of study)', 20, 240), num('horizon_days', 'Days ahead', 1, 14)),
+    h('div', { class: 'row', style: { marginTop: '8px' } },
+      h('button', { class: 'primary', onclick: () => save({ start: document.getElementById('g-start').value, end: document.getElementById('g-end').value, break_minutes: +document.getElementById('g-break_minutes').value, break_every: +document.getElementById('g-break_every').value, horizon_days: +document.getElementById('g-horizon_days').value }) }, 'Save window and breaks'),
+      h('button', { disabled: !st.enabled, onclick: async e => { e.target.disabled = true; e.target.textContent = 'Syncing…'; try { await api('/gcal/run', { method: 'POST' }); go('settings'); } catch (er) { fail(er); e.target.disabled = false; } } }, 'Run now'),
+      h('button', { class: 'ghost', onclick: async () => { if (!confirm('Delete every event this app created on the "' + g.calendar_name + '" calendar? Events on other calendars, and events you added yourself, are not touched. This also turns the feature off.')) return;
+        try { const r = await api('/gcal/remove', { method: 'POST', body: { confirm: true } }); toast(`Removed ${r.removed} events`); go('settings'); } catch (er) { fail(er); } } }, 'Remove MCAT Ascend events')),
+    h('p', { class: 'muted', id: 'gcal-status', style: { marginTop: '8px' } }, status, s.unscheduled ? ` ${s.unscheduled} item(s) did not fit in your study window.` : ''));
+}
 function aiCard(ai) {
   const ready = ai.installed && ai.signed_in;
   const state = ready ? `Ready. Claude Code ${ai.version || ''} is signed in.` : ai.installed ? 'Claude Code is installed but not signed in.' : 'Claude Code is not installed.';
@@ -624,7 +644,7 @@ function aiCard(ai) {
     h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async e => { e.target.disabled = true; out.textContent = 'Checking…'; try { await api('/ai/check', { method: 'POST' }); go('settings'); } catch (er) { fail(er); e.target.disabled = false; } } }, 'Check again')));
 }
 VIEWS.settings = async () => {
-  const [p, ai, res] = await Promise.all([api('/profile'), api('/ai'), api('/resources')]);
+  const [p, ai, res, gcal] = await Promise.all([api('/profile'), api('/ai'), api('/resources'), api('/gcal')]);
   const field = (k, l, type = 'text', extra = {}) => h('div', {}, h('label', { for: 's-' + k }, l), h('input', { id: 's-' + k, type, value: p[k] ?? '', ...extra }));
   const days = new Set(p.rest_days);
   const save = async body => { try { PROFILE = await api('/profile', { method: 'PUT', body }); applyTheme(); renderCountdown(); toast('Saved'); } catch (e) { fail(e); } };
@@ -654,6 +674,7 @@ VIEWS.settings = async () => {
     h('div', { class: 'card c6' }, h('h2', {}, 'Browser extension'), extensionInfo()),
     h('div', { class: 'card c6' }, h('h2', {}, 'Updates'), updateInfo()),
     aiCard(ai),
+    gcalCard(gcal),
     h('div', { class: 'card c6' }, h('h2', {}, 'Data'), h('p', { class: 'muted' }, 'A backup is made automatically once a day at launch (last 20 kept).'),
       h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api('/backup', { method: 'POST' }); toast('Backup: ' + r.file); } }, 'Back up now'),
         h('button', { onclick: async () => { const j = await api('/export'); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })), download: `mcat-ascend-export-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); } }, 'Export JSON'))),

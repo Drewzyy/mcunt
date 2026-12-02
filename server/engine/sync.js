@@ -53,6 +53,8 @@ export function exportSnapshot(db) {
     tombstones: all('SELECT * FROM sync_tombstone'),
     plan_days: all('SELECT * FROM plan_day'),
     plan_items: all('SELECT uid,date,idx,label,cat,source_key,done_at,updated_at FROM plan_item'),
+    gcal_events: all('SELECT key,event_id,calendar_id,date,hash,deleted,updated_at FROM gcal_event'),
+    gcal_locks: all('SELECT day,device,at FROM gcal_lock'),
   };
 }
 
@@ -194,6 +196,13 @@ export function mergeSnapshot(db, s) {
       if (!l) { if (db.prepare('SELECT 1 FROM plan_day WHERE date=?').get(it.date)) { db.prepare('INSERT INTO plan_item(uid,date,idx,label,cat,source_key,done_at,updated_at) VALUES (?,?,?,?,?,?,?,?)').run(it.uid, it.date, it.idx, it.label, it.cat, it.source_key, it.done_at, it.updated_at); c.added++; } }
       else if (newer(it.updated_at, l.updated_at) || (iso(it.updated_at) === iso(l.updated_at) && it.done_at && !l.done_at)) { db.prepare('UPDATE plan_item SET done_at=?, updated_at=? WHERE uid=?').run(it.done_at, it.updated_at, it.uid); c.updated++; }
     }
+    // Google Calendar mapping: newest row wins per key (a delete is a row with deleted=1); locks: newest per day
+    for (const g of s.gcal_events || []) {
+      const l = db.prepare('SELECT updated_at FROM gcal_event WHERE key=?').get(g.key);
+      if (!l) { db.prepare('INSERT INTO gcal_event(key,event_id,calendar_id,date,hash,deleted,updated_at) VALUES (?,?,?,?,?,?,?)').run(g.key, g.event_id, g.calendar_id, g.date, g.hash, g.deleted ? 1 : 0, g.updated_at); c.added++; }
+      else if (newer(g.updated_at, l.updated_at)) { db.prepare('UPDATE gcal_event SET event_id=?,calendar_id=?,date=?,hash=?,deleted=?,updated_at=? WHERE key=?').run(g.event_id, g.calendar_id, g.date, g.hash, g.deleted ? 1 : 0, g.updated_at, g.key); c.updated++; }
+    }
+    for (const k of s.gcal_locks || []) db.prepare('INSERT INTO gcal_lock(day,device,at) VALUES (?,?,?) ON CONFLICT(day) DO UPDATE SET device=excluded.device, at=excluded.at WHERE excluded.at > gcal_lock.at').run(k.day, k.device, k.at);
     if (c.added || c.updated) rebuildConceptStates(db);
   });
   return c;

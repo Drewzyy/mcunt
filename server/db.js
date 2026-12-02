@@ -324,6 +324,17 @@ export const MIGRATIONS = [
   );
   ALTER TABLE question_record ADD COLUMN pct_others INTEGER;
   `,
+  // 7: Google Calendar planning (v0.10.0). gcal_event maps a stable app key (plan:<uid>, task:..., fl:<date>, exam:<date>) to the event id
+  // created on the dedicated "MCAT Ascend" calendar; deleted=1 rows are kept so a delete travels to the other device. gcal_lock is a
+  // per-day "someone is writing right now" marker, synced through the vault so two devices rarely collide. Neither holds calendar content.
+  `
+  CREATE TABLE gcal_event (
+    key TEXT PRIMARY KEY, event_id TEXT, calendar_id TEXT NOT NULL, date TEXT NOT NULL, hash TEXT, deleted INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX idx_gcal_event_date ON gcal_event(date);
+  CREATE TABLE gcal_lock (day TEXT PRIMARY KEY, device TEXT NOT NULL, at TEXT NOT NULL);
+  `,
 ];
 
 export function openDb(file) {

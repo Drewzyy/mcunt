@@ -11,7 +11,7 @@ import { importArsenal, importStratNotes, looksLikeStratNotes } from './arsenal.
 export const COACH_DIR = `${SYNC_DIR}/coach`;
 // Unchecked items in these categories carry forward to today (mirrors the original Command Center).
 const ROLLOVER_CATS = new Set(['read', 'anki', 'uworld', 'review']);
-const rolloverEligible = it => ROLLOVER_CATS.has(it.cat) && !(it.cat === 'anki' && /due reviews/i.test(it.label));
+export const rolloverEligible = it => ROLLOVER_CATS.has(it.cat) && !(it.cat === 'anki' && /due reviews/i.test(it.label));
 const DEFAULT_MOODS = [
   { min: 0, text: 'Nothing checked off yet today. Start with the first task.', water: 6 },
   { min: 0.01, text: 'A few things done, plenty left.', water: 18 },

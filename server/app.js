@@ -12,6 +12,9 @@ import { indexVault, searchVault, readNote, coverage } from './engine/vault.js';
 import { askTutor, routeModel } from './engine/tutor.js';
 import { generateQuestion, listGenerated, revealKey, suggestCard } from './engine/generator.js';
 import { createClaude } from './engine/claude.js';
+import * as G from './engine/gcal.js';
+import { createGcalScheduler } from './engine/gcal.js';
+import { CALENDAR_NAME } from './engine/calendarPlan.js';
 
 import os from 'node:os';
 import * as sea from 'node:sea';
@@ -46,7 +49,7 @@ export function portableHome(execPath = process.execPath, platform = process.pla
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
-export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir: vaultArg, dbFile, anki, fetchImpl, claude } = {}) {
+export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir: vaultArg, dbFile, anki, fetchImpl, claude, gcalRun } = {}) {
   const db = openDb(dbFile || path.join(dataDir, 'ascend.sqlite'));
   let vaultDir = vaultArg || process.env.ASCEND_VAULT || getMeta(db, 'vault_path') || path.join(DEFAULT_HOME, 'vault');
   // Notes the app has offered before are remembered, so a note you deleted is not brought back by a later update.
@@ -183,6 +186,15 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/plan/today', () => planToday(db, vaultDir));
   on('GET', '/api/plan/schedule', () => planSchedule(db));
   on('PUT', '/api/plan/item/:id', ({ params, body }) => setItemDone(db, +params.id, !!body.done) || err(404, 'item not found'));
+  // Google Calendar through the Claude login (Settings → Google Calendar). Off by default; nothing is written until the user enables it.
+  const gcalState = () => ({ settings: G.getSettings(db), status: G.getStatus(db), calendar_name: CALENDAR_NAME, calendar_id: getMeta(db, 'gcal_calendar_id') || null,
+    mapped_events: db.prepare('SELECT count(*) n FROM gcal_event WHERE deleted=0').get().n,
+    requirement: 'Connect Google Calendar in claude.ai → Settings → Connectors, sign in to Claude Code with the same account, and create a calendar named "MCAT Ascend" in Google Calendar.' });
+  on('GET', '/api/gcal', gcalState);
+  on('PUT', '/api/gcal', ({ body }) => { try { G.setSettings(db, body || {}); } catch (e) { throw err(400, e.message); } if (G.getSettings(db).enabled) gcal?.runNow().catch(() => {}); return gcalState(); });
+  on('POST', '/api/gcal/run', async () => { if (!gcal) throw err(409, 'Calendar scheduler is not running in this mode'); if (!G.getSettings(db).enabled) throw err(409, 'Turn Google Calendar on first'); await gcal.runNow(); return gcalState(); });
+  on('POST', '/api/gcal/remove', async ({ body }) => { if (body?.confirm !== true) throw err(400, 'confirm required'); if (!gcal) throw err(409, 'Calendar scheduler is not running in this mode');
+    const r = await gcal.remove(); if (r.ok) G.setSettings(db, { enabled: false }); return { removed: r.status?.removed ?? 0, ok: !!r.ok, ...gcalState() }; });
   on('GET', '/api/sync', () => syncStatus(db, vaultDir));
   on('POST', '/api/sync/now', () => { const imported = importSyncFiles(db, vaultDir, { force: true }); const written = writeSyncFile(db, vaultDir); return { imported, written, ...syncStatus(db, vaultDir) }; });
   on('PUT', '/api/sync', ({ body }) => {
@@ -243,7 +255,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
       const raw = route.opts?.upload && /^application\/octet-stream/i.test(req.headers['content-type'] || '');
       const body = !['POST', 'PUT'].includes(req.method) ? {} : raw ? { data: await readRaw(req, MAX_IMPORT_BYTES) } : await readBody(req, route.opts?.limit);
       const result = await route.fn({ params: route.re.exec(url.pathname).groups || {}, query: url.searchParams, body });
-      if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync')) { sync?.markDirty(); if (url.pathname !== '/api/arsenal/notes') scheduleArsenalNotes(); }
+      if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync')) { sync?.markDirty(); if (!url.pathname.startsWith('/api/gcal')) gcal?.markDirty(); if (url.pathname !== '/api/arsenal/notes') scheduleArsenalNotes(); }
       json(res, 200, result ?? null);
     } catch (e) {
       json(res, e.status || (e instanceof S.ValidationError ? 400 : e.kind === 'timeout' ? 504 : e.kind || /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500),
@@ -282,7 +294,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   }
 
   const server = http.createServer((req, res) => handle(req, res).catch(e => { try { json(res, 500, { error: e.message }); } catch {} }));
-  let sync = null, ankiTimer = null;
+  let sync = null, ankiTimer = null, gcal = null;
   const updateState = { status: 'idle' };
   async function runUpdate(manual) {
     if (!(process.env.ASCEND_SHELL === 'tauri') && (!IS_SEA || !['win32', 'darwin'].includes(process.platform))) { Object.assign(updateState, { status: 'unsupported' }); return updateState; }
@@ -302,11 +314,12 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   function startAutoSync(opts) {
     sync = startSyncLoop(app, opts);
     const pullAnki = () => syncAnki(db, ankiClient).catch(() => {});
+    gcal = createGcalScheduler(app, { run: gcalRun }); gcal.start();
     pullAnki(); ankiTimer = setInterval(pullAnki, 10 * 60 * 1000); ankiTimer.unref?.();
     if (!process.env.ASCEND_NO_UPDATE) runUpdate(false);
   }
   const app = { server, db, token, dataDir, getVaultDir: () => vaultDir, get vaultDir() { return vaultDir; },
-    startSync: opts => startAutoSync(opts), stopSync: () => { clearTimeout(arsenalTimer); sync?.stop(); clearInterval(ankiTimer); } };
+    startSync: opts => startAutoSync(opts), stopSync: () => { clearTimeout(arsenalTimer); sync?.stop(); gcal?.stop(); clearInterval(ankiTimer); } };
   return app;
 }
 

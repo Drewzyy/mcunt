@@ -96,18 +96,21 @@ const aiError = (code, message, extra = {}) => Object.assign(new Error(message),
  * Resolves {text, model, usage, firstTokenMs}. Rejects with err.code in
  * 'not_installed' | 'not_signed_in' | 'timeout' | 'aborted' | 'claude_error'.
  */
-export function runClaude({ model = MODELS.fast, system, prompt, onText, signal, timeoutMs = 180_000, bin, shell, platform = process.platform, spawnImpl = spawn, env = childEnv(), cwd } = {}) {
+export function runClaude({ model = MODELS.fast, system, prompt, onText, signal, timeoutMs = 180_000, bin, shell, platform = process.platform, spawnImpl = spawn, env = childEnv(), cwd, argv, onToolUse } = {}) {
+  // argv: a complete, pre-built argument vector (used by the calendar courier, which must allow exactly its connector's tools).
+  // onToolUse(name): called for every tool call the model makes; returning false kills the child (defence in depth on top of --allowedTools).
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(aiError('aborted', 'cancelled'));
     let child;
     const r = bin == null ? resolveClaude() : { bin, shell: !!shell };
     try {
+      if (r.shell && argv) throw Object.assign(new Error('this feature needs the native Claude Code install (claude.exe), not the npm .cmd shim'), { code: 'claude_error' });
       if (r.shell) { // npm .cmd shim on Windows: constant args only, free text goes through files (see buildShellArgs)
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ascend-claude-args-'));
         try { child = spawnImpl(shellQuote(r.bin, 'the claude path'), buildShellArgs({ model, system, dir }), { cwd: cwd || workDir(), env, shell: true, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); }
         catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
         child.once?.('close', () => fs.rmSync(dir, { recursive: true, force: true }));
-      } else child = spawnImpl(r.bin, buildArgs({ model, system }), { cwd: cwd || workDir(), env, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      } else child = spawnImpl(r.bin, argv || buildArgs({ model, system }), { cwd: cwd || workDir(), env, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) { return reject(e.code === 'ENOENT' ? aiError('not_installed', 'Claude Code is not installed') : aiError('claude_error', e.message)); }
     const t0 = Date.now();
     let text = '', firstTokenMs = null, usage = {}, resolvedModel = null, resultLine = null, buf = '', stderr = '', settled = false;
@@ -127,6 +130,8 @@ export function runClaude({ model = MODELS.fast, system, prompt, onText, signal,
           if (firstTokenMs == null) firstTokenMs = Date.now() - t0;
           text += ev.delta.text; onText?.(ev.delta.text);
         }
+      } else if (j.type === 'assistant' && onToolUse) {
+        for (const c of j.message?.content || []) if (c.type === 'tool_use' && onToolUse(c.name, c.input) === false) { kill(); finish(reject, aiError('tool_denied', `Claude tried to use a tool that is not allowed: ${c.name}`)); }
       } else if (j.type === 'result') resultLine = j;
     };
     child.stdout.on('data', d => { buf += d.toString('utf8'); let i; while ((i = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, i)); buf = buf.slice(i + 1); } });
@@ -146,7 +151,7 @@ export function runClaude({ model = MODELS.fast, system, prompt, onText, signal,
         const msg = (stderr || `claude exited with code ${code}`).trim().slice(0, 300);
         return finish(reject, AUTH_RE.test(msg) ? aiError('not_signed_in', `Claude is not signed in: ${msg}`) : aiError('claude_error', msg));
       }
-      finish(resolve, { text, model: resolvedModel || model, usage, firstTokenMs });
+      finish(resolve, { text, finalText: typeof resultLine?.result === 'string' ? resultLine.result : text, model: resolvedModel || model, usage, firstTokenMs });
     });
     child.stdin.on('error', () => {});
     child.stdin.end(prompt ?? '');
