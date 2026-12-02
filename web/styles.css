@@ -159,3 +159,8 @@ a { color: var(--accent); } a:hover { color: color-mix(in srgb, var(--accent) 75
 @keyframes dz-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes dz-pulse { 50% { transform: scale(1.015); border-color: var(--accent-soft); } }
 @keyframes dz-bob { 50% { transform: translateY(6px); } }
+
+.arsenal-group.alert { border-color: var(--bad); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 40%, transparent); }
+.arsenal-banner { margin: 8px 0; padding: 8px 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); font-weight: 600; font-size: 13px; }
+.arsenal-row { padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.arsenal-row:first-of-type { border-top: 0; }

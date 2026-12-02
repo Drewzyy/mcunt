@@ -120,6 +120,40 @@ try {
     await page.screenshot({ path: `${shots}/10-tracker-import.png`, fullPage: true });
   });
 
+  await step('Your arsenal: derived progress, unverified links, strong warning inside 30 days; Strategies notes save', async () => {
+    const soon = new Date(Date.now() + 10 * 86400000), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const html = fs.readFileSync('tests/fixtures/command-center.html', 'utf8').replace('Jan 2, 2027', `${M[soon.getMonth()]} ${soon.getDate()}, ${soon.getFullYear()}`);
+    const f = path.join(dataDir, 'cc-soon.html'); fs.writeFileSync(f, html);
+    await page.click('nav >> text=Settings');
+    await page.setInputFiles('input[type=file][accept^=".html"]', f);
+    await page.click('button:has-text("Import"):not(:has-text("plan"))');
+    await page.waitForSelector('text=Your arsenal:');
+    await page.click('nav >> text=Dashboard');
+    await page.waitForSelector('#arsenal');
+    const t = await page.locator('#arsenal').innerText();
+    assert.match(t, /AAMC Official Prep/i); assert.match(t, /10 days left/); assert.match(t, /Access ends .*, in 10 days/);
+    assert.equal(await page.locator('#arsenal .arsenal-banner[role=alert]').count(), 1);       // only AAMC is inside 30 days
+    assert.match(t, /Pankow P\/S/); assert.match(t, /No plan items match this resource/);       // nothing invented
+    assert.match(t, /Link unverified: Reddit post link without a real post id/);
+    assert.equal(await page.locator('#arsenal a[href*="pankow_ps_deck"]').count(), 0);          // unverified links are not clickable
+    assert.equal(await page.locator('#arsenal a[href="https://www.uworld.com/"]').count(), 1);
+    assert.match(t, /0\/1 planned tasks/);
+    await page.screenshot({ path: `${shots}/11-arsenal.png`, fullPage: true });
+    await page.click('nav >> text=Strategies');
+    await page.waitForSelector('text=Passage 1–5');
+    assert.match(await page.locator('main').innerText(), /Map, don't summarize/);
+    await page.locator('textarea[aria-label="B/B notes"]').fill('controls first');
+    await page.locator('.card:has(textarea[aria-label="B/B notes"]) button:has-text("Save")').click();
+    await page.waitForSelector('text=Notes saved');
+    assert.equal(app.db.prepare("SELECT body FROM strat_note WHERE key='bb'").get().body, 'controls first');
+    await page.screenshot({ path: `${shots}/12-strategies.png`, fullPage: true });
+    // Obsidian notes are written (debounced) into the linked vault and are searchable
+    for (let i = 0; i < 40 && !fs.existsSync(path.join(vaultDir, 'Question Strategies/Timing and Advice.md')); i++) await new Promise(r => setTimeout(r, 250));
+    assert.ok(fs.existsSync(path.join(vaultDir, 'Resources/My Arsenal.md')));
+    for (let i = 0; i < 20 && !/controls first/.test(fs.readFileSync(path.join(vaultDir, 'Question Strategies/Timing and Advice.md'), 'utf8')); i++) await new Promise(r => setTimeout(r, 250));
+    assert.match(fs.readFileSync(path.join(vaultDir, 'Question Strategies/Timing and Advice.md'), 'utf8'), /controls first/);
+  });
+
   await step('exam logging validates section sums', async () => {
     await page.click('nav >> text=Full-Length Exams');
     await page.fill('#e-date', '2026-11-15'); await page.fill('#e-cp', '127'); await page.fill('#e-cars', '126'); await page.fill('#e-bb', '128'); await page.fill('#e-ps', '129');
@@ -240,7 +274,7 @@ try {
     assert.ok(over <= 1, `overflow ${over}px`);
   });
 
-  for (const r of ['curriculum', 'anki', 'analytics', 'videos', 'help', 'tutor']) await step(`route ${r} renders`, async () => {
+  for (const r of ['curriculum', 'anki', 'analytics', 'videos', 'help', 'tutor', 'strategies']) await step(`route ${r} renders`, async () => {
     await page.goto(`${base}/#${r}`); await page.waitForSelector('main h1');
     assert.equal(await page.locator('main:has-text("Something went wrong")').count(), 0);
   });

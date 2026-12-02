@@ -6,6 +6,7 @@ import { tx } from '../db.js';
 import { parseCommandCenter } from './planImport.js';
 import { getProfile, updateProfile, today as isoToday, awardXp } from './services.js';
 import { SYNC_DIR } from './sync.js';
+import { importArsenal, importStratNotes, looksLikeStratNotes } from './arsenal.js';
 
 export const COACH_DIR = `${SYNC_DIR}/coach`;
 // Unchecked items in these categories carry forward to today (mirrors the original Command Center).
@@ -71,6 +72,7 @@ export function importCommandCenter(db, html, { vaultDir, progressJson } = {}) {
     const name = /([A-Z][a-z]+) is parched/.exec(JSON.stringify(plan.moods || ''))?.[1];
     if (name && (!p.coach_name || p.coach_name === 'Coach')) updateProfile(db, { coach_name: name });
   }
+  report.arsenal = plan.resources?.length || plan.links && Object.keys(plan.links).length || plan.strategies?.advice?.length ? importArsenal(db, plan) : null;
   if (progressJson) report.progress = importProgress(db, progressJson);
   return report;
 }
@@ -79,17 +81,24 @@ export function importCommandCenter(db, html, { vaultDir, progressJson } = {}) {
 export function importProgress(db, json) {
   let store;
   try { store = typeof json === 'string' ? JSON.parse(json) : json; } catch { throw Object.assign(new Error('progress is not valid JSON'), { status: 400 }); }
+  // Strategy notes from the original page (localStorage "mcat_strat_notes" = {cars, cp, bb, ps, general}) may be pasted on their own
+  // or inside the progress object as {strat_notes: {...}} (or a JSON string of it).
+  let noteObj = null;
+  if (looksLikeStratNotes(store)) noteObj = store;
+  else if (store?.strat_notes) { try { noteObj = typeof store.strat_notes === 'string' ? JSON.parse(store.strat_notes) : store.strat_notes; } catch { throw Object.assign(new Error('strat_notes is not valid JSON'), { status: 400 }); } }
+  const notes = noteObj ? importStratNotes(db, noteObj) : null;
   const checks = store?.checks;
-  if (!checks || typeof checks !== 'object') throw Object.assign(new Error('no "checks" object found in pasted progress'), { status: 400 });
+  if (!notes && (!checks || typeof checks !== 'object')) throw Object.assign(new Error('no "checks" object (or strategy notes) found in pasted progress'), { status: 400 });
   let matched = 0, unmatched = 0;
-  tx(db, () => {
+  if (checks && typeof checks === 'object') tx(db, () => {
     const upd = db.prepare("UPDATE plan_item SET done_at = coalesce(done_at, date || 'T23:00:00.000Z'), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE source_key = ?");
     for (const [k, v] of Object.entries(checks)) if (v) { if (upd.run(k).changes) matched++; else unmatched++; }
   });
-  const exams = importScores(db, store.scores || {});
-  const handled = new Set(['checks', 'scores', 'scoresHidden']);
-  const ignored = Object.keys(store).filter(k => !handled.has(k) && store[k] && typeof store[k] === 'object' && (Array.isArray(store[k]) ? store[k].length : Object.keys(store[k]).length));
-  return { checks_imported: matched, checks_unmatched: unmatched, exams_imported: exams.imported, exams_skipped: exams.skipped, not_imported_fields: ignored };
+  const exams = checks ? importScores(db, store.scores || {}) : { imported: 0, skipped: [] };
+  const handled = new Set(['checks', 'scores', 'scoresHidden', 'strat_notes']);
+  const ignored = checks ? Object.keys(store).filter(k => !handled.has(k) && store[k] && typeof store[k] === 'object' && (Array.isArray(store[k]) ? store[k].length : Object.keys(store[k]).length)) : [];
+  return { checks_imported: checks ? matched : undefined, checks_unmatched: checks ? unmatched : undefined, exams_imported: exams.imported, exams_skipped: exams.skipped, not_imported_fields: ignored,
+    ...(notes ? { strat_notes: notes } : {}) };
 }
 
 export function setItemDone(db, id, done) {

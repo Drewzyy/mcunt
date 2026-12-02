@@ -36,6 +36,8 @@ const INFO = {
   weakest: ['Weakest concepts', 'Concepts with at least 2 attempts, ranked by smoothed accuracy (correct+1)/(attempts+2). Smoothing stops a single attempt from reading as 0% or 100%.'],
   calibration: ['Confidence calibration', 'How accurate you are at each confidence level (1 = guess, 4 = certain). Well calibrated: accuracy rises with confidence. High-confidence misses usually mean a misconception, not a gap.'],
   streak: ['Streak and XP', 'A day counts if you logged questions, Anki reviews, or a completed focus session. XP rewards confident correct answers, diagnosed and resolved misses, completed tasks, and full-lengths. Daily caps stop farming trivial actions.'],
+  strategies: ['Strategies', 'Timing grids and targeted advice imported from your Command Center file, and your own notes per section. Notes are stored in the app, sync between devices, and are written to your Obsidian vault.'],
+  arsenal: ['Your arsenal', 'The resources, decks and links from your Command Center file. Progress is derived, never typed: planned tasks checked off (matched to each resource by name and dates) and questions you logged here. Pace is what is left divided by days until access ends. Links are only checked for obvious placeholders; the app never opens them, so none is ever shown as confirmed working.'],
   resources: ['Resource tracker', 'Track each paid resource. The app computes how many items per day you need to finish before access expires and warns you inside 14 days.'],
   missed: ['Missed questions', 'Every miss, and every correct answer you marked as a guess, lands here. Diagnose it: what was tested, why you missed it, the corrected understanding, and error types. It is only marked resolved after you later answer the same concept correctly with confidence on a different day. Reading the explanation is not enough.'],
   blind: ['Blind review', 'Before checking the answer, re-answer the question untimed. If you get it right on blind review, the issue was likely timing or test conditions; if not, it is a knowledge or reasoning gap.'],
@@ -63,7 +65,7 @@ function modal(title, ...body) {
 const ROUTES = [
   ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Checklist', '☑'], ['schedule', 'Daily Schedule', '▦'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Question Lab', '?'],
   ['missed', 'Missed Questions', '✕'], ['anki', 'Anki & Retention', '↻'], ['curriculum', 'Curriculum', '≡'], ['exams', 'Full-Length Exams', '◷'],
-  ['videos', 'Video Library', '▶'], ['analytics', 'Analytics', '∿'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
+  ['strategies', 'Strategies', '◈'], ['videos', 'Video Library', '▶'], ['analytics', 'Analytics', '∿'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
 ];
 const VIEWS = {};
 let current = 'dashboard';
@@ -165,6 +167,7 @@ VIEWS.dashboard = async () => {
         dash.weakest.map(w => h('tr', {}, h('td', {}, w.name), h('td', {}, `${w.k}/${w.n}`), h('td', {}, pct(w.retrievability))))) : h('div', { class: 'empty' }, 'Need at least 2 attempts on a concept.')),
       dash.weak_topics.length ? h('div', { class: 'card c6' }, h('h2', {}, 'Weakest topics', info('weaktopics')), h('table', {}, h('tr', {}, h('th', {}, 'Topic (your label)'), h('th', {}, 'Missed'), h('th', {}, 'Correct')),
         dash.weak_topics.map(w => h('tr', {}, h('td', {}, w.label), h('td', {}, `${w.missed}/${w.n}`), h('td', { class: w.accuracy < 0.5 ? 'bad' : w.accuracy < 0.7 ? 'warn' : '' }, pct(w.accuracy)))))) : null,
+      arsenalCard(dash.arsenal),
       h('div', { class: 'card c12' }, h('h2', {}, 'Resources', info('resources')), dash.resources.length ? h('table', {}, dash.resources.map(r => h('tr', {},
         h('td', {}, h('div', {}, `${r.provider} · ${r.name}`), h('div', { class: 'bar', style: { marginTop: '6px' } }, h('i', { style: { width: pct(r.completion ?? 0) } }))),
         h('td', { class: r.expired ? 'bad' : r.expiring_soon ? 'warn' : 'muted', style: { whiteSpace: 'nowrap' } }, r.expires_on ? (r.expired ? 'Expired' : `${r.days_left}d left`) : 'No expiry'),
@@ -175,6 +178,47 @@ VIEWS.dashboard = async () => {
       h('div', { class: 'card c4' }, h('h2', {}, 'Top error types', h('span', { class: 'muted', style: { fontSize: '12px', fontWeight: 400, fontFamily: 'Inter' } }, 'last 60 days'), info('patterns')), dash.patterns.byCategory.length ? bars(dash.patterns.byCategory.slice(0, 4).map(x => ({ label: x.category.replace(/_/g, ' '), value: x.n, frac: x.n / dash.patterns.byCategory[0].n }))) : h('div', { class: 'empty' }, 'No classified errors yet.')),
     ));
 };
+// ---------- Your arsenal ----------
+const fmtFull = s => s ? new Date(s + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+function linkView(l) {
+  if (!l) return null;
+  if (l.state === 'unverified') return h('span', { class: 'tag warn', title: `${l.url}\n${l.reason}` }, `Link unverified: ${l.reason}`);
+  return h('span', {}, h('a', { href: l.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open link'), h('span', { class: 'faint', style: { fontSize: '11px', marginLeft: '6px' }, title: l.reason }, 'not checked'));
+}
+function arsenalRow(r, g) {
+  const p = r.plan, pc = r.pace;
+  const bits = [];
+  if (p.tracked) bits.push(`${p.done}/${p.total} planned tasks`);
+  if (p.qs_planned) bits.push(`${p.qs_done}/${p.qs_planned} planned questions`);
+  if (r.score) bits.push(`scored ${r.score}`);
+  if (r.cards) bits.push(`${r.cards.count} cards in Anki`);
+  return h('div', { class: 'arsenal-row' },
+    h('div', { class: 'row between', style: { gap: '8px' } }, h('b', {}, r.name), h('span', { class: 'row', style: { gap: '6px' } }, r.complete ? h('span', { class: 'tag good' }, 'All planned tasks done') : null, r.status ? h('span', { class: 'tag' }, r.status) : null)),
+    r.detail ? h('div', { class: 'muted', style: { fontSize: '12px' } }, r.detail + (r.phase ? ` · ${r.phase}` : '')) : null,
+    p.tracked ? h('div', { class: 'bar', style: { margin: '6px 0 4px' } }, h('i', { style: { width: pct(p.done / p.total) } })) : h('div', { class: 'muted', style: { fontSize: '12px', margin: '4px 0' } }, 'No plan items match this resource, so no progress is shown.'),
+    h('div', { class: 'row', style: { gap: '12px', flexWrap: 'wrap', fontSize: '12px' } },
+      bits.length ? h('span', {}, bits.join(' · ')) : null,
+      p.overdue ? h('span', { class: 'warn' }, `${p.overdue} overdue`) : null,
+      pc.per_day != null && pc.remaining ? h('span', { class: g.level === 'critical' ? 'warn' : 'muted' }, `needs ${pc.per_day}/day${pc.qs_per_day ? ` (${pc.qs_per_day} Qs/day)` : ''} to finish by ${fmtDate(g.expires_on)}`) : null,
+      pc.scheduled_after_expiry ? h('span', { class: 'bad' }, `${pc.scheduled_after_expiry} unfinished tasks are scheduled after it expires`) : null,
+      linkView(r.link)));
+}
+function arsenalCard(ar) {
+  if (!ar?.has_data) return h('div', { class: 'card c12' }, h('h2', {}, 'Your arsenal', info('arsenal')),
+    h('p', { class: 'muted', style: { margin: 0 } }, 'Not set up. Import your Command Center file (Settings → Import data) to see your resources, expiry dates and progress here.'));
+  return h('div', { class: 'c12', id: 'arsenal', style: { gridColumn: 'span 12' } }, h('h2', { style: { margin: '4px 0 10px' } }, 'Your arsenal', info('arsenal')),
+    h('div', { class: 'grid' }, ar.groups.map(g => {
+      const left = g.rows.reduce((a, r) => a + r.pace.remaining, 0), per = g.days_left > 0 ? Math.ceil(left / g.days_left * 10) / 10 : null;
+      return h('div', { class: 'card c6 arsenal-group' + (g.level === 'critical' || g.level === 'expired' ? ' alert' : '') },
+        h('div', { class: 'row between' }, h('h3', { style: { margin: 0 } }, g.provider),
+          g.expires_on ? h('span', { class: 'tag ' + (g.level === 'expired' || g.level === 'critical' ? 'bad' : g.level === 'soon' ? 'warn' : '') }, g.days_left < 0 ? 'Expired' : `${g.days_left} days left`) : h('span', { class: 'tag' }, 'No expiry listed')),
+        g.level === 'critical' || g.level === 'expired' ? h('div', { class: 'arsenal-banner', role: 'alert' },
+          g.level === 'expired' ? `Access ended ${fmtFull(g.expires_on)}.` : `Access ends ${fmtFull(g.expires_on)}, in ${g.days_left} days.`,
+          left ? ` ${left} planned task${left > 1 ? 's' : ''} still unfinished${per && g.level === 'critical' ? `: about ${per} per day to finish them` : ''}.` : ' Everything planned is done.') : g.expires_on ? h('div', { class: 'muted', style: { fontSize: '12px', margin: '4px 0' } }, `Access ends ${fmtFull(g.expires_on)}`) : null,
+        g.logged.length ? h('div', { class: 'muted', style: { fontSize: '12px', margin: '4px 0' } }, `Logged here: ${g.logged.map(x => `${x.source} ${x.correct}/${x.n} correct`).join(', ')}`) : null,
+        ...g.rows.map(r => arsenalRow(r, g)));
+    })));
+}
 function greeting() { const hr = new Date().getHours(); return `Good ${hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening'}${PROFILE.name ? ', ' + PROFILE.name : ''}`; }
 
 // ---------- Imported plan ----------
@@ -223,6 +267,29 @@ function scheduleList(days) {
     h('div', { class: 'row between' }, h('b', {}, `${d.dow}, ${fmtDate(d.date)}`), h('span', { class: 'tag phase-' + d.phase }, d.type)),
     h('div', { class: 'chips', style: { marginTop: '8px' } }, d.items.map(i => h('span', { class: 'tag cat-' + i.cat + (i.done_at ? ' good' : ''), title: i.done_at ? 'done' : '' }, (i.done_at ? '✓ ' : '') + i.label))))));
 }
+
+// ---------- Strategies ----------
+const NOTE_LABEL = { cars: 'CARS', cp: 'C/P', bb: 'B/B', ps: 'P/S', general: 'General / Test day' };
+function stratGrid(title, rows) {
+  return h('div', { class: 'card c6' }, h('h2', {}, title), rows.length ? h('table', {}, rows.map(r => h('tr', {}, h('td', {}, h('b', {}, r.k)), h('td', {}, r.v)))) : h('div', { class: 'empty' }, 'Not imported yet.'));
+}
+VIEWS.strategies = async () => {
+  const st = await api('/strategies');
+  const noteBox = k => {
+    const ta = h('textarea', { rows: 5, 'aria-label': `${NOTE_LABEL[k]} notes`, placeholder: 'Your own notes for this section…', style: { width: '100%' } }, '');
+    ta.value = st.notes[k].body;
+    const state = h('span', { class: 'muted', style: { fontSize: '12px' } }, st.notes[k].updated_at ? 'Saved' : '');
+    return h('div', { class: 'card c6' }, h('h2', {}, NOTE_LABEL[k]), ta,
+      h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: async () => { try { await api(`/strategies/notes/${k}`, { method: 'PUT', body: { body: ta.value } }); state.textContent = 'Saved'; toast('Notes saved'); } catch (e) { fail(e); } } }, 'Save'), state));
+  };
+  const have = st.cars_timing.length || st.sci_timing.length || st.advice.length;
+  return page('Strategies', 'strategies', 'Timing and advice from your Command Center file, plus your own notes. Notes sync between your devices and are written into your vault so the tutor can find them.',
+    have ? null : h('div', { class: 'card', style: { marginBottom: '14px' } }, h('p', { class: 'muted', style: { margin: 0 } }, 'No strategies imported yet. Import your Command Center file in Settings → Import data. You can still write notes below.')),
+    h('div', { class: 'grid' }, stratGrid('CARS timing', st.cars_timing), stratGrid('Science sections timing', st.sci_timing)),
+    st.advice.length ? h('div', { class: 'card', style: { margin: '14px 0' } }, h('h2', {}, 'Targeted advice'), st.advice.map(a => h('div', { style: { marginBottom: '10px' } }, h('b', {}, a.topic), h('div', { class: 'muted' }, a.text)))) : null,
+    h('h2', { style: { margin: '14px 0 8px' } }, 'My notes'),
+    h('div', { class: 'grid' }, ['cars', 'cp', 'bb', 'ps', 'general'].map(noteBox)));
+};
 
 // ---------- Missions ----------
 VIEWS.missions = async () => {
@@ -656,6 +723,7 @@ function importCard() {
     h('p', { class: 'muted', style: { marginTop: 0 } }, 'Brings in your day-by-day schedule and coach from your MCAT Command Center file. Re-importing keeps checkmarks on unchanged items.'),
     h('label', {}, '1. Choose your Command Center .html file'), file,
     h('label', {}, '2. Optional: bring over checkmarks. Open the old file in the browser you used, press F12 → Console, run this, then paste below:'),
+    h('div', { class: 'row' }, h('code', { class: 'snippet' }, "copy(localStorage.getItem('mcat_strat_notes'))"), h('span', { class: 'muted', style: { fontSize: '12px' } }, 'optional, same way: your Strategies notes')),
     h('div', { class: 'row' }, h('code', { class: 'snippet' }, snippet), h('button', { class: 'ghost', onclick: () => navigator.clipboard?.writeText(snippet).then(() => toast('Copied')) }, 'Copy')),
     prog,
     h('div', { class: 'row', style: { marginTop: '10px' } },
@@ -677,6 +745,8 @@ function planReportList(r) {
     r.kept_progress ? h('li', {}, `${r.kept_progress} existing checkmarks kept`) : null,
     r.profile_filled?.length ? h('li', {}, `Filled in: ${r.profile_filled.join(', ')} (fields you had already set were left alone)`) : null,
     r.coach_images != null ? h('li', {}, `${r.coach_images} coach images saved to your vault`) : null,
+    r.arsenal ? h('li', {}, `Your arsenal: ${r.arsenal.resources} new resource${r.arsenal.resources === 1 ? '' : 's'}${r.arsenal.resources_changed ? `, ${r.arsenal.resources_changed} updated` : ''}, ${r.arsenal.strategy_items} strategy items, ${r.arsenal.links} links`) : null,
+    (r.progress || r).strat_notes ? h('li', {}, `Strategy notes: imported ${(r.progress || r).strat_notes.imported.join(', ') || 'none'}${(r.progress || r).strat_notes.kept_existing.length ? `; kept what you already wrote in ${(r.progress || r).strat_notes.kept_existing.join(', ')}` : ''}`) : null,
     (r.progress || r).checks_imported != null ? h('li', {}, `${(r.progress || r).checks_imported} checkmarks imported, ${(r.progress || r).checks_unmatched} didn't match a plan item`) : null,
     (r.progress || r).exams_imported ? h('li', {}, `${(r.progress || r).exams_imported} full-length score${(r.progress || r).exams_imported === 1 ? '' : 's'} imported into Full-Length Exams`) : null,
     ...((r.progress || r).exams_skipped || []).map(x => h('li', { class: 'warn' }, `Score not imported: ${x}`)),
@@ -790,6 +860,7 @@ const TOUR = [
   ['nav-questions', 'Question Lab', 'Log every practice question with confidence. This is what makes the system smart.', 'dashboard'],
   ['nav-missed', 'Missed questions', 'Diagnose misses here. They resolve only when you prove it later.', 'dashboard'],
   ['nav-anki', 'Anki', 'Sync review history to measure real retention.', 'dashboard'],
+  ['nav-strategies', 'Strategies', 'Timing, advice and your own notes per section. The Dashboard shows Your arsenal: resources, expiry countdowns and derived progress.', 'dashboard'],
   ['nav-obsidian', 'Obsidian', 'Your permanent knowledge vault, searchable by you and the tutor.', 'dashboard'],
   ['pomodoro', 'Focus timer', 'Run focus blocks; completed ones count toward your streak.', 'dashboard'],
   ['nav-settings', 'Settings', 'Exam date, study hours, resources, theme, coach, AI (Claude login), backups.', 'dashboard'],

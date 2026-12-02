@@ -18,7 +18,7 @@ const tmp = p => fs.mkdtempSync(path.join(os.tmpdir(), p));
 
 test('literal extraction ignores brackets inside strings and trailing code; parses JS object syntax without eval', () => {
   const t = extractLiteral(FIXTURE, 'DATA');
-  assert.ok(t.endsWith(']}'));
+  assert.ok(t.endsWith('}'));
   assert.equal(JSON.parse(t).days.length, 4);
   assert.deepEqual(parseLiteral("[{min:0, text:'it\\'s', ok:true,}]"), [{ min: 0, text: "it's", ok: true }]);
   assert.throws(() => parseLiteral('[alert(1)]'), /non-literal/);

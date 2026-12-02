@@ -43,9 +43,20 @@ const Q1 = `<div class="hdr">Question Id: 48213</div><p>Item 7 of 40</p>
 <li class="answer-choice"><input type="radio" name="a"> D. An irreversible inhibitor</li></ul>
 <button class="flag-btn is-flagged" aria-label="Flag question">⚑</button>
 <h3>Explanation</h3><p>Correct answer: C. Raising apparent Km with unchanged Vmax indicates competitive inhibition.</p><p>Time Spent: 1 min 32 sec</p>`;
+// A UWorld-like test results table (synthetic). Has a question-text column that must never be read, an omitted row, and icon-only results.
+const RESULTS = `<!doctype html><title>Test Results - Block 3</title><body><main><h1>Results</h1>
+<table class="results"><thead><tr><th>Question ID</th><th>Subject</th><th>Topic</th><th>Question Text</th><th>Result</th><th>Time</th><th>% Others Correct</th></tr></thead><tbody>
+<tr><td>1001</td><td>Biology</td><td>Digestive System</td><td>SECRET-STEM-A a long proprietary question about enzymes that must never be sent anywhere at all</td><td><span class="ic ok" aria-label="Correct">&#10003;</span></td><td>1:05</td><td>71%</td></tr>
+<tr><td>1002</td><td>Physics</td><td>Fluid Dynamics</td><td>SECRET-STEM-B another long proprietary question text that must never be sent anywhere</td><td><span class="ic bad" aria-label="Incorrect">&#10007;</span></td><td>1:35</td><td>40%</td></tr>
+<tr><td>1003</td><td>Psychology</td><td>Memory</td><td>SECRET-STEM-C</td><td>Correct</td><td>45 sec</td><td>66%</td></tr>
+<tr><td>1004</td><td>Chemistry</td><td>Acid Base Chemistry</td><td>SECRET-STEM-D</td><td>Incorrect</td><td>2:10</td><td>35%</td></tr>
+<tr><td>1005</td><td>Biochemistry</td><td>Enzyme Kinetics</td><td>SECRET-STEM-E</td><td>Omitted</td><td></td><td>50%</td></tr>
+<tr><td>1006</td><td>Biochemistry</td><td>Enzyme Kinetics</td><td>SECRET-STEM-F</td><td>Correct</td><td>0:58</td><td>80%</td></tr>
+</tbody></table></main></body>`;
 const site = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/html' });
   if (req.url === '/frame') return res.end(`<!doctype html><title>q</title><body><main id="q">${Q1}</main></body>`);
+  if (req.url.startsWith('/results')) return res.end(RESULTS);
   res.end('<!doctype html><title>Practice Block</title><p id="t">Competitive inhibitors raise apparent Km; Vmax is unchanged.</p><iframe id="f" src="/frame" width="800" height="600"></iframe>');
 });
 await new Promise(r => site.listen(0, '127.0.0.1', r));
@@ -172,6 +183,47 @@ try {
     await panel.waitForTimeout(8500);
     assert.deepEqual(await panel.evaluate(() => window.__calls), [], 'hidden panel does no work');
     await panel.evaluate(() => { delete document.visibilityState; });
+  });
+
+  await step('Import this page: preview, import a results table once, never question text, same page again adds nothing', async () => {
+    await sitePage.goto(`http://127.0.0.1:${site.address().port}/results?page=1`);
+    await panel.evaluate(async () => { const [t] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' }); await chrome.tabs.update(t.id, { active: true }); });
+    await panel.click('#importpage');
+    await panel.waitForSelector('#imppreview:not([hidden])');
+    const facts = await panel.locator('#impfacts').innerText();
+    for (const f of ['Question', 'Subject', 'Topic', 'Result', 'Time', '% others correct', '3 correct', '2 incorrect', '1 without id or result']) assert.ok(facts.includes(f), `preview missing "${f}": ${facts}`);
+    assert.match(await panel.locator('#impstatus').innerText(), /6 rows/);
+    assert.match(await panel.locator('#impgo').innerText(), /Import 5 questions/);
+    const shownTable = await panel.locator('#imptable').innerText();
+    assert.ok(!shownTable.includes('SECRET-STEM'), 'question text must not be read');
+    assert.match(await panel.inputValue('#imptest'), /results.*Test Results - Block 3/);
+    assert.ok(!(await panel.inputValue('#imptest')).includes('page='), 'paging params are not part of the test id');
+    await panel.selectOption('#impsource', 'uworld');
+    await panel.click('#impgo');
+    await panel.waitForSelector('#impresult:not([hidden])');
+    assert.match(await panel.locator('#impresult').innerText(), /5 new questions imported, 0 already/);
+    const n = () => app.db.prepare("SELECT count(*) n FROM question_attempt a JOIN question_record q ON q.id=a.question_id WHERE q.source='uworld'").get().n;
+    assert.equal(n(), 5);
+    assert.equal(app.db.prepare("SELECT seconds FROM question_attempt a JOIN question_record q ON q.id=a.question_id WHERE q.external_id LIKE '%/1001'").get().seconds, 65);
+    assert.equal(app.db.prepare("SELECT correct FROM question_attempt a JOIN question_record q ON q.id=a.question_id WHERE q.external_id LIKE '%/1002'").get().correct, 0);
+    assert.equal(app.db.prepare("SELECT pct_others, topic_label, concept_id FROM question_record WHERE external_id LIKE '%/1002'").get().pct_others, 40);
+    assert.equal(app.db.prepare("SELECT concept_id FROM question_record WHERE external_id LIKE '%/1002'").get().concept_id, 'fluid-dynamics-and-continuity');
+    assert.equal(app.db.prepare("SELECT count(*) n FROM question_record WHERE stem_note IS NOT NULL").get().n, 0);
+    assert.ok(!JSON.stringify(app.db.prepare('SELECT * FROM question_record').all()).includes('SECRET-STEM'));
+    // same page again
+    await panel.click('#importpage'); await panel.waitForSelector('#imppreview:not([hidden])');
+    await panel.selectOption('#impsource', 'uworld'); await panel.click('#impgo');
+    await panel.waitForFunction(() => /0 new questions imported, 5 already/.test(document.getElementById('impresult').textContent));
+    assert.equal(n(), 5);
+    await panel.setViewportSize({ width: 380, height: 760 });
+    await panel.screenshot({ path: 'screenshots/09-ext-import.png' });
+  });
+  await step('Import this page on a page with no results table says so and imports nothing', async () => {
+    await sitePage.goto(`http://127.0.0.1:${site.address().port}/`);
+    await panel.evaluate(async () => { const [t] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' }); await chrome.tabs.update(t.id, { active: true }); });
+    await panel.click('#importpage');
+    await panel.waitForFunction(() => /No table of questions found/.test(document.getElementById('impstatus').textContent));
+    assert.equal(await panel.locator('#imppreview').isHidden(), true);
   });
 
   await step('foreign web origins are refused by the app', async () => {

@@ -35,8 +35,11 @@ export function exportSnapshot(db) {
   return {
     format: FORMAT, device: dev.id, name: dev.name, exported_at: new Date().toISOString(),
     profile: { ...profile, updated_at: iso(profile.updated_at) },
-    resources: all('SELECT uid,provider,name,kind,start_date,expires_on,total_items,completed_items,priority,subjects,created_at,updated_at FROM resource'),
-    questions: all('SELECT uid,source,external_id,concept_id,topic_id,section,question_type,stem_note,topic_label,created_at,updated_at FROM question_record'),
+    resources: all('SELECT uid,provider,name,kind,start_date,expires_on,total_items,completed_items,priority,subjects,created_at,updated_at,detail,phase,target,status,section,origin,ord FROM resource'),
+    strategy_items: all('SELECT uid,kind,idx,k,v,updated_at FROM strategy_item'),
+    resource_links: all('SELECT key,url,updated_at FROM resource_link'),
+    strat_notes: all('SELECT key,body,updated_at FROM strat_note'),
+    questions: all('SELECT uid,source,external_id,concept_id,topic_id,section,question_type,stem_note,topic_label,pct_others,created_at,updated_at FROM question_record'),
     attempts: all(`SELECT a.uid, q.uid question_uid, a.attempted_at, a.correct, a.confidence, a.seconds, a.my_answer, a.correct_answer,
       a.blind_review_answer, a.blind_review_correct, a.reasoning, a.updated_at FROM question_attempt a JOIN question_record q ON q.id=a.question_id`),
     missed: missed.map(({ id, attempt_id, resolved_by_attempt, ...m }) => ({ ...m,
@@ -118,9 +121,25 @@ export function mergeSnapshot(db, s) {
     for (const r of s.resources || []) {
       if (dead.has(r.uid)) continue;
       const l = db.prepare('SELECT updated_at FROM resource WHERE uid=?').get(r.uid);
-      const v = [r.provider, r.name, r.kind, r.start_date, r.expires_on, r.total_items, r.completed_items, r.priority, r.subjects];
-      if (!l) { db.prepare('INSERT INTO resource(provider,name,kind,start_date,expires_on,total_items,completed_items,priority,subjects,created_at,uid,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(...v, r.created_at, r.uid, r.updated_at); c.added++; }
-      else if (newer(r.updated_at, l.updated_at)) { db.prepare('UPDATE resource SET provider=?,name=?,kind=?,start_date=?,expires_on=?,total_items=?,completed_items=?,priority=?,subjects=?,updated_at=? WHERE uid=?').run(...v, r.updated_at, r.uid); c.updated++; }
+      const v = [r.provider, r.name, r.kind, r.start_date, r.expires_on, r.total_items, r.completed_items, r.priority, r.subjects, r.detail ?? null, r.phase ?? null, r.target ?? null, r.status ?? null, r.section ?? null, r.origin ?? null, r.ord ?? null];
+      if (!l) { db.prepare('INSERT INTO resource(provider,name,kind,start_date,expires_on,total_items,completed_items,priority,subjects,detail,phase,target,status,section,origin,ord,created_at,uid,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(...v, r.created_at, r.uid, r.updated_at); c.added++; }
+      else if (newer(r.updated_at, l.updated_at)) { db.prepare('UPDATE resource SET provider=?,name=?,kind=?,start_date=?,expires_on=?,total_items=?,completed_items=?,priority=?,subjects=?,detail=?,phase=?,target=?,status=?,section=?,origin=?,ord=?,updated_at=? WHERE uid=?').run(...v, r.updated_at, r.uid); c.updated++; }
+    }
+    // arsenal extras: newest wins per row
+    for (const x of s.strategy_items || []) {
+      const l = db.prepare('SELECT updated_at FROM strategy_item WHERE uid=?').get(x.uid);
+      if (!l) { db.prepare('INSERT INTO strategy_item(uid,kind,idx,k,v,updated_at) VALUES (?,?,?,?,?,?)').run(x.uid, x.kind, x.idx, x.k, x.v, x.updated_at); c.added++; }
+      else if (newer(x.updated_at, l.updated_at)) { db.prepare('UPDATE strategy_item SET kind=?,idx=?,k=?,v=?,updated_at=? WHERE uid=?').run(x.kind, x.idx, x.k, x.v, x.updated_at, x.uid); c.updated++; }
+    }
+    for (const x of s.resource_links || []) {
+      const l = db.prepare('SELECT updated_at FROM resource_link WHERE key=?').get(x.key);
+      if (!l) { db.prepare('INSERT INTO resource_link(key,url,updated_at) VALUES (?,?,?)').run(x.key, x.url, x.updated_at); c.added++; }
+      else if (newer(x.updated_at, l.updated_at)) { db.prepare('UPDATE resource_link SET url=?,updated_at=? WHERE key=?').run(x.url, x.updated_at, x.key); c.updated++; }
+    }
+    for (const x of s.strat_notes || []) {
+      const l = db.prepare('SELECT updated_at FROM strat_note WHERE key=?').get(x.key);
+      if (!l) { db.prepare('INSERT INTO strat_note(key,body,updated_at) VALUES (?,?,?)').run(x.key, x.body, x.updated_at); c.added++; }
+      else if (newer(x.updated_at, l.updated_at)) { db.prepare('UPDATE strat_note SET body=?,updated_at=? WHERE key=?').run(x.body, x.updated_at, x.key); c.updated++; }
     }
     // questions: same (source, external_id) logged on two devices is one question
     const qid = new Map();
@@ -129,8 +148,8 @@ export function mergeSnapshot(db, s) {
       if (!l && q.external_id) l = db.prepare('SELECT id FROM question_record WHERE source=? AND external_id=?').get(q.source, q.external_id);
       if (!l) {
         const okConcept = !q.concept_id || db.prepare('SELECT 1 FROM concept WHERE id=?').get(q.concept_id);
-        l = { id: Number(db.prepare('INSERT INTO question_record(source,external_id,concept_id,topic_id,section,question_type,stem_note,topic_label,created_at,uid,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-          .run(q.source, q.external_id, okConcept ? q.concept_id : null, q.topic_id, q.section, q.question_type, q.stem_note, q.topic_label ?? null, q.created_at, q.uid, q.updated_at).lastInsertRowid) };
+        l = { id: Number(db.prepare('INSERT INTO question_record(source,external_id,concept_id,topic_id,section,question_type,stem_note,topic_label,pct_others,created_at,uid,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+          .run(q.source, q.external_id, okConcept ? q.concept_id : null, q.topic_id, q.section, q.question_type, q.stem_note, q.topic_label ?? null, q.pct_others ?? null, q.created_at, q.uid, q.updated_at).lastInsertRowid) };
         c.added++;
       }
       qid.set(q.uid, l.id);

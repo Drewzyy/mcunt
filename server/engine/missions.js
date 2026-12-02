@@ -2,6 +2,7 @@
 import { tx } from '../db.js';
 import { getProfile, listResources, listMissed, conceptMastery, examTrajectory, today, daysBetween, awardXp } from './services.js';
 import { ankiSummary } from './anki.js';
+import { getArsenal, preferredResource } from './arsenal.js';
 
 export function buildCandidates(db, now = new Date()) {
   const p = getProfile(db), c = [];
@@ -29,14 +30,14 @@ export function buildCandidates(db, now = new Date()) {
   const mastery = conceptMastery(db, now);
   const due = mastery.filter(m => m.due_now).sort((a, b) => (a.retrievability ?? 1) - (b.retrievability ?? 1)).slice(0, 3);
   for (const m of due) c.push({ kind: 'retrieval', priority: 2, concept_id: m.id, title: `Retrieval check: ${m.name}`,
-    minutes: 12, question_count: 5, resource: 'Generated questions or your qbank (tag this concept)',
+    minutes: 12, question_count: 5, resource: (r => r ? `${r} (tag this concept), or generated questions` : 'Generated questions or your qbank (tag this concept)')(preferredResource(db, m.section, now)),
     objective: 'Answer without notes first, then check', success_criteria: '4/5 correct with confidence ≥ 3',
     reason: `Estimated recall has decayed to ${Math.round((m.retrievability ?? 0) * 100)}% since ${m.last_review?.slice(0, 10)}; reviewing at this point strengthens memory most.` });
 
   const weak = mastery.filter(m => m.n >= 3 && m.accuracy_smoothed < 0.6 && !due.find(d => d.id === m.id))
     .sort((a, b) => a.accuracy_smoothed - b.accuracy_smoothed).slice(0, 2);
   for (const m of weak) c.push({ kind: 'remediate', priority: 2, concept_id: m.id, title: `Rebuild: ${m.name}`,
-    minutes: 30, question_count: 8, resource: 'AI Tutor + targeted practice',
+    minutes: 30, question_count: 8, resource: (r => r ? `AI Tutor + ${r}` : 'AI Tutor + targeted practice')(preferredResource(db, m.section, now)),
     objective: 'Re-learn the concept, then prove transfer on new question formats',
     success_criteria: 'Explain it back to the tutor, then ≥ 6/8 on varied questions',
     reason: `${m.k}/${m.n} correct (${Math.round(m.raw_accuracy * 100)}%)${m.overconfident ? `, ${m.overconfident} confident miss${m.overconfident > 1 ? 'es' : ''} (misconception risk)` : ''}.` });
@@ -47,6 +48,14 @@ export function buildCandidates(db, now = new Date()) {
     objective: 'Stay on pace to finish before access expires', success_criteria: 'Log each attempt with confidence; send misses to review',
     reason: `${r.remaining} left, ${r.days_left} days until ${r.expires_on}.` });
 
+  // Resources from the user's own plan file that expire soon and still have unfinished planned tasks.
+  const arsenal = getArsenal(db, now);
+  for (const g of arsenal.groups) if (g.days_left != null && g.days_left >= 0 && g.days_left <= 30) {
+    const left = g.rows.reduce((a, r) => a + r.pace.remaining, 0);
+    if (left > 0) c.push({ kind: 'resource', priority: 1, title: `Use ${g.provider} before it expires`, minutes: 40, question_count: null, resource: g.rows.map(r => r.name).slice(0, 3).join(' / '),
+      objective: 'Finish what your plan still has in this resource while you have access', success_criteria: 'Planned tasks for this resource checked off',
+      reason: `Access ends ${g.expires_on} (${g.days_left} days); ${left} planned task${left > 1 ? 's' : ''} still unfinished.` });
+  }
   const traj = examTrajectory(db);
   const lastFL = traj.exams.at(-1)?.taken_on;
   if (daysToExam != null && daysToExam > 7 && (!lastFL || daysBetween(lastFL, today(now)) >= 14) && [0, 6].includes(now.getDay()))
@@ -56,7 +65,7 @@ export function buildCandidates(db, now = new Date()) {
 
   const attempts = db.prepare('SELECT count(*) n FROM question_attempt').get().n;
   if (attempts < 20) c.push({ kind: 'diagnostic', priority: 1, title: 'Build your baseline: log practice questions',
-    minutes: 60, question_count: 20, resource: 'Any qbank you own',
+    minutes: 60, question_count: 20, resource: preferredResource(db, null, now) || 'Any qbank you own',
     objective: 'Give the engine enough data to find weaknesses', success_criteria: '20 attempts logged with confidence and concept',
     reason: `Only ${attempts} attempts logged. Recommendations stay generic until there is real performance data.` });
   return { candidates: c, profile: p, daysToExam };

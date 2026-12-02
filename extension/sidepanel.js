@@ -1,6 +1,7 @@
 // MCAT Ascend side panel. Reads the active page (all frames) while open and adapts: question pages pre-fill the log,
 // suggest the concept, and give the tutor full context. Nothing read from the page is stored unless you log/save it.
 import { readPage, probePage } from './reader.js';
+import { readResultsPage } from './tablereader.js';
 
 const $ = id => document.getElementById(id);
 const SITES = [
@@ -274,7 +275,60 @@ function showTab(name) {
   for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== name;
 }
 
+// ---------- import this page (qbank results table) ----------
+let imp = null;
+const SRC_OPTS = ['uworld', 'aamc', 'blueprint', 'jackwestin', 'khan', 'kaplan', 'princeton', 'other'];
+const ROLE_LABEL = { qid: 'Question', subject: 'Subject', system: 'System', topic: 'Topic', result: 'Result', time: 'Time', pct_others: '% others correct', my_answer: 'Your answer', correct_answer: 'Correct answer' };
+async function readImportPage() {
+  showTab('import');
+  $('impresult').hidden = true; $('imppreview').hidden = true; imp = null;
+  $('impstatus').textContent = 'Reading this page…';
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.url || !/^https?:/.test(tab.url)) { $('impstatus').textContent = 'Open a web page with your results table first.'; return; }
+  let found = null;
+  try {
+    const res = (await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: readResultsPage })).map(r => r.result).filter(r => r?.found);
+    found = res.sort((a, b) => b.score - a.score)[0] || null;
+  } catch { $('impstatus').textContent = 'This page can’t be read by extensions.'; return; }
+  if (!found) { $('impstatus').textContent = 'No table of questions found on this page. It needs a header row with columns like Question / Subject / Topic / Result / Time.'; return; }
+  imp = found;
+  const site = SITES.find(([re]) => re.test(found.host));
+  const ok = found.rows.filter(r => r.qid && r.correct !== null);
+  const right = ok.filter(r => r.correct).length;
+  $('impstatus').textContent = `Found a table with ${found.rows.length} row${found.rows.length === 1 ? '' : 's'}${found.truncated ? ' (first 600 only)' : ''}. Check it, then import.`;
+  const facts = $('impfacts'); facts.replaceChildren(
+    el('span', 'fact', `Columns: ${found.columns.filter(c => ROLE_LABEL[c]).map(c => ROLE_LABEL[c]).join(', ')}`),
+    el('span', 'fact good', `${right} correct`), el('span', 'fact bad', `${ok.length - right} incorrect`),
+    ...(found.rows.length - ok.length ? [el('span', 'fact', `${found.rows.length - ok.length} without id or result (will be skipped)`)] : []));
+  const cols = ['qid', 'subject', 'system', 'topic', 'result', 'time', 'pct_others'].filter(c => found.columns.includes(c));
+  const head = el('tr'); for (const c of cols) head.append(el('th', '', ROLE_LABEL[c]));
+  const body = found.rows.slice(0, 5).map(r => { const tr = el('tr'); for (const c of cols) tr.append(el('td', '', c === 'result' ? (r.correct === null ? '?' : r.correct ? '✓' : '✗') : c === 'time' ? (r.seconds != null ? `${r.seconds}s` : '') : c === 'pct_others' ? (r.pct_others != null ? `${r.pct_others}%` : '') : r[c] || '')); return tr; });
+  $('imptable').replaceChildren(head, ...body);
+  const sel = $('impsource'); sel.replaceChildren(...SRC_OPTS.map(s => Object.assign(document.createElement('option'), { value: s, textContent: s })));
+  sel.value = site ? site[1] : 'other';
+  $('imptest').value = found.test_id;
+  $('impgo').textContent = `Import ${ok.length} question${ok.length === 1 ? '' : 's'}`; $('impgo').disabled = !ok.length;
+  $('imppreview').hidden = false;
+}
+async function runImport() {
+  if (!imp) return;
+  const b = $('impgo'); b.disabled = true;
+  try {
+    const r = await api('/attempts/bulk', { method: 'POST', body: { source: $('impsource').value, test_id: $('imptest').value.trim(),
+      rows: imp.rows.filter(x => x.qid && x.correct !== null).map(x => ({ qid: x.qid, subject: x.subject, system: x.system, topic: x.topic, correct: x.correct, seconds: x.seconds ?? undefined, pct_others: x.pct_others ?? undefined })) } });
+    const lines = [`${r.added} new question${r.added === 1 ? '' : 's'} imported, ${r.duplicates} already in the app.`,
+      r.misses_sent_to_review ? `${r.misses_sent_to_review} missed question${r.misses_sent_to_review === 1 ? '' : 's'} sent to Missed Questions.` : '',
+      r.added ? `Topic matched to the AAMC list for ${r.concept_mapped + r.topic_mapped} of ${r.added}; your own topic label is kept on all of them.` : '',
+      r.skipped.length ? `Skipped ${r.skipped.length}: ${r.skipped.slice(0, 3).join('; ')}` : ''].filter(Boolean);
+    const out = $('impresult'); out.className = 'answer'; out.hidden = false; out.textContent = lines.join('\n');
+    $('imppreview').hidden = true; $('impstatus').textContent = 'Done. Importing the same page again is safe: nothing is duplicated.';
+    toast('Page imported', 'good');
+  } catch (e) { toast(e.message, 'bad'); } finally { b.disabled = false; }
+}
+
 // ---------- wiring ----------
+$('importpage').onclick = readImportPage;
+$('impgo').onclick = runImport;
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 segmented('result'); segmented('conf'); letters('mine'); letters('keyans');
 for (const id of AUTO_FIELDS) $(id).addEventListener('input', () => { userTouched[id] = true; $(id).classList.remove('auto'); });

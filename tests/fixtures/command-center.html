@@ -7,7 +7,17 @@ const DATA = {"days":[
  {"date":"Dec 31","dow":"Thu","type":"OFF DAY","phase":"off","items":[{"label":"Rest day.","cat":"life"}],"note":""},
  {"date":"Jan 1","dow":"Fri","type":"PHASE 2 — AAMC","phase":"phase2","items":[{"label":"Chapter video: Gen Chem","cat":"read"},{"label":"AAMC CARS: 1 passage","cat":"cars"}],"note":""},
  {"date":"Jan 3","dow":"Sun","type":"EXAM DAY","phase":"exam","items":[{"label":"Exam","cat":"fl"}],"note":""}
-]}; render(); // trailing code on the same line
+]
+,"resources":[
+ {"title":"AAMC Official Prep (expires Jan 2, 2027)","rows":[
+   {"name":"AAMC CARS QB","detail":"CARS passages","phase":"Jan 1","target":"Daily CARS","status":"In progress"},
+   {"name":"AAMC FL 1","detail":"Full-length #1","phase":"Dec 20–21","target":"Baseline","status":"Scheduled"}]},
+ {"title":"UWorld MCAT","rows":[{"name":"UWorld Science Qs","detail":"40 Qs/day timed","phase":"Dec 30 – Jan 3","target":"~80 Qs total","status":"In progress"}]},
+ {"title":"Anki Decks","rows":[{"name":"Captain Hook (per subject)","detail":"Core facts","phase":"Oct 8 – Dec 5","target":"All chapters","status":"In progress"},{"name":"Pankow P/S","detail":"15 new cards/day","phase":"Oct 8 – Dec 5","target":"Complete deck","status":"In progress"}]},
+ {"title":"CARS","rows":[{"name":"Jack Westin CARS","detail":"1 passage a day","phase":"Daily Dec 30 – Jan 3","target":"Consistent practice","status":"In progress"}]}
+],"strats":{"cars_timing":[["Passage 1–5","~9 min each"],["Stuck > 90s","Mark and move on"]],"sci_timing":[["Discrete Qs","~1:15 each"]],
+ "advice":[{"topic":"CARS — Map, don't summarize","text":"Track what the author is doing."},{"topic":"Timing discipline","text":"Leave 3 minutes to review flags."}]},
+"links":{"aamc":"https://students-residents.aamc.org/prepare-mcat-exam/","uworld":"https://www.uworld.com/","pankow":"https://www.reddit.com/r/Mcat/comments/pankow_ps_deck/","captain_hook":"https://www.reddit.com/r/Mcat/comments/1abc2de/some_deck/","blueprint":"https://example.com/bp"}}; render(); // trailing code on the same line
 const SQUIRTLE_IMGS = [
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='

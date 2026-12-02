@@ -2,6 +2,7 @@
 import { searchVault, readNote } from './vault.js';
 import { conceptMastery, errorPatterns, getProfile } from './services.js';
 import { tx } from '../db.js';
+import { resourceLine } from './arsenal.js';
 import { MODELS, runClaude as defaultRunClaude } from './claude.js';
 
 export { MODELS };
@@ -38,7 +39,8 @@ export function buildContext(db, vaultDir, question, ctx = {}) {
   const pats = errorPatterns(db).byCategory.slice(0, 4).map(x => `${x.category} (${x.n})`);
   const learner = [`Exam date: ${p.exam_date || 'unset'}; target ${p.target_score || 'unset'}`,
     weak.length ? `Weakest concepts by record: ${weak.join('; ')}` : 'Not enough attempt data for weaknesses yet',
-    pats.length ? `Frequent error types: ${pats.join(', ')}` : ''].filter(Boolean).join('\n');
+    pats.length ? `Frequent error types: ${pats.join(', ')}` : '',
+    (r => r ? `Your resources (recommend practice from these first): ${r}` : '')(resourceLine(db))].filter(Boolean).join('\n');
   const screen = ctx.screen ? `Student is on screen: ${ctx.screen}${ctx.detail ? ` (${ctx.detail})` : ''}` : '';
   const contextText = [
     `<learner>\n${learner}\n</learner>`, screen && `<screen>${screen}</screen>`,

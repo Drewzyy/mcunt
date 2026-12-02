@@ -46,6 +46,7 @@
         <button class="btn sm" data-ask="distractors">Break down the choices</button>
         <button class="btn sm" data-ask="cards">Suggest Anki cards</button>
       </div>
+      <div class="quick"><button id="importpage" class="btn sm" title="Read the table of questions on this results page, once, and import it">Import this page</button></div>
       <blockquote id="selection" class="sel" hidden></blockquote>
     </section>
 
@@ -53,6 +54,7 @@
       <button role="tab" data-tab="card" aria-selected="true">Card</button>
       <button role="tab" data-tab="log" aria-selected="false">Log</button>
       <button role="tab" data-tab="tutor" aria-selected="false">Tutor</button>
+      <button role="tab" data-tab="import" aria-selected="false">Import</button>
     </nav>
 
     <!-- Anki card -->
@@ -98,6 +100,21 @@
       </div>
       <label class="check"><input type="checkbox" id="sendpage" checked> Include this page as context</label>
       <p class="hint">When on, the page text (up to ~12k characters) is sent to the AI with your question. Turn it off for pages you're not allowed to share.</p>
+    </section>
+
+    <!-- import a results page -->
+    <section class="pane" data-pane="import" hidden>
+      <p class="hint" id="impstatus">Open a qbank results or review page, then press <b>Import this page</b>. It reads the visible table once, shows you what it found, and imports only after you confirm. It never clicks, navigates or opens other pages, and never stores question text.</p>
+      <div id="imppreview" hidden>
+        <div class="facts" id="impfacts"></div>
+        <div class="tablewrap"><table class="imptable" id="imptable"></table></div>
+        <div class="cols">
+          <label class="field"><span>Source</span><select id="impsource"></select></label>
+          <label class="field"><span>Test (from page)</span><input id="imptest" maxlength="300"></label>
+        </div>
+        <button id="impgo" class="btn primary wide">Import</button>
+      </div>
+      <div id="impresult" class="answer" hidden></div>
     </section>
 
     <footer class="foot">

@@ -299,6 +299,31 @@ export const MIGRATIONS = [
   ALTER TABLE flashcard ADD COLUMN source TEXT;
   CREATE INDEX idx_flashcard_source ON flashcard(source);
   `,
+  // 6: "Your arsenal" (resources, strategies, links imported from the Command Center) + bulk results-page import.
+  // Imported resource rows live in `resource` (origin='command_center', deterministic uid from section+name). Progress is never stored:
+  // it is derived from plan items and logged attempts at read time.
+  `
+  ALTER TABLE resource ADD COLUMN detail TEXT;
+  ALTER TABLE resource ADD COLUMN phase TEXT;
+  ALTER TABLE resource ADD COLUMN target TEXT;
+  ALTER TABLE resource ADD COLUMN status TEXT;
+  ALTER TABLE resource ADD COLUMN section TEXT;
+  ALTER TABLE resource ADD COLUMN origin TEXT;
+  ALTER TABLE resource ADD COLUMN ord INTEGER;
+  CREATE TABLE strategy_item (
+    uid TEXT PRIMARY KEY, kind TEXT NOT NULL, idx INTEGER NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE resource_link (
+    key TEXT PRIMARY KEY, url TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE strat_note (
+    key TEXT PRIMARY KEY, body TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  ALTER TABLE question_record ADD COLUMN pct_others INTEGER;
+  `,
 ];
 
 export function openDb(file) {

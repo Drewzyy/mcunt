@@ -121,5 +121,47 @@ export function parseCommandCenter(src) {
   let rollover = null;
   try { rollover = parseLiteral(extractLiteral(src, 'ROLLOVER_CATS')); } catch {}
   const storeKey = /STORE_KEY\s*=\s*['"]([^'"]+)['"]/.exec(src)?.[1] || null;
-  return { examDate, startYear, days, images, moods, rollover, storeKey, warnings };
+  const arsenal = parseArsenal(data, warnings);
+  return { examDate, startYear, days, images, moods, rollover, storeKey, warnings, ...arsenal };
+}
+
+const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const MONTH_RE = /\(\s*expires\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})\s*\)/i;
+
+/** "AAMC Official Prep (expires Dec 31, 2026)" -> { provider: "AAMC Official Prep", expires_on: "2026-12-31" }. */
+export function parseSectionTitle(title) {
+  const t = clip(title, 120), m = MONTH_RE.exec(t);
+  const provider = t.replace(MONTH_RE, '').replace(/\s+/g, ' ').trim() || 'Other';
+  if (!m) return { provider, expires_on: null };
+  const mon = MONTHS.indexOf(m[1].toLowerCase());
+  const day = +m[2];
+  if (mon < 0 || day < 1 || day > 31) return { provider, expires_on: null };
+  return { provider, expires_on: `${m[3]}-${String(mon + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}` };
+}
+
+/** DATA.resources / DATA.strats / DATA.links -> plain validated arrays. Missing or malformed parts are skipped with a warning. */
+function parseArsenal(data, warnings) {
+  const resources = [], strat = { cars_timing: [], sci_timing: [], advice: [] }, links = {};
+  try {
+    for (const [si, sec] of (Array.isArray(data.resources) ? data.resources : []).entries()) {
+      if (!sec || !Array.isArray(sec.rows)) continue;
+      const { provider, expires_on } = parseSectionTitle(sec.title);
+      for (const row of sec.rows) {
+        if (!row || !clip(row.name, 120)) continue;
+        resources.push({ section: clip(sec.title, 120), section_idx: si, provider, expires_on, name: clip(row.name, 120), detail: clip(row.detail, 300),
+          phase: clip(row.phase, 80), target: clip(row.target, 120), status: clip(row.status, 40) });
+      }
+    }
+  } catch (e) { warnings.push('resources not readable: ' + e.message); }
+  try {
+    const st = data.strats || {};
+    for (const kind of ['cars_timing', 'sci_timing']) for (const p of Array.isArray(st[kind]) ? st[kind] : []) {
+      if (Array.isArray(p) && clip(p[0], 120)) strat[kind].push({ k: clip(p[0], 120), v: clip(p[1], 300) });
+    }
+    for (const a of Array.isArray(st.advice) ? st.advice : []) if (a && clip(a.topic, 160) && clip(a.text, 1500)) strat.advice.push({ k: clip(a.topic, 160), v: clip(a.text, 1500) });
+  } catch (e) { warnings.push('strategies not readable: ' + e.message); }
+  try {
+    for (const [k, v] of Object.entries(data.links && typeof data.links === 'object' ? data.links : {})) if (/^[a-z0-9_]{1,40}$/i.test(k) && typeof v === 'string') links[k] = v.trim().slice(0, 500);
+  } catch (e) { warnings.push('links not readable: ' + e.message); }
+  return { resources, strategies: strat, links };
 }

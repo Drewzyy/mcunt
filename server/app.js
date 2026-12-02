@@ -22,6 +22,9 @@ import { checkForUpdate, stageUpdate } from './engine/updater.js';
 import { importTracker } from './engine/trackerImport.js';
 import { importAuto, MAX_IMPORT_BYTES } from './engine/importAuto.js';
 import { spawn } from 'node:child_process';
+import { getArsenal, getStrategies, saveStratNote } from './engine/arsenal.js';
+import { writeArsenalNotes } from './engine/arsenalVault.js';
+import { bulkAttempts } from './engine/bulkAttempts.js';
 import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
 export const IS_SEA = (() => { try { return sea.isSea(); } catch { return false; } })();
@@ -89,7 +92,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
       weak_topics: S.weakTopics(db),
       weakest: tested.filter(m => m.n >= 2).sort((a, b) => a.accuracy_smoothed - b.accuracy_smoothed).slice(0, 5),
       concepts_tested: tested.length, concepts_total: mastery.length,
-      attempts, study_minutes: Math.round(studyMin.m), resources: S.listResources(db), exams: S.examTrajectory(db),
+      attempts, study_minutes: Math.round(studyMin.m), resources: S.listResources(db).filter(r => !r.origin), arsenal: getArsenal(db), exams: S.examTrajectory(db),
       anki: ankiSummary(db), streak: S.streakInfo(db), patterns: S.errorPatterns(db),
       open_missed: db.prepare("SELECT count(*) n FROM missed_review WHERE status='open'").get().n,
     };
@@ -104,6 +107,11 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   });
   on('GET', '/api/meta', () => ({ error_categories: S.ERROR_CATEGORIES, sources: S.SOURCES }));
   on('POST', '/api/attempts', ({ body }) => S.recordAttempt(db, body));
+  on('POST', '/api/attempts/bulk', ({ body }) => bulkAttempts(db, body));
+  on('GET', '/api/arsenal', () => getArsenal(db));
+  on('GET', '/api/strategies', () => getStrategies(db));
+  on('PUT', '/api/strategies/notes/:key', ({ params, body }) => saveStratNote(db, params.key, body.body));
+  on('POST', '/api/arsenal/notes', () => writeArsenalNotes(db, vaultDir));
   on('GET', '/api/missed', ({ query }) => S.listMissed(db, { status: query.get('status') || undefined }));
   on('PUT', '/api/missed/:id', ({ params, body }) => S.reviewMissed(db, +params.id, body));
   on('GET', '/api/patterns', () => S.errorPatterns(db));
@@ -200,6 +208,13 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     return { exported_at: new Date().toISOString(), tables: out };
   });
 
+  // Obsidian notes for the arsenal are regenerated (debounced) after any change that can alter them: imports, plan checkmarks, logged attempts, notes.
+  let arsenalTimer = null;
+  const scheduleArsenalNotes = () => {
+    clearTimeout(arsenalTimer);
+    arsenalTimer = setTimeout(() => { try { writeArsenalNotes(db, vaultDir); } catch (e) { setMeta(db, 'arsenal_notes_error', e.message); } }, 1500);
+    arsenalTimer.unref?.();
+  };
   const err = (status, message) => { throw Object.assign(new Error(message), { status }); };
 
   async function handle(req, res) {
@@ -228,7 +243,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
       const raw = route.opts?.upload && /^application\/octet-stream/i.test(req.headers['content-type'] || '');
       const body = !['POST', 'PUT'].includes(req.method) ? {} : raw ? { data: await readRaw(req, MAX_IMPORT_BYTES) } : await readBody(req, route.opts?.limit);
       const result = await route.fn({ params: route.re.exec(url.pathname).groups || {}, query: url.searchParams, body });
-      if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync')) sync?.markDirty();
+      if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync')) { sync?.markDirty(); if (url.pathname !== '/api/arsenal/notes') scheduleArsenalNotes(); }
       json(res, 200, result ?? null);
     } catch (e) {
       json(res, e.status || (e instanceof S.ValidationError ? 400 : e.kind === 'timeout' ? 504 : e.kind || /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500),
@@ -291,7 +306,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     if (!process.env.ASCEND_NO_UPDATE) runUpdate(false);
   }
   const app = { server, db, token, dataDir, getVaultDir: () => vaultDir, get vaultDir() { return vaultDir; },
-    startSync: opts => startAutoSync(opts), stopSync: () => { sync?.stop(); clearInterval(ankiTimer); } };
+    startSync: opts => startAutoSync(opts), stopSync: () => { clearTimeout(arsenalTimer); sync?.stop(); clearInterval(ankiTimer); } };
   return app;
 }
 
