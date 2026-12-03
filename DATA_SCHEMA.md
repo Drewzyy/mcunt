@@ -20,3 +20,4 @@ Authoritative definition: `MIGRATIONS` in server/db.js. Summary:
 | integration, import_job | integration status, transparent import reports |
 | xp_event | XP, UNIQUE ref prevents double awards |
 | app_meta | api token, misc |
+| discord_sent | which Discord messages were already posted (key, type, day, title, device, time); synced between devices; never holds the webhook URL |

@@ -55,7 +55,7 @@ const INFO = {
   sync: ['Sync across devices', 'Works with any free cloud folder (Google Drive, OneDrive, iCloud Drive, Dropbox); Obsidian Sync is not required. Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
   videos: ['Video Library', 'Videos, audio and reading you trust, tied to concepts. Curated rows were fetched and confirmed on the date shown (the current set is Wikipedia articles; no Khan Academy or YouTube page could be confirmed from the build environment). Rows you add are labelled "added by you" and are only called reachable after you press Check link and the fetch succeeds. Start times are whatever you type. Suggestions on the dashboard come from your weakest concepts and say why. An audio entry can get one retrieval question from the tutor, written from the concept, not from the audio.'],
   labs: ['Interactive labs', 'Three simplified teaching models that run entirely in this window: amino acid charge vs pH, Michaelis-Menten with inhibitors, and a DC circuit. They are for building intuition and checking your own calculations, not for exam-exact numbers (real pKa values shift with context, and real enzymes and circuits have more going on). Nothing you do here is stored.'],
-  notifications: ['Notifications', 'The app can remind you about the morning mission, a study block, an evening check-in, Anki reviews that are due and resources about to expire. Everything is computed from your records; a reminder with nothing to say is not sent. Quiet hours, a daily limit, snooze and pause are yours to set. If a reminder is ignored three days in a row it moves 30 minutes later, never past your latest time. Times are your computer\'s local time.'],
+  notifications: ['Notifications', 'The app can remind you about the morning mission, a study block, an evening check-in, Anki reviews that are due and resources about to expire. Everything is computed from your records; a reminder with nothing to say is not sent. Each reminder can go to this computer, to Discord (see the Discord card), or both. Quiet hours, a daily limit, snooze and pause are yours to set. If a reminder is ignored three days in a row it moves 30 minutes later, never past your latest time. Times are your computer\'s local time.'],
   methods: ['What works for you', 'The tutor explains a concept with one of four methods in rotation (analogy, worked example, diagram description, mnemonic) and remembers which. Attempts you log on that concept at least 2 days later are the delayed check. Nothing is shown for a method until 5 concepts have such attempts, and a comparison needs two methods with enough data. It is a pattern in your own records, not an experiment: concepts differ in difficulty.'],
   weaktopics: ['Weakest topics', 'Your own topic labels from logged questions (including your imported tracker), merged regardless of capitalization, ranked by accuracy. Needs at least 2 attempts. Unlike Weakest concepts, this works even when a label is too broad to map to one curriculum concept.'],
   analytics: ['Analytics', 'Deeper cuts of the same records: timing, calibration, patterns, and per-concept mastery estimates combining accuracy with modeled recall decay (FSRS).'],
@@ -994,6 +994,7 @@ function notifCard(n, pv) {
   const typeRow = t => { const x = draft.types[t.type], sch = pv.types.find(p => p.type === t.type);
     return h('tr', { 'data-notif-type': t.type },
       h('td', {}, h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', style: { width: 'auto' }, checked: x.on, 'aria-label': `${n.labels[t.type]} on`, onchange: e => { x.on = e.target.checked; } }), n.labels[t.type])),
+      h('td', {}, h('input', { type: 'checkbox', style: { width: 'auto' }, checked: x.local !== false, 'aria-label': `${n.labels[t.type]} on this computer`, onchange: e => { x.local = e.target.checked; } })),
       h('td', {}, h('input', { type: 'time', value: x.time, 'aria-label': `${n.labels[t.type]} time`, style: { width: '110px' }, onchange: e => { x.time = e.target.value; } })),
       h('td', {}, h('input', { type: 'time', value: x.latest || '', 'aria-label': `${n.labels[t.type]} latest`, style: { width: '110px' }, onchange: e => { if (e.target.value) x.latest = e.target.value; else delete x.latest; } })),
       h('td', { class: 'muted', style: { fontSize: '12px' } }, sch ? `${sch.effective_time}${sch.shift_minutes ? ` (moved +${sch.shift_minutes} min)` : ''}${sch.today.length ? ' · ' + sch.today.join(', ') : ''}` : ''));
@@ -1004,7 +1005,7 @@ function notifCard(n, pv) {
     h('div', { class: 'row', style: { marginBottom: '8px' } },
       h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', id: 'notif-master', style: { width: 'auto' }, checked: draft.enabled, onchange: e => { draft.enabled = e.target.checked; } }), 'Notifications on'),
       paused ? pauseBtn('Resume', { off: true }) : [pauseBtn('Pause 1 hour', { minutes: 60 }), pauseBtn('Pause until tomorrow', { until: 'tomorrow' }), pauseBtn('Pause until I resume', { until: 'indefinite' })]),
-    h('table', {}, h('tr', {}, h('th', {}, 'Reminder'), h('th', {}, 'Time'), h('th', {}, 'Latest (optional)'), h('th', {}, 'Today')), Object.keys(draft.types).map(t => typeRow({ type: t }))),
+    h('table', {}, h('tr', {}, h('th', {}, 'Reminder'), h('th', {}, 'On this computer'), h('th', {}, 'Time'), h('th', {}, 'Latest (optional)'), h('th', {}, 'Today')), Object.keys(draft.types).map(t => typeRow({ type: t }))),
     h('div', { class: 'form', style: { marginTop: '10px' } },
       h('div', {}, h('label', { for: 'nq-on' }, 'Quiet hours'), h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', id: 'nq-on', style: { width: 'auto' }, checked: draft.quiet.on, onchange: e => { draft.quiet.on = e.target.checked; } }), 'on')),
       h('div', {}, h('label', { for: 'nq-start' }, 'Quiet from'), h('input', { id: 'nq-start', type: 'time', value: draft.quiet.start, onchange: e => { draft.quiet.start = e.target.value; } })),
@@ -1012,7 +1013,38 @@ function notifCard(n, pv) {
       h('div', {}, h('label', { for: 'n-max' }, 'Max per day'), h('input', { id: 'n-max', type: 'number', min: 1, max: 10, value: draft.max_per_day, onchange: e => { draft.max_per_day = +e.target.value; } })),
       h('div', {}, h('label', { for: 'n-snooze' }, 'Snooze (minutes)'), h('input', { id: 'n-snooze', type: 'number', min: 5, max: 240, value: draft.snooze_minutes, onchange: e => { draft.snooze_minutes = +e.target.value; } })),
       h('div', { style: { alignSelf: 'end' } }, h('button', { class: 'primary', id: 'notif-save', onclick: () => save(draft) }, 'Save notification settings'))),
-    h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, 'A reminder with nothing real to say (no tasks, nothing due) is skipped. If one is ignored three days in a row it moves 30 minutes later, never past its latest time (or the start of quiet hours); the time you set is not changed.'));
+    h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, 'The first box turns a reminder on; "On this computer" is the desktop / in-app route. Discord is a third route, set in the Discord card below. A reminder with nothing real to say (no tasks, nothing due) is skipped. If one is ignored three days in a row it moves 30 minutes later, never past its latest time (or the start of quiet hours); the time you set is not changed.'));
+}
+
+function discordCard(d) {
+  const draft = { enabled: d.settings.enabled, types: { ...d.settings.types } };
+  const save = async (patch, msg = 'Saved') => { try { await api('/discord', { method: 'PUT', body: patch }); toast(msg); go('settings'); } catch (e) { fail(e); } };
+  const when = iso => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const statusLine = !d.configured ? 'No webhook saved.' : !d.settings.enabled ? 'Saved, but Discord delivery is off.' : d.paused ? 'On, paused (notifications are paused).' : d.backoff_until ? `On. Waiting to retry after ${when(d.backoff_until)}${d.last_error ? `: ${d.last_error}` : ''}.` : 'On.';
+  const row = t => h('tr', { 'data-discord-type': t },
+    h('td', {}, h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', style: { width: 'auto' }, checked: draft.types[t], 'aria-label': `${d.labels[t]} to Discord`, onchange: e => { draft.types[t] = e.target.checked; } }), d.labels[t])));
+  const url = h('input', { id: 'dc-url', type: 'password', autocomplete: 'off', spellcheck: false, placeholder: d.configured ? 'Paste a new URL to replace the saved one' : 'https://discord.com/api/webhooks/…', style: { minWidth: '320px' } });
+  return h('div', { class: 'card c12', id: 'discord-card' }, h('h2', {}, 'Discord (notifications only)'),
+    h('p', { class: 'muted' }, 'Sends the same reminders to a Discord channel through a webhook you create (Channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL). This is one-way: the app posts messages and cannot read Discord. Slash commands such as /mission would need a Discord bot, which is not built.'),
+    h('div', { class: 'row', style: { marginBottom: '8px' } }, h('span', { class: 'tag', id: 'dc-state' }, d.configured ? `Saved: ${d.masked_url}` : 'No webhook saved'),
+      d.configured ? h('button', { class: 'ghost', id: 'dc-remove', onclick: async () => { if (!confirm('Remove the saved webhook URL from this computer and turn Discord off? The webhook itself stays in Discord until you delete it there.')) return;
+        try { await api('/discord/url', { method: 'DELETE' }); toast('Webhook removed'); go('settings'); } catch (e) { fail(e); } } }, 'Remove') : null),
+    h('div', { class: 'row' }, h('label', { for: 'dc-url', class: 'muted' }, 'Webhook URL'), url,
+      h('button', { class: 'primary', id: 'dc-save-url', onclick: () => { if (!url.value.trim()) return fail(new Error('Paste a webhook URL first')); save({ url: url.value.trim() }, 'Webhook saved on this computer'); } }, 'Save URL'),
+      h('button', { id: 'dc-test', disabled: !d.configured, onclick: async e => { e.target.disabled = true; e.target.textContent = 'Sending…';
+        try { const r = await api('/discord/test', { method: 'POST' }); toast(r.ok ? 'Test message sent' : `Discord did not accept it: ${r.error || r.status}`); } catch (er) { fail(er); } go('settings'); } }, 'Send test message')),
+    h('p', { class: 'muted', style: { fontSize: '12px' } }, 'The URL is a secret: anyone who has it can post to that channel. It is stored only on this computer (in the data folder, not in your vault, backups, exports or sync files) and is shown masked. Each device that should post needs its own copy of the URL.'),
+    h('div', { class: 'row', style: { marginTop: '8px' } },
+      h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', id: 'dc-enabled', style: { width: 'auto' }, checked: draft.enabled, onchange: e => { draft.enabled = e.target.checked; } }), 'Send to Discord'),
+      h('span', { class: 'muted', id: 'dc-status' }, statusLine)),
+    h('table', { style: { marginTop: '8px' } }, h('tr', {}, h('th', {}, 'Send these to Discord')), d.types.map(row)),
+    h('p', { class: 'muted', style: { fontSize: '12px' } }, `Quiet hours (${d.quiet.on ? `${d.quiet.start} to ${d.quiet.end}` : 'off'}), the daily limit (${d.max_per_day} messages, shared with every device), and pause come from the Notifications card above. The weekly report goes out on Sunday from ${d.weekly_at}. Every message uses an embed, no mentions, and neutral wording. If one is not posted, nothing is sent again until the wait shown above passes. If two devices are open, the one that posts first records it and the other stays quiet after the next sync.`),
+    h('div', {}, h('button', { class: 'primary', id: 'dc-save', onclick: () => save(draft) }, 'Save Discord settings')),
+    h('h3', {}, 'Delivery log'),
+    d.log.length ? h('table', { id: 'dc-log' }, h('tr', {}, h('th', {}, 'When'), h('th', {}, 'What'), h('th', {}, 'Result')),
+      d.log.map(l => h('tr', { 'data-status': l.status }, h('td', {}, l.at ? when(l.at) : ''), h('td', {}, l.title || l.type), h('td', { class: l.status === 'sent' ? 'good' : 'warn' }, `${l.status}${l.http ? ` (HTTP ${l.http})` : ''}${l.detail ? `: ${l.detail}` : ''}`))))
+      : h('p', { class: 'muted', id: 'dc-log-empty' }, 'Nothing has been sent from this computer yet.'),
+    d.sent_today.length ? h('p', { class: 'muted', style: { fontSize: '12px' } }, `Posted today: ${d.sent_today.map(x => `${x.title}${x.this_device ? '' : ' (from another device)'}`).join(', ')}.`) : null);
 }
 
 // In-app delivery when not in the desktop shell: poll once a minute, show neutral banners with Open / Snooze / Dismiss.
@@ -1071,7 +1103,7 @@ function aiCard(ai) {
     h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async e => { e.target.disabled = true; out.textContent = 'Checking…'; try { await api('/ai/check', { method: 'POST' }); go('settings'); } catch (er) { fail(er); e.target.disabled = false; } } }, 'Check again')));
 }
 VIEWS.settings = async () => {
-  const [p, ai, res, gcal, notif, notifPv] = await Promise.all([api('/profile'), api('/ai'), api('/resources'), api('/gcal'), api('/notifications/settings'), api('/notifications/preview')]);
+  const [p, ai, res, gcal, notif, notifPv, discord] = await Promise.all([api('/profile'), api('/ai'), api('/resources'), api('/gcal'), api('/notifications/settings'), api('/notifications/preview'), api('/discord')]);
   const field = (k, l, type = 'text', extra = {}) => h('div', {}, h('label', { for: 's-' + k }, l), h('input', { id: 's-' + k, type, value: p[k] ?? '', ...extra }));
   const days = new Set(p.rest_days);
   const save = async body => { try { PROFILE = await api('/profile', { method: 'PUT', body }); applyTheme(); renderCountdown(); toast('Saved'); } catch (e) { fail(e); } };
@@ -1103,18 +1135,19 @@ VIEWS.settings = async () => {
     aiCard(ai),
     gcalCard(gcal),
     notifCard(notif, notifPv),
+    discordCard(discord),
     h('div', { class: 'card c6' }, h('h2', {}, 'Data'), h('p', { class: 'muted' }, 'A backup is made automatically once a day at launch (last 20 kept).'),
       h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api('/backup', { method: 'POST' }); toast('Backup: ' + r.file); } }, 'Back up now'),
         h('button', { onclick: async () => { const j = await api('/export'); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })), download: `mcat-ascend-export-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); } }, 'Export JSON'))),
     h('div', { class: 'card c12' }, h('h2', {}, 'Integrations'), h('table', {},
       [['Anki (AnkiConnect)', 'Working: new reviews only after the first full sync (Full resync on demand), add cards', '#anki'], ['Anki files (.apkg, .colpkg, text export)', 'Working: drop them anywhere (see Import data above)', null], ['Obsidian vault', 'Working: index, search, read; new notes only', '#obsidian'],
-        ['Chrome extension', 'Working: side panel adds Anki cards, logs questions, asks the tutor (see Browser extension above)', null], ['Discord bot', 'Not built', null], ['App updates', 'Working: checks GitHub on every launch, downloads and verifies, applies on restart', null]]
+        ['Chrome extension', 'Working: side panel adds Anki cards, logs questions, asks the tutor (see Browser extension above)', null], ['Google Calendar', 'Working (needs Claude signed in with the Google Calendar connector; see the card above)', null], ['Discord notifications (webhook)', 'Working: one-way messages to a channel you choose (card above)', null], ['Discord bot and slash commands', 'Not built', null], ['App updates', 'Working: checks GitHub on every launch, downloads and verifies, applies on restart', null]]
         .map(([n, s, l]) => h('tr', {}, h('td', {}, n), h('td', { class: s.startsWith('Working') ? 'good' : s.startsWith('Early') ? 'warn' : 'muted' }, s), h('td', {}, l ? h('a', { href: l }, 'Open') : '')))))));
 };
 
 function extensionInfo() {
   const box = h('div', {}, 'Loading…');
-  api('/components').then(c => box.replaceChildren(
+  api('/components').then(c => box.replaceChildren(...[
     h('p', { class: 'muted', style: { marginTop: 0 } }, 'The extension reads the MCAT page you are on, fills in your log and Anki cards, and opens the tutor. It ships inside this app, so updating the app updates the extension too.'),
     h('ol', { style: { paddingLeft: '18px', margin: '6px 0' } },
       h('li', {}, 'Open ', h('code', {}, 'chrome://extensions'), ' and turn on Developer mode.'),
@@ -1126,7 +1159,7 @@ function extensionInfo() {
     h('p', { style: { margin: '10px 0 4px' } }, '3. Paste this key into the extension panel:'),
     h('div', { class: 'row' }, h('code', { class: 'snippet' }, TOKEN), h('button', { class: 'ghost', onclick: () => navigator.clipboard?.writeText(TOKEN).then(() => toast('Key copied')) }, 'Copy key')),
     h('p', { class: 'muted', style: { fontSize: '12px' } }, 'If you loaded the extension from a downloaded zip before, remove that copy and load this folder instead. Then updates reach it automatically.'),
-  )).catch(() => box.replaceChildren('Unavailable'));
+  ].filter(Boolean))).catch(() => box.replaceChildren('Unavailable'));
   return box;
 }
 

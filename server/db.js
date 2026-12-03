@@ -405,6 +405,18 @@ export const MIGRATIONS = [
   );
   CREATE INDEX idx_method_concept ON method_use(concept_id, taught_at);
   `,
+  // 10 (v0.13.0): Discord webhook delivery record. One row per message actually posted, keyed by a deterministic key
+  // (<day>|<type>|<detail>), and synced between devices so a second device sees "already sent" and stays quiet. It holds NO webhook URL
+  // (that lives in a local secrets file) and no message text beyond the title.
+  `
+  CREATE TABLE discord_sent (
+    key TEXT PRIMARY KEY,
+    type TEXT NOT NULL, day TEXT NOT NULL, title TEXT,
+    device TEXT NOT NULL, sent_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX idx_discord_sent_day ON discord_sent(day);
+  `,
 ];
 
 export function openDb(file) {

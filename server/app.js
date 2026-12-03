@@ -34,6 +34,7 @@ import * as PX from './engine/practiceExam.js';
 import { buildReport } from './engine/reports.js';
 import * as M from './engine/media.js';
 import * as N from './engine/notifications.js';
+import * as D from './engine/discord.js';
 import * as LM from './engine/methods.js';
 import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
@@ -133,6 +134,11 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('POST', '/api/notifications/opened', () => N.opened(db, new Date()));
   on('POST', '/api/notifications/pause', ({ body }) => N.pause(db, body, new Date()));
   on('GET', '/api/notifications/history', () => N.history(db));
+  // Discord webhook (notifications only; no bot). The URL is saved to a local secrets file and is never returned, exported or synced.
+  on('GET', '/api/discord', () => D.state(db, dataDir));
+  on('PUT', '/api/discord', ({ body }) => { if (body?.url != null && body.url !== '') D.setWebhookUrl(dataDir, body.url); D.saveSettings(db, body || {}); return D.state(db, dataDir); });
+  on('DELETE', '/api/discord/url', () => { D.removeWebhookUrl(dataDir); D.saveSettings(db, { enabled: false }); setMeta(db, 'discord_backoff', '{}'); return D.state(db, dataDir); });
+  on('POST', '/api/discord/test', async () => { const r = await D.sendTest({ db, dataDir, fetchImpl }); return { ok: r.ok, status: r.status, error: r.error || null, retry_after: r.retry_after ?? null, ...D.state(db, dataDir) }; });
   on('GET', '/api/methods', () => LM.methodReport(db));
   on('GET', '/api/arsenal', () => getArsenal(db));
   on('GET', '/api/strategies', () => getStrategies(db));
@@ -328,7 +334,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   }
 
   const server = http.createServer((req, res) => handle(req, res).catch(e => { try { json(res, 500, { error: e.message }); } catch {} }));
-  let sync = null, ankiTimer = null, gcal = null;
+  let sync = null, ankiTimer = null, gcal = null, discord = null;
   const updateState = { status: 'idle' };
   async function runUpdate(manual) {
     if (!(process.env.ASCEND_SHELL === 'tauri') && (!IS_SEA || !['win32', 'darwin'].includes(process.platform))) { Object.assign(updateState, { status: 'unsupported' }); return updateState; }
@@ -349,11 +355,13 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     sync = startSyncLoop(app, opts);
     const pullAnki = () => syncAnki(db, ankiClient).catch(() => {});
     gcal = createGcalScheduler(app, { run: gcalRun }); gcal.start();
+    discord = D.createDiscordScheduler(app, { fetchImpl }); discord.start();
     pullAnki(); ankiTimer = setInterval(pullAnki, 10 * 60 * 1000); ankiTimer.unref?.();
     if (!process.env.ASCEND_NO_UPDATE) runUpdate(false);
   }
   const app = { server, db, token, dataDir, getVaultDir: () => vaultDir, get vaultDir() { return vaultDir; },
-    startSync: opts => startAutoSync(opts), stopSync: () => { clearTimeout(arsenalTimer); sync?.stop(); gcal?.stop(); clearInterval(ankiTimer); } };
+    startSync: opts => startAutoSync(opts), syncNow: () => sync?.runNow(), discordTick: now => D.tick({ db, dataDir, vaultDir, fetchImpl: fetchImpl || globalThis.fetch, now }),
+    stopSync: () => { clearTimeout(arsenalTimer); sync?.stop(); gcal?.stop(); discord?.stop(); clearInterval(ankiTimer); } };
   return app;
 }
 

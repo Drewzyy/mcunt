@@ -55,6 +55,8 @@ export function exportSnapshot(db) {
     plan_items: all('SELECT uid,date,idx,label,cat,source_key,done_at,updated_at FROM plan_item'),
     gcal_events: all('SELECT key,event_id,calendar_id,date,hash,deleted,updated_at FROM gcal_event'),
     gcal_locks: all('SELECT day,device,at FROM gcal_lock'),
+    // which Discord messages were already posted (key + who/when), so only one device posts each. No webhook URL, ever.
+    discord_sent: all('SELECT key,type,day,title,device,sent_at,updated_at FROM discord_sent'),
   };
 }
 
@@ -203,6 +205,10 @@ export function mergeSnapshot(db, s) {
       else if (newer(g.updated_at, l.updated_at)) { db.prepare('UPDATE gcal_event SET event_id=?,calendar_id=?,date=?,hash=?,deleted=?,updated_at=? WHERE key=?').run(g.event_id, g.calendar_id, g.date, g.hash, g.deleted ? 1 : 0, g.updated_at, g.key); c.updated++; }
     }
     for (const k of s.gcal_locks || []) db.prepare('INSERT INTO gcal_lock(day,device,at) VALUES (?,?,?) ON CONFLICT(day) DO UPDATE SET device=excluded.device, at=excluded.at WHERE excluded.at > gcal_lock.at').run(k.day, k.device, k.at);
+    // Discord delivery record: keep the EARLIEST post for a key (if two devices raced, both agree afterwards on who counts)
+    for (const d of s.discord_sent || []) c.added += db.prepare(`INSERT INTO discord_sent(key,type,day,title,device,sent_at,updated_at) VALUES (?,?,?,?,?,?,?)
+      ON CONFLICT(key) DO UPDATE SET type=excluded.type,day=excluded.day,title=excluded.title,device=excluded.device,sent_at=excluded.sent_at,updated_at=excluded.updated_at WHERE excluded.sent_at < discord_sent.sent_at`)
+      .run(d.key, d.type, d.day, d.title ?? null, d.device, d.sent_at, d.updated_at ?? d.sent_at).changes;
     if (c.added || c.updated) rebuildConceptStates(db);
   });
   return c;

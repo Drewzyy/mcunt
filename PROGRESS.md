@@ -24,8 +24,18 @@ Repo was empty. No HTML dashboard reference was provided, so the design was buil
 - Tutor and question generator through the real Claude CLI: runner verified with a live call; generator/tutor UI flows use stubs
 
 ### Not built
-(Kept honest as of v0.12.0. The Session 1 list also named the Chrome extension, GitHub updater, Tauri shell, practice exams and weekly reports; those exist now, see later sections.)
-Anki add-on, Discord bot, curated YouTube/Khan Academy video links (none could be confirmed from the build environment, so none are shipped; the library supports yours), cross-device sync of Video Library entries and notification history (both are per device), clickable/actionable native notifications (the shell shows them; snooze and dismiss exist only for the in-page banners), bidirectional Obsidian sync with conflict handling, code signing/notarization, desktop auto-install of updates, a full-length (4-section, 7.5 h) exam simulator with section breaks, cross-device sync of practice sets (the attempts they produce do sync), AI-written reviews of a finished practice set.
+(Kept honest as of v0.13.0.)
+- **Discord bot and slash commands** (e.g. `/mission`). Discord here is a one-way webhook only; a bot would need a hosted process and a token, which the app deliberately does not have.
+- **Code signing and notarization**: the Windows installer triggers SmartScreen and the Mac app needs right-click → Open.
+- Intel Mac build (the DMG is Apple Silicon only).
+- Anki add-on (the app reads Anki through AnkiConnect; it never writes to Anki's scheduling).
+- Curated YouTube / Khan Academy links (none could be confirmed from the build environment, so none ship; the Video Library accepts your own).
+- Cross-device sync of Video Library entries, notification history, practice-exam sets (their attempts do sync), Discord delivery log and Discord settings (all per device; only the "already posted" record is synced).
+- Clickable/actionable native notifications (the shell shows them; snooze and dismiss exist only for the in-page banners).
+- Desktop auto-install of updates (the desktop app shows Update available and opens the download page; only the standalone exe swaps itself).
+- Bidirectional Obsidian sync with conflict handling (the vault sync is one file per device, merged by newest edit; it does not merge note text).
+- A full-length (4-section, 7.5 h) exam simulator with section breaks, and AI-written reviews of a finished practice set.
+- Mobile app; hosted/cloud mode.
 
 ### Next steps, in order
 1. User installs Claude Code, runs `claude` once to sign in, then tries the tutor and generator.
@@ -213,3 +223,21 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - The "Check link" button against live sites from the user's machine (tested with stub fetches only).
 - The tutor obeying the per-method instruction (stub tests check the prompt and the record, not the model's behaviour). The method card needs weeks of the user's own data before it can say anything.
 - pKa values against the user's course: textbooks differ by a few tenths; the lab says so.
+
+## v0.13.0: Discord webhook notifications; final audit and user guide
+### Built
+- **Discord webhook** (`engine/discord.js`, migration 10 `discord_sent`, `/api/discord*`, Settings → Discord card). One-way embeds (accent #4fb3c9, `allowed_mentions: {parse: []}`, `@` defanged in user text, no content field) for the five existing reminder types plus a Sunday 19:00 weekly summary (from `buildReport`; silent for an empty week) and milestones (streak 7/14/30 announced only within 2 days of crossing, plan phase complete with a checkmark in the last 2 days, full-length logged in the last 3 days). Due-ness comes from `notifications.eligible()` and wording from `notifications.content()`, the same code the desktop / in-app route uses; each type can now go to this computer (new "On this computer" box), Discord (per type in the Discord card), or both. Quiet hours, pause and the daily cap are the Notifications settings; the cap is counted from the synced record so it is shared across devices.
+- **Secret handling**: the URL is validated (`discord.com` / `discordapp.com` / `ptb.` / `canary.`, optional `/v10`) and stored only in `<data>/discord.secret.json` (mode 0600). It is not in the database, backups, `/api/export`, or the vault sync snapshot (tests grep every table and the snapshot for the token). The API returns a masked form only. Remove deletes the file and turns Discord off.
+- **Delivery**: one engine timer ticks every 60 s. 429: a `retry_after` up to 30 s is waited out once; longer is deferred; a second 429 is not retried. Network errors/5xx back off 1, 2, 4, 8, 16, 30 min; 401/403/404 (deleted webhook) wait 6 h. A failure ends the tick, so a bad network never produces a burst. The last 30 attempts are shown in Settings with status and HTTP code.
+- **One device posts**: key `<day>|<type>|<detail>` (milestones: `milestone|<what>|<id>`), written to the synced `discord_sent` table after a successful post; before posting the tick merges the other devices' sync files and checks the key. Sync keeps the earliest `sent_at` per key.
+- Tests: `tests/discord.test.js` (15): URL validation, secret placement, payload shape, quiet hours/pause/switches, cap, 429 paths, backoff, two-device dedupe through real sync files, weekly, milestones, routing, merge rule. App e2e gained a Discord step with a stubbed fetch (41 steps).
+### Audit (v0.13.0)
+- grep for TODO/FIXME/stub/placeholder/coming soon/not built across `server/`, `web/`, `extension/`, `desktop/`: no TODO/FIXME; remaining hits are input placeholder attributes, the arsenal link classifier's "looks like a placeholder" rule, Anki's own "placeholder note" in `.apkg` files, and the one honest "Not built" row (Discord bot and slash commands).
+- Dead-button crawl (Playwright, every nav screen plus Settings, a listener-tracking init script): no button or link without a handler. The "Ask tutor" button reported by the crawl uses `.onclick` and works. Extension: every `$('id')` button in `sidepanel.html` has a handler; the extension e2e exercises them.
+- README rewritten as a plain user guide (install on Windows and Mac, first run, optional connections, Troubleshooting, a short developer section).
+### Verified here
+- See the final run recorded in the commit report: `npm test`, `npm run e2e`, `scripts/ext-e2e.mjs`, `cargo check`.
+### NOT verified
+- A real post to a real Discord webhook (the build environment has no webhook; all delivery is tested against a stubbed fetch and the documented 204/429 shapes). First real run is yours: paste a URL, press Send test message.
+- Residual duplicate window: two computers that are both open and both pass the "already posted?" check before either one's sync file reaches the other can each post once. The synced record and the earliest-wins merge make it self-heal afterwards; cloud-folder sync lag (seconds to minutes) is the window. Keeping the webhook on one computer avoids it entirely.
+- The desktop shell and the Mac/Windows installers in this session (only `cargo check` and the engine were run).

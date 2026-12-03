@@ -17,7 +17,11 @@ fs.cpSync(path.resolve('vault'), vaultDir, { recursive: true });
 // Claude Code is stubbed as "not installed" so the run is deterministic and never spends the developer's plan.
 const claude = { run: async () => { throw Object.assign(new Error('Claude Code is not installed'), { code: 'not_installed', status: 412 }); },
   status: async () => ({ installed: false, version: null, signed_in: false, error: 'Claude Code is not installed (the `claude` command was not found).' }) };
-const app = createApp({ dataDir, vaultDir, claude });
+// Discord is stubbed: the webhook URL below is fake and any POST to it is recorded here instead of leaving the machine.
+const discordPosts = [];
+const fetchImpl = (url, opts) => /^https:\/\/discord\.com\/api\/webhooks\//.test(String(url))
+  ? (discordPosts.push({ url: String(url), body: JSON.parse(opts.body) }), Promise.resolve({ ok: true, status: 204, headers: { get: () => null }, json: async () => ({}) })) : fetch(url, opts);
+const app = createApp({ dataDir, vaultDir, claude, fetchImpl });
 await new Promise(r => app.server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${app.server.address().port}`;
 const browser = await chromium.launch();
@@ -436,7 +440,7 @@ try {
 
   await step('notification settings: saved per type, quiet hours and cap persist; an in-app banner appears for something real and can be snoozed', async () => {
     await page.goto(`${base}/#settings`); await page.waitForSelector('#notif-card');
-    await page.uncheck('[data-notif-type=study] input[type=checkbox]');
+    await page.uncheck('[data-notif-type=study] input[aria-label$=" on"]');
     await page.fill('[data-notif-type=morning] input[aria-label$="time"]', '06:45');
     await page.fill('#n-max', '3'); await page.fill('#nq-start', '23:00'); await page.fill('#n-snooze', '45');
     await page.check('#notif-master');
@@ -459,6 +463,37 @@ try {
       assert.equal(await page.locator('.notice[data-notif=expiry]:has-text("Soonco")').count(), 0);
       const hist = await papi('GET', '/notifications/history'); assert.ok(hist.recent.some(r => r.type === 'expiry' && r.status === 'snoozed'));
     }
+    await papi('PUT', '/notifications/settings', { enabled: false });
+  });
+
+  await step('discord: bad URL refused, valid URL saved masked, test message and due notifications posted through a stub (no mentions, no secret on the page), removal clears it', async () => {
+    const TOKEN = 'e2eTOKEN_abcdefghijklmnopqrstuvwxyz0123456789';
+    const URL = `https://discord.com/api/webhooks/123456789012345678/${TOKEN}`;
+    await papi('PUT', '/notifications/settings', { quiet: { on: false }, max_per_day: 6 });
+    await page.goto(`${base}/#settings`); await page.waitForSelector('#discord-card');
+    assert.match(await page.locator('#discord-card').innerText(), /slash commands.*not built/is);
+    await page.fill('#dc-url', 'https://example.com/not-a-webhook'); await page.click('#dc-save-url');
+    await page.waitForTimeout(500);
+    assert.equal((await papi('GET', '/discord')).configured, false);
+    await page.fill('#dc-url', URL); await page.click('#dc-save-url');
+    await page.waitForSelector('#dc-state:has-text("Saved: https://discord.com/api/webhooks/1234")');
+    assert.ok(!(await page.content()).includes(TOKEN), 'secret must not be in the page'); assert.ok(!JSON.stringify(await papi('GET', '/discord')).includes(TOKEN));
+    await page.check('#dc-enabled'); await page.click('#dc-save'); await page.waitForSelector('#dc-status:has-text("On")');
+    await page.click('#dc-test'); await page.waitForSelector('#dc-log tr[data-status=sent]');
+    assert.equal(discordPosts.at(-1).body.embeds[0].title, 'Test message'); assert.deepEqual(discordPosts.at(-1).body.allowed_mentions, { parse: [] });
+    // the scheduler path: a morning tick posts the real mission once
+    const n0 = discordPosts.length, t = new Date(); t.setHours(8, 5, 0, 0);
+    const r = await app.discordTick(t); assert.ok(r.sent.length >= 1, JSON.stringify(r));
+    assert.equal(discordPosts.length, n0 + r.sent.length); assert.ok(discordPosts.slice(n0).every(x => x.body.allowed_mentions.parse.length === 0 && x.body.embeds[0].color === 0x4fb3c9));
+    assert.equal((await app.discordTick(new Date(t.getTime() + 60000))).sent.length, 0);
+    await page.reload(); await page.waitForSelector('#dc-log');
+    assert.ok(await page.locator('#dc-log tr[data-status=sent]').count() >= 2);
+    assert.ok(!/\b(null|undefined|NaN)\b/.test(await page.locator('main, #main').first().innerText()), 'no raw null/undefined/NaN on Settings');
+    await page.screenshot({ path: `${shots}/22-discord.png`, fullPage: true });
+    page.once('dialog', d => d.accept()); await page.click('#dc-remove');
+    await page.waitForSelector('#dc-state:has-text("No webhook saved")');
+    assert.equal((await app.discordTick(new Date(t.getTime() + 120000))).skipped, 'off');
+    assert.ok(!fs.existsSync(path.join(dataDir, 'discord.secret.json')));
     await papi('PUT', '/notifications/settings', { enabled: false });
   });
 

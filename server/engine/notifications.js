@@ -25,8 +25,9 @@ export const DEFAULTS = {
   enabled: true, pause_until: null, max_per_day: 4, snooze_minutes: 30,
   quiet: { on: true, start: '22:00', end: '07:00' },
   types: {
-    morning: { on: true, time: '08:00' }, study: { on: true, time: '16:00' }, evening: { on: true, time: '20:30' },
-    anki: { on: true, time: '12:00' }, expiry: { on: true, time: '09:00' },
+    // on = the reminder exists at all; local = show it on this computer (desktop app / in-app banner). Discord routing lives in discord.js.
+    morning: { on: true, local: true, time: '08:00' }, study: { on: true, local: true, time: '16:00' }, evening: { on: true, local: true, time: '20:30' },
+    anki: { on: true, local: true, time: '12:00' }, expiry: { on: true, local: true, time: '09:00' },
   },
 };
 
@@ -57,6 +58,7 @@ export function saveSettings(db, b = {}) {
   for (const t of TYPES) if (b.types?.[t]) {
     const x = b.types[t];
     if ('on' in x) next.types[t].on = !!x.on;
+    if ('local' in x) next.types[t].local = !!x.local;
     if ('time' in x) { need(toMin(x.time) != null, `${TYPE_LABEL[t]}: time must be HH:MM`); if (x.time !== cur.types[t].time) delete shifts[t]; next.types[t].time = x.time; }
     if ('latest' in x) { if (x.latest === '' || x.latest == null) delete next.types[t].latest; else { need(toMin(x.latest) != null, `${TYPE_LABEL[t]}: latest must be HH:MM`); next.types[t].latest = x.latest; } }
     need(next.types[t].latest == null || toMin(next.types[t].latest) >= toMin(next.types[t].time), `${TYPE_LABEL[t]}: latest must not be before the time`);
@@ -66,7 +68,7 @@ export function saveSettings(db, b = {}) {
   return getSettings(db);
 }
 
-function getShifts(db) { try { return JSON.parse(getMeta(db, 'notif_shift') || '{}'); } catch { return {}; } }
+export function getShifts(db) { try { return JSON.parse(getMeta(db, 'notif_shift') || '{}'); } catch { return {}; } }
 
 export const inQuiet = (q, min) => {
   if (!q.on) return false;
@@ -122,13 +124,14 @@ export function adapt(db, now, settings = getSettings(db)) {
 }
 
 // ---------- content (stored data only; null = nothing worth saying, so nothing is sent) ----------
-function content(db, type, now, key) {
+export function content(db, type, now, key) {
   const day = today(now);
   if (type === 'morning') {
     const m = generateMission(db, now);
     if (!m?.tasks?.length) return null;
     const open = m.tasks.filter(t => !t.done), min = m.tasks.reduce((a, t) => a + (t.minutes || 0), 0);
-    return { title: 'Today\'s mission', body: `${m.tasks.length} task${m.tasks.length > 1 ? 's' : ''}, about ${min} min. ${open[0] ? `First: ${open[0].title}.` : 'All done.'}` };
+    return { title: 'Today\'s mission', body: `${m.tasks.length} task${m.tasks.length > 1 ? 's' : ''}, about ${min} min. ${open[0] ? `First: ${open[0].title}.` : 'All done.'}`,
+      fields: open.length ? [{ name: 'Top tasks', value: open.slice(0, 3).map(t => `• ${t.title}${t.minutes ? ` (${t.minutes} min)` : ''}`).join('\n') }] : [] };
   }
   if (type === 'study') {
     const m = getMission(db, day) || generateMission(db, now);
@@ -145,7 +148,7 @@ function content(db, type, now, key) {
     const q = db.prepare(`SELECT count(*) n FROM question_attempt WHERE date(attempted_at,'localtime')=?`).get(day).n;
     const body = !total && !q ? 'Nothing is logged for today. Add anything you did, or leave it; tomorrow\'s mission adapts either way.'
       : `Today: ${q} question${q === 1 ? '' : 's'} logged${total ? `, ${done} of ${total} mission tasks done` : ''}. Anything left to log before you wrap up?`;
-    return { title: 'Evening check-in', body };
+    return { title: 'Evening check-in', body, fields: [{ name: 'Questions logged', value: String(q), inline: true }, ...(total ? [{ name: 'Mission tasks', value: `${done} of ${total} done`, inline: true }] : [])] };
   }
   if (type === 'anki') {
     const a = ankiSummary(db, now);
@@ -172,8 +175,8 @@ export function expiryKeys(db, now) {
   return out;
 }
 
-const isRestDay = (db, now) => { try { return JSON.parse(db.prepare('SELECT rest_days FROM user_profile WHERE id=1').get()?.rest_days || '[]').includes(now.getDay()); } catch { return false; } };
-const pausedNow = (s, now) => s.pause_until === 'indefinite' || (s.pause_until && new Date(s.pause_until) > now);
+export const isRestDay = (db, now) => { try { return JSON.parse(db.prepare('SELECT rest_days FROM user_profile WHERE id=1').get()?.rest_days || '[]').includes(now.getDay()); } catch { return false; } };
+export const pausedNow = (s, now) => s.pause_until === 'indefinite' || (s.pause_until && new Date(s.pause_until) > now);
 
 /** Today's schedule as the user sees it: effective time per type, and what happened. */
 export function preview(db, now = new Date()) {
@@ -189,6 +192,25 @@ export function preview(db, now = new Date()) {
 }
 
 /**
+ * Which reminders have reached their time today (before dedupe and caps). The ONE place that decides "is this type due": the local
+ * poll (desktop / in-app) and the Discord scheduler both call it, so they can never disagree about what is due.
+ * channel 'local' skips types whose "show on this computer" box is off; any other value returns every type that is on.
+ */
+export function eligible(db, now, s = getSettings(db), shifts = getShifts(db), channel = 'all') {
+  const min = nowMin(now), out = [];
+  for (const t of TYPES) {
+    const cfg = s.types[t]; if (!cfg.on) continue;
+    if (channel === 'local' && cfg.local === false) continue;
+    if (REST_SKIPS.has(t) && isRestDay(db, now)) continue;
+    const at = effectiveMinute(s, t, shifts[t]?.minutes || 0);
+    if (at == null || min < at) continue;
+    const keys = t === 'expiry' ? expiryKeys(db, now) : [''];
+    for (const key of keys) out.push({ t, key, k: t === 'expiry' ? key.split('|')[0] : '', at });
+  }
+  return out;
+}
+
+/**
  * What to show right now. Marks everything it returns as delivered (so the shell and the web page can both poll without doubling up).
  * Order of checks: master switch, pause, quiet hours, then per type: on, rest day, reached its time, not stale, content, daily cap.
  */
@@ -201,19 +223,7 @@ export function pollDue(db, now = new Date(), { via = 'web' } = {}) {
     const adapted = adapt(db, now, s), shifts = getShifts(db), items = [];
     const counted = () => db.prepare("SELECT count(*) n FROM notification_event WHERE day=? AND status!='skipped'").get(day).n;
     const ins = db.prepare('INSERT INTO notification_event(type,day,key,title,body,scheduled_for,status,delivered_at,delivered_via) VALUES (?,?,?,?,?,?,?,?,?)');
-    const due = [];
-    for (const t of TYPES) {
-      const cfg = s.types[t]; if (!cfg.on) continue;
-      if (REST_SKIPS.has(t) && isRestDay(db, now)) continue;
-      const at = effectiveMinute(s, t, shifts[t]?.minutes || 0);
-      if (at == null || min < at) continue;
-      const keys = t === 'expiry' ? expiryKeys(db, now) : [''];
-      for (const key of keys) {
-        const k = t === 'expiry' ? key.split('|')[0] : '';
-        if (db.prepare('SELECT 1 FROM notification_event WHERE type=? AND day=? AND key=?').get(t, day, k)) continue;
-        due.push({ t, key, k, at });
-      }
-    }
+    const due = eligible(db, now, s, shifts, 'local').filter(d => !db.prepare('SELECT 1 FROM notification_event WHERE type=? AND day=? AND key=?').get(d.t, day, d.k));
     due.sort((a, b) => PRIORITY[a.t] - PRIORITY[b.t] || a.at - b.at);
     for (const d of due) {
       const when = `${day}T${fromMin(d.at % 1440)}`;
