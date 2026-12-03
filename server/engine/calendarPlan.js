@@ -39,7 +39,7 @@ export const CAT_ORDER = ['anki', 'uworld', 'review', 'cars', 'read', 'other'];
 export const CAT_MINUTES = { anki: 30, uworld: 60, review: 45, cars: 45, read: 60, other: 45 };
 const CAT_LABEL = { anki: 'Anki', uworld: 'Practice', review: 'Review', cars: 'CARS', read: 'Content', other: 'Study' };
 const catOf = c => (CAT_ORDER.includes(c) ? c : c === 'content' ? 'read' : c === 'blocks' ? 'uworld' : 'other');
-const TASK_CAT = { anki: 'anki', missed_review: 'review', retrieval: 'review', retest: 'review', remediate: 'read', resource: 'uworld', diagnostic: 'uworld' };
+const TASK_CAT = { anki: 'anki', missed_review: 'review', retrieval: 'review', retest: 'review', media: 'read', remediate: 'read', resource: 'uworld', diagnostic: 'uworld' };
 export const FL_MINUTES = 450;
 
 const sha = s => crypto.createHash('sha1').update(s).digest('hex');

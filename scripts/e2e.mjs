@@ -27,8 +27,8 @@ const step = async (name, fn) => { await fn(); passed++; console.log('ok -', nam
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
   page.on('pageerror', e => errors.push(e.message));
-  // 415 (unsupported file) and 502 (Anki not running) are deliberate in the import/diagnostic steps; Chromium logs every non-2xx fetch.
-  page.on('console', m => { if (m.type() === 'error' && !/status of (415|502)\b/.test(m.text())) errors.push(m.text()); });
+  // 400 (bad link in the Video Library), 415 (unsupported file) and 502 (Anki not running) are deliberate in the import/diagnostic steps; Chromium logs every non-2xx fetch.
+  page.on('console', m => { if (m.type() === 'error' && !/status of (400|415|502)\b/.test(m.text())) errors.push(m.text()); });
 
   await step('API rejects missing token and foreign Host', async () => {
     assert.equal((await fetch(base + '/api/profile')).status, 401);
@@ -36,6 +36,9 @@ try {
     const st = await new Promise(r => http.get({ host: '127.0.0.1', port: app.server.address().port, path: '/api/profile', headers: { host: 'evil.com' } }, res => r(res.statusCode)));
     assert.equal(st, 421);
   });
+
+  const papi = async (method, p, body) => (await fetch(base + '/api' + p, { method, headers: { 'x-ascend-token': app.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })).json();
+  await papi('PUT', '/notifications/settings', { enabled: false }); // in-app banners are tested in their own step below, not at a time of day that depends on the clock
 
   await step('first launch shows tour; skip persists', async () => {
     await page.goto(base);
@@ -373,6 +376,92 @@ try {
     assert.equal(await page.locator('main:has-text("Something went wrong")').count(), 0);
   });
 
+  await step('video library: curated rows say how they were verified; add your own video and audio; nothing is called reachable until checked; retrieval question needs Claude', async () => {
+    await page.goto(`${base}/#videos`); await page.waitForSelector('.media-row');
+    let txt = await page.locator('main').innerText();
+    assert.doesNotMatch(txt, /Not built/);
+    assert.match(txt, /fetched and confirmed on 2026-12-03/); assert.match(txt, /Wikipedia/);
+    assert.equal(await page.locator('.media-row [data-tag=yours]').count(), 0);
+    await page.selectOption('#m-kind', 'video'); await page.fill('#m-title', 'My enzyme lecture'); await page.fill('#m-url', 'https://www.youtube.com/watch?v=abc123');
+    await page.selectOption('#m-concept', 'enzyme-inhibition'); await page.fill('#m-start', '12:30');
+    await page.click('#media-form button.primary'); await page.waitForSelector('.media-row:has-text("My enzyme lecture")');
+    const row = page.locator('.media-row:has-text("My enzyme lecture")');
+    const rt = await row.innerText();
+    assert.match(rt, /added by you/i); assert.match(rt, /starts at 12:30 \(typed by you\)/); assert.match(rt, /link not checked/); assert.doesNotMatch(rt, /reachable|confirmed/);
+    assert.equal(await row.locator('a').first().getAttribute('href'), 'https://www.youtube.com/watch?v=abc123&t=750s');
+    // bad link is rejected with a message, nothing is added
+    await page.fill('#m-title', 'Bad'); await page.fill('#m-url', 'ftp://example.com/x'); await page.click('#media-form button.primary');
+    await page.waitForTimeout(400); assert.equal(await page.locator('.media-row:has-text("Bad")').count(), 0);
+    // audio + retrieval question: Claude is stubbed as not installed, so no question is invented
+    await page.selectOption('#m-kind', 'audio'); await page.fill('#m-title', 'Neuro podcast'); await page.fill('#m-url', 'https://example.com/pod'); await page.selectOption('#m-concept', 'synaptic-transmission'); await page.fill('#m-start', '');
+    await page.click('#media-form button.primary'); await page.waitForSelector('.media-row:has-text("Neuro podcast")');
+    await page.click('.media-row:has-text("Neuro podcast") button:has-text("Write a retrieval question")'); await page.waitForTimeout(600);
+    assert.equal(await page.locator('[data-q]').count(), 0);
+    await page.click('.chip:has-text("Video"):not(:has-text("Library"))'); await page.waitForTimeout(300);
+    assert.equal(await page.locator('.media-row:has-text("My enzyme lecture")').count(), 1); assert.equal(await page.locator('.media-row:has-text("Neuro podcast")').count(), 0);
+    await page.screenshot({ path: `${shots}/16-videos.png`, fullPage: true });
+  });
+
+  await step('dashboard recommends a library entry for a weak concept and says why', async () => {
+    for (let i = 0; i < 4; i++) await papi('POST', '/attempts', { source: 'manual', concept_id: 'enzyme-inhibition', correct: false, confidence: 2 });
+    await page.goto(`${base}/#dashboard`); await page.waitForSelector('text=Suggested from your weak concepts');
+    const card = await page.locator('.card:has-text("Suggested from your weak concepts")').innerText();
+    assert.match(card, /My enzyme lecture/); assert.match(card, /\d+\/\d+ correct on Enzyme inhibition/); assert.match(card, /You added this one/);
+  });
+
+  await step('labs: amino acid pI and charge, enzyme inhibitors, circuit; all labelled as simplified models', async () => {
+    await page.goto(`${base}/#labs`); await page.waitForSelector('#lab-aa');
+    assert.match(await page.locator('main').innerText(), /Simplified teaching model/);
+    await page.selectOption('#lab-aa', 'Lys');
+    assert.equal(await page.locator('[data-lab=aa-pi]').innerText(), '9.73');
+    await page.fill('#lab-ph', '7'); await page.dispatchEvent('#lab-ph', 'input');
+    assert.match(await page.locator('[data-lab=aa-charge]').innerText(), /^\+0?\.?[\d.]+|^\+1\.\d+/); // Lys at pH 7 is about +1
+    assert.ok(parseFloat(await page.locator('[data-lab=aa-charge]').innerText()) > 0.95);
+    assert.ok(await page.locator('main svg path, main svg polyline').count() > 0);
+    await page.screenshot({ path: `${shots}/17-lab-aa.png`, fullPage: true });
+    await page.click('[data-lab-tab=kin]'); await page.waitForSelector('[data-lab=kin-km]');
+    assert.equal(await page.locator('[data-lab=kin-km]').innerText(), '30'); assert.equal(await page.locator('[data-lab=kin-vmax]').innerText(), '100');
+    await page.selectOption('#lab-type', 'noncompetitive');
+    assert.equal(await page.locator('[data-lab=kin-km]').innerText(), '10'); assert.equal(await page.locator('[data-lab=kin-vmax]').innerText(), '33.333');
+    assert.match(await page.locator('[data-lab=kin-summary]').innerText(), /Vmax\(app\) falls, Km unchanged/);
+    await page.screenshot({ path: `${shots}/18-lab-kinetics.png`, fullPage: true });
+    await page.click('[data-lab-tab=ckt]'); await page.waitForSelector('[data-lab=ckt-req]');
+    assert.equal(await page.locator('[data-lab=ckt-req]').innerText(), '600 Ω'); assert.equal(await page.locator('[data-lab=ckt-i]').innerText(), '0.02 A');
+    await page.selectOption('#lab-mode', 'parallel');
+    assert.equal(await page.locator('[data-lab=ckt-req]').innerText(), '54.545 Ω');
+    await page.fill('#lab-r1', '0'); await page.dispatchEvent('#lab-r1', 'change');
+    assert.match(await page.locator('main').innerText(), /R1 must be a positive number/);
+    await page.screenshot({ path: `${shots}/19-lab-circuit.png`, fullPage: true });
+  });
+
+  await step('notification settings: saved per type, quiet hours and cap persist; an in-app banner appears for something real and can be snoozed', async () => {
+    await page.goto(`${base}/#settings`); await page.waitForSelector('#notif-card');
+    await page.uncheck('[data-notif-type=study] input[type=checkbox]');
+    await page.fill('[data-notif-type=morning] input[aria-label$="time"]', '06:45');
+    await page.fill('#n-max', '3'); await page.fill('#nq-start', '23:00'); await page.fill('#n-snooze', '45');
+    await page.check('#notif-master');
+    await page.click('#notif-save'); await page.waitForSelector('#notif-card'); await page.waitForTimeout(500);
+    let st = await papi('GET', '/notifications/settings');
+    assert.equal(st.enabled, true); assert.equal(st.types.study.on, false); assert.equal(st.types.morning.time, '06:45'); assert.equal(st.max_per_day, 3); assert.equal(st.quiet.start, '23:00'); assert.equal(st.snooze_minutes, 45);
+    assert.equal(await page.locator('#nq-start').inputValue(), '23:00');
+    await page.screenshot({ path: `${shots}/20-notifications.png`, fullPage: true });
+    // real trigger: a resource that ends tomorrow with items left; expiry fires on its 1-day threshold at its time, which we set to 2 minutes ago
+    const d = new Date(), tomorrow = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), ago = new Date(d.getTime() - 120000);
+    const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    await papi('POST', '/resources', { provider: 'Soonco', name: 'Bank', kind: 'qbank', expires_on: ymd(tomorrow), total_items: 50, completed_items: 10 });
+    await papi('PUT', '/notifications/settings', { quiet: { on: false }, max_per_day: 6, types: { expiry: { on: true, time: `${String(ago.getHours()).padStart(2, '0')}:${String(ago.getMinutes()).padStart(2, '0')}` } } });
+    if (ago.getDate() === d.getDate()) {
+      await page.goto(`${base}/#dashboard`); await page.reload(); await page.waitForSelector('.notice[data-notif=expiry]:has-text("Soonco")');
+      const nt = await page.locator('.notice[data-notif=expiry]:has-text("Soonco")').innerText();
+      assert.match(nt, /Soonco Bank ends .* \(1 day\); 40 items remaining/); assert.doesNotMatch(nt, /streak|behind|lazy/i);
+      await page.screenshot({ path: `${shots}/21-notice.png` });
+      await page.click('.notice[data-notif=expiry]:has-text("Soonco") button:has-text("Snooze")'); await page.waitForTimeout(400);
+      assert.equal(await page.locator('.notice[data-notif=expiry]:has-text("Soonco")').count(), 0);
+      const hist = await papi('GET', '/notifications/history'); assert.ok(hist.recent.some(r => r.type === 'expiry' && r.status === 'snoozed'));
+    }
+    await papi('PUT', '/notifications/settings', { enabled: false });
+  });
+
   await step('mobile layout has no horizontal scroll', async () => {
     const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await m.goto(base + '/#dashboard'); await m.waitForSelector('text=Latest full-length');
@@ -381,7 +470,7 @@ try {
     assert.ok(over <= 1, `overflow ${over}px`);
   });
 
-  for (const r of ['curriculum', 'anki', 'analytics', 'reports', 'practice', 'videos', 'help', 'tutor', 'strategies']) await step(`route ${r} renders`, async () => {
+  for (const r of ['curriculum', 'anki', 'analytics', 'reports', 'practice', 'videos', 'labs', 'help', 'tutor', 'strategies']) await step(`route ${r} renders`, async () => {
     await page.goto(`${base}/#${r}`); await page.waitForSelector('main h1');
     assert.equal(await page.locator('main:has-text("Something went wrong")').count(), 0);
   });

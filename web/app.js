@@ -1,4 +1,5 @@
 // MCAT Ascend UI. No framework; DOM built with h() so user text is never parsed as HTML.
+import * as LM from './labs-math.js';
 const TOKEN = document.querySelector('meta[name=ascend-token]').content;
 const $ = s => document.querySelector(s);
 const api = async (path, opts = {}) => {
@@ -52,6 +53,10 @@ const INFO = {
   obsidian: ['Obsidian vault', 'Markdown notes are the source of truth. Ascend keeps a local search index and re-indexes only changed files. It never overwrites an existing note.'],
   pomodoro: ['Focus timer', 'Completed focus blocks of 20+ minutes count toward your streak and study time. Interruptions are tracked so you can see focus quality.'],
   sync: ['Sync across devices', 'Works with any free cloud folder (Google Drive, OneDrive, iCloud Drive, Dropbox); Obsidian Sync is not required. Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
+  videos: ['Video Library', 'Videos, audio and reading you trust, tied to concepts. Curated rows were fetched and confirmed on the date shown (the current set is Wikipedia articles; no Khan Academy or YouTube page could be confirmed from the build environment). Rows you add are labelled "added by you" and are only called reachable after you press Check link and the fetch succeeds. Start times are whatever you type. Suggestions on the dashboard come from your weakest concepts and say why. An audio entry can get one retrieval question from the tutor, written from the concept, not from the audio.'],
+  labs: ['Interactive labs', 'Three simplified teaching models that run entirely in this window: amino acid charge vs pH, Michaelis-Menten with inhibitors, and a DC circuit. They are for building intuition and checking your own calculations, not for exam-exact numbers (real pKa values shift with context, and real enzymes and circuits have more going on). Nothing you do here is stored.'],
+  notifications: ['Notifications', 'The app can remind you about the morning mission, a study block, an evening check-in, Anki reviews that are due and resources about to expire. Everything is computed from your records; a reminder with nothing to say is not sent. Quiet hours, a daily limit, snooze and pause are yours to set. If a reminder is ignored three days in a row it moves 30 minutes later, never past your latest time. Times are your computer\'s local time.'],
+  methods: ['What works for you', 'The tutor explains a concept with one of four methods in rotation (analogy, worked example, diagram description, mnemonic) and remembers which. Attempts you log on that concept at least 2 days later are the delayed check. Nothing is shown for a method until 5 concepts have such attempts, and a comparison needs two methods with enough data. It is a pattern in your own records, not an experiment: concepts differ in difficulty.'],
   weaktopics: ['Weakest topics', 'Your own topic labels from logged questions (including your imported tracker), merged regardless of capitalization, ranked by accuracy. Needs at least 2 attempts. Unlike Weakest concepts, this works even when a label is too broad to map to one curriculum concept.'],
   analytics: ['Analytics', 'Deeper cuts of the same records: timing, calibration, patterns, and per-concept mastery estimates combining accuracy with modeled recall decay (FSRS).'],
 };
@@ -67,7 +72,7 @@ function modal(title, ...body) {
 const ROUTES = [
   ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Checklist', '☑'], ['schedule', 'Daily Schedule', '▦'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Question Lab', '?'], ['practice', 'Practice Exams', '◴'],
   ['missed', 'Missed Questions', '✕'], ['anki', 'Anki & Retention', '↻'], ['curriculum', 'Curriculum', '≡'], ['exams', 'Full-Length Exams', '◷'],
-  ['strategies', 'Strategies', '◈'], ['videos', 'Video Library', '▶'], ['analytics', 'Analytics', '∿'], ['reports', 'Reports', '▤'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
+  ['strategies', 'Strategies', '◈'], ['videos', 'Video Library', '▶'], ['labs', 'Labs', '⚗'], ['analytics', 'Analytics', '∿'], ['reports', 'Reports', '▤'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
 ];
 const VIEWS = {};
 let current = 'dashboard';
@@ -167,6 +172,10 @@ VIEWS.dashboard = async () => {
         bars(dash.sections.filter(x => x.section !== '?').map(x => ({ label: SECTION_NAMES[x.section] || x.section, value: `${pct(x.accuracy)} · n=${x.n}`, frac: x.accuracy })))),
       h('div', { class: 'card c6' }, h('h2', {}, 'Weakest concepts', info('weakest')), dash.weakest.length ? h('table', {}, h('tr', {}, h('th', {}, 'Concept'), h('th', {}, 'Record'), h('th', {}, 'Recall est.')),
         dash.weakest.map(w => h('tr', {}, h('td', {}, w.name), h('td', {}, `${w.k}/${w.n}`), h('td', {}, pct(w.retrievability))))) : h('div', { class: 'empty' }, 'Need at least 2 attempts on a concept.')),
+      dash.media_recs?.length ? h('div', { class: 'card c6' }, h('h2', {}, 'Suggested from your weak concepts', info('videos')),
+        dash.media_recs.map(r => h('div', { style: { marginBottom: '8px' } }, h('div', {}, h('a', { href: r.open_url, target: '_blank', rel: 'noopener noreferrer' }, r.title), ' ', h('span', { class: 'tag' }, MEDIA_KINDS[r.kind]), r.added_by_you ? h('span', { class: 'tag' }, 'added by you') : null),
+          h('div', { class: 'muted', style: { fontSize: '12px' } }, r.reason), h('div', { class: 'muted', style: { fontSize: '12px' } }, r.trust_label))),
+        h('a', { href: '#videos' }, 'Open Video Library')) : null,
       dash.weak_topics.length ? h('div', { class: 'card c6' }, h('h2', {}, 'Weakest topics', info('weaktopics')), h('table', {}, h('tr', {}, h('th', {}, 'Topic (your label)'), h('th', {}, 'Missed'), h('th', {}, 'Correct')),
         dash.weak_topics.map(w => h('tr', {}, h('td', {}, w.label), h('td', {}, `${w.missed}/${w.n}`), h('td', { class: w.accuracy < 0.5 ? 'bad' : w.accuracy < 0.7 ? 'warn' : '' }, pct(w.accuracy)))))) : null,
       arsenalCard(dash.arsenal),
@@ -301,7 +310,7 @@ VIEWS.missions = async () => {
     h('input', { type: 'checkbox', checked: !!t.done, 'aria-label': `Mark ${t.title} done`, onchange: async e => { try { await api(`/mission/task/${t.id}`, { method: 'PUT', body: { done: e.target.checked } }); go('missions'); } catch (er) { fail(er); } } }),
     h('div', {}, h('div', { class: 'ttl' }, t.title), h('div', { class: 'why' }, h('b', {}, 'Why: '), t.reason), h('div', { class: 'why' }, h('b', {}, 'Done when: '), t.success_criteria),
       h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { class: 'tag' }, t.resource), t.question_count ? h('span', { class: 'tag' }, `${t.question_count} items`) : null,
-        t.concept_id ? h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${t.title.split(': ')[1] || t.title}.`, { screen: 'mission', detail: t.title }) }, 'Teach me') : null)),
+        t.concept_id ? h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${t.title.split(': ')[1] || t.title}.`, { screen: 'mission', detail: t.title, concept_id: t.concept_id }) }, 'Teach me') : null)),
     h('div', { class: 'muted', style: { whiteSpace: 'nowrap' } }, `${t.minutes} min`))) : h('div', { class: 'empty' }, m.summary));
   const plan = await api('/plan/today');
   return page('Daily Checklist', 'mission', plan ? 'Your plan for today, plus adaptive tasks from your performance data.' : m.summary,
@@ -358,6 +367,7 @@ async function sendTutor(q, ctx) {
         if (type === 'error') throw new Error(data.error);
         if (type === 'done') meta.replaceChildren(`${data.offline ? 'offline' : data.model}${first ? ` · first text ${Math.round(first)} ms` : ''}`,
           data.teaching ? h('span', { class: 'tag', title: 'Socratic teaching: you attempt first, at most 2 hints, then the answer with the reason and one retrieval question' }, { ask: 'Socratic: your turn to try', hint1: 'Socratic: hint 1 of 2', hint2: 'Socratic: hint 2 of 2', final: 'Answer, reason, retrieval question' }[data.teaching.stage]) : null,
+          data.method ? h('span', { class: 'tag', 'data-method': data.method, title: 'The tutor explained this one with a method chosen in rotation and remembered it. Analytics → What works for you compares them after enough of your own data.' }, `Method: ${({ analogy: 'analogy', worked_example: 'worked example', diagram: 'diagram description', mnemonic: 'mnemonic' })[data.method]}`) : null,
           data.teaching && data.teaching.stage !== 'final' ? h('button', { class: 'ghost', style: { fontSize: '11px', padding: '2px 6px' }, onclick: e => { e.target.remove(); sendTutor('Just tell me the answer.', ctx); } }, 'Just show me the answer') : null,
           ...(data.citations || []).map(c => h('button', { class: 'ghost', style: { fontSize: '11px', padding: '2px 6px' }, onclick: () => showNote(c.path) }, `📄 ${c.title}`)));
       }
@@ -517,7 +527,7 @@ VIEWS.curriculum = async () => {
       h('table', {}, cs.map(c => h('tr', {}, h('td', {}, c.name), h('td', {}, c.n ? `${c.k}/${c.n}` : h('span', { class: 'faint' }, 'untested')),
         h('td', {}, c.retrievability != null ? `recall ${pct(c.retrievability)}` : ''),
         h('td', {}, h('span', { class: 'tag ' + ({ verified: 'good', drafted: 'warn' }[c.verification] || '') }, c.verification === 'outline-only' ? 'no note' : c.verification)),
-        h('td', { style: { textAlign: 'right' } }, h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${c.name} (AAMC ${t.id}). Layer it from ELI5 to MCAT level and end with a retrieval question.`, { screen: 'curriculum', concept_name: c.name }) }, 'Teach'))))));
+        h('td', { style: { textAlign: 'right' } }, h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${c.name} (AAMC ${t.id}). Layer it from ELI5 to MCAT level and end with a retrieval question.`, { screen: 'curriculum', concept_name: c.name, concept_id: c.id }) }, 'Teach'))))));
   })); };
   draw();
   const total = topics.reduce((a, t) => a + t.concepts.length, 0), noted = topics.reduce((a, t) => a + t.concepts.filter(c => c.verification !== 'outline-only').length, 0);
@@ -543,9 +553,14 @@ VIEWS.exams = async () => {
 
 // ---------- Analytics ----------
 VIEWS.analytics = async () => {
-  const [d, cur] = await Promise.all([api('/dashboard'), api('/curriculum')]);
+  const [d, cur, mth] = await Promise.all([api('/dashboard'), api('/curriculum'), api('/methods')]);
   const tested = cur.flatMap(t => t.concepts).filter(c => c.n);
   return page('Analytics', 'analytics', null, h('div', { class: 'grid' },
+    h('div', { class: 'card c12', id: 'methods-card' }, h('h2', {}, 'What works for you', info('methods')),
+      mth.ready ? h('div', {}, h('div', { 'data-methods': 'verdict', style: { marginBottom: '8px' } }, mth.verdict)) : h('div', { class: 'empty', 'data-methods': 'not-enough' }, `${mth.message} Each method needs ${mth.min_concepts} concepts with attempts logged at least ${mth.delay_days} days after the tutor taught them, and a comparison needs two methods.`),
+      h('table', {}, h('tr', {}, ['Method', 'Times used', 'Concepts taught', 'Concepts with a delayed check', 'Delayed accuracy'].map(x => h('th', {}, x))),
+        mth.methods.map(m => h('tr', {}, h('td', {}, m.label), h('td', {}, m.times_used), h('td', {}, m.concepts_taught), h('td', {}, `${m.concepts_measured} of ${m.need} needed`), h('td', {}, m.enough ? pct(m.delayed_accuracy) : 'not enough data yet')))),
+      h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, mth.explain)),
     h('div', { class: 'card c6' }, h('h2', {}, 'Confidence calibration', info('calibration')), d.calibration.length ? h('table', {}, h('tr', {}, h('th', {}, 'Confidence'), h('th', {}, 'Attempts'), h('th', {}, 'Accuracy')),
       d.calibration.map(c => h('tr', {}, h('td', {}, ['', 'guess', 'unsure', 'fairly sure', 'certain'][c.confidence]), h('td', {}, c.n), h('td', {}, pct(c.accuracy)))))
       : h('div', { class: 'empty' }, 'Log attempts with confidence.')),
@@ -819,12 +834,210 @@ VIEWS.reports = async () => {
     h('p', { class: 'muted', style: { fontSize: '12px' } }, r.concepts.method, r.concepts.insufficient ? ` ${r.concepts.insufficient} concept${r.concepts.insufficient > 1 ? 's' : ''} practiced this period had too few attempts to classify.` : ''));
 };
 
-// ---------- Videos (not built) ----------
-VIEWS.videos = async () => page('Video Library', null, null, h('div', { class: 'card' }, h('h2', {}, 'Not built yet'),
-  h('p', {}, 'Recommendations will only list videos whose links and timestamps have been verified. That pipeline does not exist yet, so nothing is shown rather than unverified links.'),
-  h('p', { class: 'muted' }, 'Planned in Stage 6. See FEATURE_ROADMAP.md.')));
+// ---------- Video Library ----------
+const MEDIA_KINDS = { video: 'Video', audio: 'Audio', reading: 'Reading' };
+let mediaFilter = 'all';
+VIEWS.videos = async () => {
+  const d = await api('/media');
+  const items = d.items.filter(m => mediaFilter === 'all' || m.kind === mediaFilter);
+  const val = id => document.getElementById(id).value;
+  const row = m => h('div', { class: 'media-row', 'data-media': m.id, style: { padding: '10px 0', borderBottom: '1px solid var(--line)' } },
+    h('div', { class: 'row between' },
+      h('div', { class: 'grow' }, h('a', { href: m.open_url, target: '_blank', rel: 'noopener noreferrer' }, m.title), ' ',
+        h('span', { class: 'tag' }, MEDIA_KINDS[m.kind]), m.added_by_you ? h('span', { class: 'tag', 'data-tag': 'yours' }, 'added by you') : h('span', { class: 'tag' }, 'curated'),
+        m.start_label ? h('span', { class: 'tag' }, `starts at ${m.start_label} (typed by you)`) : null),
+      h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: async e => { e.target.disabled = true; try { const r = await api(`/media/${m.id}/check`, { method: 'POST' }); toast(r.check_status === 'reachable' ? 'Link reachable' : r.trust_label); go('videos'); } catch (er) { fail(er); e.target.disabled = false; } } }, 'Check link'),
+        h('button', { class: 'ghost', 'aria-label': `Remove ${m.title}`, onclick: async () => { if (!confirm('Remove this entry?')) return; try { await api(`/media/${m.id}`, { method: 'DELETE' }); go('videos'); } catch (er) { fail(er); } } }, 'Remove'))),
+    h('div', { class: 'muted', style: { fontSize: '12px' } }, `${m.concept_name || 'No concept'} · ${m.trust_label}`),
+    m.kind === 'audio' ? (m.question
+      ? h('div', { class: 'card', style: { background: 'var(--panel-2)', marginTop: '6px' } }, h('div', { class: 'muted', style: { fontSize: '12px' } }, 'After listening, answer from memory (written by the tutor from the concept, not from the audio):'), h('div', { 'data-q': m.id }, m.question))
+      : h('div', { style: { marginTop: '6px' } }, h('button', { class: 'ghost', onclick: async e => { e.target.disabled = true; try { const r = await api(`/media/${m.id}/question`, { method: 'POST' }); if (r.question) go('videos'); else { toast(r.reason || 'No question written'); e.target.disabled = false; } } catch (er) { fail(er); e.target.disabled = false; } } }, 'Write a retrieval question'))) : null);
+  const form = h('form', { class: 'form', id: 'media-form', onsubmit: async e => { e.preventDefault();
+    try { await api('/media', { method: 'POST', body: { kind: val('m-kind'), title: val('m-title'), url: val('m-url'), concept_id: val('m-concept') || null, start: val('m-start') } }); toast('Added'); go('videos'); } catch (er) { fail(er); } } },
+    h('div', {}, h('label', { for: 'm-kind' }, 'Type'), h('select', { id: 'm-kind' }, Object.entries(MEDIA_KINDS).map(([k, v]) => h('option', { value: k }, v)))),
+    h('div', {}, h('label', { for: 'm-title' }, 'Title'), h('input', { id: 'm-title', required: true, maxlength: 200 })),
+    h('div', {}, h('label', { for: 'm-url' }, 'Link (https://…)'), h('input', { id: 'm-url', type: 'url', required: true })),
+    h('div', {}, h('label', { for: 'm-concept' }, 'Concept'), h('select', { id: 'm-concept' }, h('option', { value: '' }, '(none)'), CONCEPTS.map(c => h('option', { value: c.id }, `${c.name}`)))),
+    h('div', {}, h('label', { for: 'm-start' }, 'Start time (optional, e.g. 1:23)'), h('input', { id: 'm-start', placeholder: 'm:ss' })),
+    h('div', { style: { alignSelf: 'end' } }, h('button', { class: 'primary' }, 'Add')));
+  return page('Video Library', 'videos', 'Links you can trust and where they came from. Nothing here is a guess: curated rows were fetched and confirmed, yours are marked as yours.',
+    d.recommended.length ? h('div', { class: 'card', style: { marginBottom: '16px' } }, h('h2', {}, 'Suggested for your weak concepts'), d.recommended.map(r => h('div', { style: { marginBottom: '6px' } },
+      h('a', { href: r.open_url, target: '_blank', rel: 'noopener noreferrer' }, r.title), h('div', { class: 'muted', style: { fontSize: '12px' } }, r.reason)))) : null,
+    h('div', { class: 'card', style: { marginBottom: '16px' } }, h('h2', {}, 'Add your own'), form,
+      h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, 'Videos, podcasts and lectures you found yourself. The app does not fetch them until you press Check link.')),
+    h('div', { class: 'card' }, h('div', { class: 'chips', style: { marginBottom: '8px' } }, ['all', 'video', 'audio', 'reading'].map(k => h('span', { class: 'chip' + (mediaFilter === k ? ' on' : ''), role: 'button', tabindex: 0, onclick: () => { mediaFilter = k; go('videos'); } }, k === 'all' ? 'All' : MEDIA_KINDS[k]))),
+      items.length ? items.map(row) : h('div', { class: 'empty' }, mediaFilter === 'video' ? 'No videos yet. No video link could be confirmed while building the app, so none are listed. Add ones you trust above.' : 'Nothing here yet.'),
+      h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, d.note)));
+};
+
+// ---------- Interactive labs (simplified teaching models; the math lives in labs-math.js and is unit-tested) ----------
+function labChart({ series, xLabel, yLabel, xMin, xMax, yMin, yMax, vlines = [], hlines = [], w = 560, hgt = 280 }) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  const L = 48, R = 12, T = 12, B = 38;
+  svg.setAttribute('viewBox', `0 0 ${w} ${hgt}`); svg.setAttribute('width', '100%'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `${yLabel} against ${xLabel}`);
+  const add = (t, a, txt) => { const e = document.createElementNS(ns, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; svg.append(e); return e; };
+  const X = v => L + (w - L - R) * (v - xMin) / (xMax - xMin || 1), Y = v => T + (hgt - T - B) * (1 - (v - yMin) / (yMax - yMin || 1));
+  const nice = (lo, hi, n = 5) => { const step = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(step))), f = step / mag, ns = f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10, st = ns * mag; const out = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) out.push(Math.round(v / st) * st); return out; };
+  const fmtT = v => Math.abs(v) >= 1000 || (Math.abs(v) < 0.01 && v !== 0) ? v.toExponential(0) : String(+v.toPrecision(3));
+  for (const v of nice(yMin, yMax)) { add('line', { x1: L, x2: w - R, y1: Y(v), y2: Y(v), stroke: 'currentColor', 'stroke-opacity': v === 0 ? .35 : .1 }); add('text', { x: L - 6, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 10, fill: 'currentColor', 'fill-opacity': .7 }, fmtT(v)); }
+  for (const v of nice(xMin, xMax, 6)) { add('line', { x1: X(v), x2: X(v), y1: T, y2: hgt - B, stroke: 'currentColor', 'stroke-opacity': v === 0 ? .35 : .06 }); add('text', { x: X(v), y: hgt - B + 14, 'text-anchor': 'middle', 'font-size': 10, fill: 'currentColor', 'fill-opacity': .7 }, fmtT(v)); }
+  add('text', { x: (L + w - R) / 2, y: hgt - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'currentColor', 'fill-opacity': .8 }, xLabel);
+  add('text', { x: 12, y: (T + hgt - B) / 2, 'text-anchor': 'middle', 'font-size': 11, fill: 'currentColor', 'fill-opacity': .8, transform: `rotate(-90 12 ${(T + hgt - B) / 2})` }, yLabel);
+  for (const l of vlines) if (l.x >= xMin && l.x <= xMax) { add('line', { x1: X(l.x), x2: X(l.x), y1: T, y2: hgt - B, stroke: l.color || 'var(--amber)', 'stroke-dasharray': '4 4', 'stroke-width': 1.5 }); if (l.label) add('text', { x: X(l.x) + 4, y: T + 10, 'font-size': 10, fill: l.color || 'var(--amber)' }, l.label); }
+  for (const l of hlines) add('line', { x1: L, x2: w - R, y1: Y(l.y), y2: Y(l.y), stroke: l.color || 'var(--faint)', 'stroke-dasharray': '2 4' });
+  for (const sr of series) {
+    const pts = sr.points.filter(p => Number.isFinite(p.y) && p.y >= yMin - 1e-9 && p.y <= yMax + 1e-9);
+    add('polyline', { points: pts.map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' '), fill: 'none', stroke: sr.color, 'stroke-width': 2, 'stroke-dasharray': sr.dash || '' });
+    for (const m of sr.markers || []) if (m.x >= xMin && m.x <= xMax && m.y >= yMin && m.y <= yMax) add('circle', { cx: X(m.x), cy: Y(m.y), r: 4, fill: sr.color });
+  }
+  return svg;
+}
+const fmtN = (v, d = 3) => !Number.isFinite(v) ? '—' : Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2) : String(+v.toFixed(d));
+const labState = { tab: 'aa', aa: 'Gly', pH: 7.4, kin: { Vmax: 100, Km: 10, I: 20, Ki: 10, KiPrime: 40, type: 'competitive' }, ckt: { V: 12, R: [100, 200, 300], mode: 'series' } };
+function numInput(id, label, value, onchange, { min, max, step = 'any' } = {}) {
+  return h('div', {}, h('label', { for: id }, label), h('input', { id, type: 'number', value, min, max, step, onchange: e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) onchange(v); } }));
+}
+function labAA() {
+  const out = h('div', {}), st = labState;
+  const draw = () => {
+    const aa = LM.aminoAcid(st.aa), pI = LM.isoelectricPoint(aa), q = LM.netCharge(aa, st.pH);
+    const curve = LM.chargeCurve(aa, { from: 0, to: 14, step: 0.1 }).map(p => ({ x: p.pH, y: p.charge }));
+    out.replaceChildren(
+      labChart({ series: [{ points: curve, color: 'var(--accent)', markers: [{ x: st.pH, y: q }, { x: pI, y: 0 }] }], xLabel: 'pH', yLabel: 'net charge', xMin: 0, xMax: 14, yMin: -2.2, yMax: 2.2,
+        vlines: [{ x: pI, label: `pI ${pI.toFixed(2)}`, color: 'var(--amber)' }, { x: st.pH, label: `pH ${st.pH}`, color: 'var(--faint)' }], hlines: [{ y: 0 }] }),
+      h('div', { class: 'row', style: { gap: '24px', marginTop: '8px' } },
+        h('div', {}, h('div', { class: 'stat', 'data-lab': 'aa-charge' }, (q >= 0 ? '+' : '') + q.toFixed(2)), h('div', { class: 'muted' }, `net charge at pH ${st.pH}`)),
+        h('div', {}, h('div', { class: 'stat', 'data-lab': 'aa-pi' }, pI.toFixed(2)), h('div', { class: 'muted' }, 'pI (where net charge = 0)'))),
+      h('table', { style: { marginTop: '8px' } }, h('tr', {}, h('th', {}, 'Group'), h('th', {}, 'pKa'), h('th', {}, 'Charge now')),
+        LM.groups(aa).map(g => h('tr', {}, h('td', {}, g.label), h('td', {}, g.pKa), h('td', {}, (v => (v >= 0 ? '+' : '') + v.toFixed(2))(LM.groupCharge(g.kind, g.pKa, st.pH)))))),
+      h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, `pKa values: ${LM.PKA_SOURCE}`));
+  };
+  draw();
+  return h('div', {}, h('div', { class: 'form', style: { marginBottom: '10px' } },
+    h('div', {}, h('label', { for: 'lab-aa' }, 'Amino acid'), h('select', { id: 'lab-aa', onchange: e => { st.aa = e.target.value; draw(); } }, LM.AMINO_ACIDS.map(a => h('option', { value: a.abbr, selected: a.abbr === st.aa }, `${a.name} (${a.abbr})`)))),
+    h('div', {}, h('label', { for: 'lab-ph' }, `pH: ${st.pH}`), h('input', { id: 'lab-ph', type: 'range', min: 0, max: 14, step: 0.1, value: st.pH, oninput: e => { st.pH = +e.target.value; e.target.previousSibling.textContent = `pH: ${st.pH}`; draw(); } }))), out,
+    h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Model: each ionizable group follows Henderson-Hasselbalch independently with one fixed pKa. Real pKa values shift with neighbours and the protein environment, and groups overlap near their pKa values, so exam answers use the numbers in your passage.'));
+}
+function labKin() {
+  const out = h('div', {}), p = labState.kin;
+  const params = () => ({ Vmax: p.Vmax, Km: p.Km, type: p.type, I: p.I, Ki: p.Ki, KiPrime: p.KiPrime });
+  const draw = () => {
+    let body;
+    try {
+      const base = { Vmax: p.Vmax, Km: p.Km, type: 'none' }, inh = params(), ap = LM.apparent(inh), Smax = p.Km * 8;
+      const mk = (pr, color, dash) => ({ points: LM.rateCurve(pr, { Smax }).map(q => ({ x: q.S, y: q.v })), color, dash });
+      const lb0 = LM.lineweaverBurkPoints(base, { invSmin: -1.5 / p.Km, invSmax: 4 / p.Km }), lb1 = LM.lineweaverBurkPoints(inh, { invSmin: -1.5 / p.Km, invSmax: 4 / p.Km });
+      const yAll = [...lb0.points, ...lb1.points].map(q => q.invV), lo = Math.min(...yAll, 0), hi = Math.max(...yAll);
+      body = [
+        h('div', { class: 'grid' },
+          h('div', { class: 'c6', style: { gridColumn: 'span 6' } }, h('h3', {}, 'v against [S]'),
+            labChart({ series: [mk(base, 'var(--faint)', '5 4'), mk(inh, 'var(--accent)')], xLabel: '[S]', yLabel: 'v', xMin: 0, xMax: Smax, yMin: 0, yMax: p.Vmax * 1.05, hlines: [{ y: p.Vmax }], w: 420, hgt: 260 }),
+            h('div', { class: 'muted', style: { fontSize: '12px' } }, 'dashed: no inhibitor · solid: with inhibitor')),
+          h('div', { class: 'c6', style: { gridColumn: 'span 6' } }, h('h3', {}, 'Lineweaver-Burk: 1/v against 1/[S]'),
+            labChart({ series: [{ points: lb0.points.map(q => ({ x: q.invS, y: q.invV })), color: 'var(--faint)', dash: '5 4' }, { points: lb1.points.map(q => ({ x: q.invS, y: q.invV })), color: 'var(--accent)' }],
+              xLabel: '1/[S]', yLabel: '1/v', xMin: -1.5 / p.Km, xMax: 4 / p.Km, yMin: Math.min(lo, 0) * 1.05, yMax: hi * 1.05, w: 420, hgt: 260 }))),
+        h('div', { class: 'row', style: { gap: '24px', margin: '8px 0' } },
+          h('div', {}, h('div', { class: 'stat', 'data-lab': 'kin-vmax' }, fmtN(ap.Vmax_app)), h('div', { class: 'muted' }, 'Vmax (apparent)')),
+          h('div', {}, h('div', { class: 'stat', 'data-lab': 'kin-km' }, fmtN(ap.Km_app)), h('div', { class: 'muted' }, 'Km (apparent)')),
+          h('div', {}, h('div', { class: 'stat', style: { fontSize: '22px' } }, `α ${fmtN(ap.alpha, 2)} · α' ${fmtN(ap.alphaPrime, 2)}`), h('div', { class: 'muted' }, 'α = 1 + [I]/Ki, α\' = 1 + [I]/Ki\''))),
+        h('div', { 'data-lab': 'kin-summary' }, LM.INHIBITION_SUMMARY[p.type])];
+    } catch (e) { body = [h('div', { class: 'bad' }, e.message)]; }
+    out.replaceChildren(...body);
+  };
+  draw();
+  const set = k => v => { p[k] = v; draw(); };
+  return h('div', {}, h('div', { class: 'form', style: { marginBottom: '10px' } },
+    h('div', {}, h('label', { for: 'lab-type' }, 'Inhibition'), h('select', { id: 'lab-type', onchange: e => { p.type = e.target.value; draw(); } }, LM.INHIBITION_TYPES.filter(t => t !== 'none').map(t => h('option', { value: t, selected: t === p.type }, t)))),
+    numInput('lab-vmax', 'Vmax', p.Vmax, set('Vmax'), { min: 0 }), numInput('lab-km', 'Km', p.Km, set('Km'), { min: 0 }), numInput('lab-i', '[I]', p.I, set('I'), { min: 0 }),
+    numInput('lab-ki', 'Ki', p.Ki, set('Ki'), { min: 0 }), numInput('lab-kip', "Ki' (mixed only)", p.KiPrime, set('KiPrime'), { min: 0 })), out,
+    h('p', { class: 'muted', style: { fontSize: '12px' } }, "Model: one substrate, one site, steady state, reversible inhibitor, no substrate inhibition or cooperativity. v = Vmax[S] / (α Km + α'[S]). Competitive: inhibitor binds free enzyme only (α' = 1). Uncompetitive: binds the E·S complex only (α = 1). Pure noncompetitive: binds both equally (Ki = Ki'). Mixed: binds both with different affinities. Units are whatever you enter, as long as Km, [S], [I] and Ki share one."));
+}
+function labCkt() {
+  const out = h('div', {}), c = labState.ckt;
+  const draw = () => {
+    let body;
+    try {
+      const r = LM.circuit({ V: c.V, R: c.R, mode: c.mode });
+      body = [h('div', { class: 'row', style: { gap: '24px', margin: '8px 0' } },
+        h('div', {}, h('div', { class: 'stat', 'data-lab': 'ckt-req' }, `${fmtN(r.Req)} Ω`), h('div', { class: 'muted' }, 'equivalent resistance')),
+        h('div', {}, h('div', { class: 'stat', 'data-lab': 'ckt-i' }, `${fmtN(r.I)} A`), h('div', { class: 'muted' }, 'current from the source')),
+        h('div', {}, h('div', { class: 'stat', 'data-lab': 'ckt-p' }, `${fmtN(r.P)} W`), h('div', { class: 'muted' }, 'power delivered'))),
+        h('table', {}, h('tr', {}, ['Resistor', 'R (Ω)', 'V across (V)', 'I through (A)', 'P (W)'].map(t => h('th', {}, t))),
+          r.parts.map(q => h('tr', {}, h('td', {}, q.name), h('td', {}, fmtN(q.R)), h('td', {}, fmtN(q.V)), h('td', {}, fmtN(q.I)), h('td', {}, fmtN(q.P)))),
+          h('tr', {}, h('td', {}, h('b', {}, 'Check')), h('td', {}, ''), h('td', {}, c.mode === 'series' ? `ΣV = ${fmtN(r.parts.reduce((a, q) => a + q.V, 0))}` : ''), h('td', {}, c.mode === 'parallel' ? `ΣI = ${fmtN(r.parts.reduce((a, q) => a + q.I, 0))}` : ''), h('td', {}, `ΣP = ${fmtN(r.powerSum)}`))),
+        h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, c.mode === 'series' ? 'Series: the same current flows through every resistor; the voltages add up to the source voltage.' : 'Parallel: every resistor has the full source voltage across it; the branch currents add up to the source current.')];
+    } catch (e) { body = [h('div', { class: 'bad' }, e.message)]; }
+    out.replaceChildren(...body);
+  };
+  draw();
+  return h('div', {}, h('div', { class: 'form', style: { marginBottom: '10px' } },
+    h('div', {}, h('label', { for: 'lab-mode' }, 'Connection'), h('select', { id: 'lab-mode', onchange: e => { c.mode = e.target.value; draw(); } }, ['series', 'parallel'].map(m => h('option', { value: m, selected: m === c.mode }, m)))),
+    numInput('lab-v', 'Source V (volts)', c.V, v => { c.V = v; draw(); }, { min: 0 }),
+    c.R.map((r, i) => numInput(`lab-r${i + 1}`, `R${i + 1} (Ω)`, r, v => { c.R[i] = v; draw(); }, { min: 0 }))), out,
+    h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Model: an ideal constant-voltage source and ideal resistors (no internal resistance, wire resistance, heating drift or reactive parts). Series: Req = R1 + R2 + R3. Parallel: 1/Req = 1/R1 + 1/R2 + 1/R3. Ohm\'s law V = IR and P = IV.'));
+}
+VIEWS.labs = async () => {
+  const tabs = [['aa', 'Amino acid charge vs pH', labAA], ['kin', 'Enzyme kinetics and inhibitors', labKin], ['ckt', 'DC circuit', labCkt]];
+  const body = h('div', { class: 'card' });
+  const show = () => { body.replaceChildren(h('div', { class: 'chips', style: { marginBottom: '10px' } }, tabs.map(([k, t]) => h('span', { class: 'chip' + (labState.tab === k ? ' on' : ''), role: 'button', tabindex: 0, 'data-lab-tab': k, onclick: () => { labState.tab = k; show(); } }, t))),
+    h('div', { class: 'tag', style: { marginBottom: '8px' } }, 'Simplified teaching model'), tabs.find(t => t[0] === labState.tab)[2]()); };
+  show();
+  return page('Labs', 'labs', 'Move the sliders and numbers and watch the curves. Each lab is a simplified model for building intuition, with its assumptions listed underneath.', body);
+};
 
 // ---------- Settings ----------
+function notifCard(n, pv) {
+  const draft = structuredClone({ enabled: n.enabled, max_per_day: n.max_per_day, snooze_minutes: n.snooze_minutes, quiet: n.quiet, types: n.types });
+  const save = async patch => { try { await api('/notifications/settings', { method: 'PUT', body: patch }); toast('Saved'); go('settings'); } catch (e) { fail(e); } };
+  const paused = pv.paused;
+  const pauseBtn = (label, body) => h('button', { class: 'ghost', onclick: async () => { try { await api('/notifications/pause', { method: 'POST', body }); go('settings'); } catch (e) { fail(e); } } }, label);
+  const typeRow = t => { const x = draft.types[t.type], sch = pv.types.find(p => p.type === t.type);
+    return h('tr', { 'data-notif-type': t.type },
+      h('td', {}, h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', style: { width: 'auto' }, checked: x.on, 'aria-label': `${n.labels[t.type]} on`, onchange: e => { x.on = e.target.checked; } }), n.labels[t.type])),
+      h('td', {}, h('input', { type: 'time', value: x.time, 'aria-label': `${n.labels[t.type]} time`, style: { width: '110px' }, onchange: e => { x.time = e.target.value; } })),
+      h('td', {}, h('input', { type: 'time', value: x.latest || '', 'aria-label': `${n.labels[t.type]} latest`, style: { width: '110px' }, onchange: e => { if (e.target.value) x.latest = e.target.value; else delete x.latest; } })),
+      h('td', { class: 'muted', style: { fontSize: '12px' } }, sch ? `${sch.effective_time}${sch.shift_minutes ? ` (moved +${sch.shift_minutes} min)` : ''}${sch.today.length ? ' · ' + sch.today.join(', ') : ''}` : ''));
+  };
+  return h('div', { class: 'card c12', id: 'notif-card' }, h('h2', {}, 'Notifications', info('notifications')),
+    h('p', { class: 'muted' }, n.in_shell ? 'Shown by the desktop app as system notifications, even when the window is closed to the background.' : 'Shown inside this page while it is open (the desktop app shows system notifications). Times are your computer\'s local time.'),
+    paused ? h('div', { class: 'tag', style: { marginBottom: '8px' } }, pv.pause_until === 'indefinite' ? 'Paused until you resume' : `Paused until ${new Date(pv.pause_until).toLocaleString()}`) : null,
+    h('div', { class: 'row', style: { marginBottom: '8px' } },
+      h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', id: 'notif-master', style: { width: 'auto' }, checked: draft.enabled, onchange: e => { draft.enabled = e.target.checked; } }), 'Notifications on'),
+      paused ? pauseBtn('Resume', { off: true }) : [pauseBtn('Pause 1 hour', { minutes: 60 }), pauseBtn('Pause until tomorrow', { until: 'tomorrow' }), pauseBtn('Pause until I resume', { until: 'indefinite' })]),
+    h('table', {}, h('tr', {}, h('th', {}, 'Reminder'), h('th', {}, 'Time'), h('th', {}, 'Latest (optional)'), h('th', {}, 'Today')), Object.keys(draft.types).map(t => typeRow({ type: t }))),
+    h('div', { class: 'form', style: { marginTop: '10px' } },
+      h('div', {}, h('label', { for: 'nq-on' }, 'Quiet hours'), h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, h('input', { type: 'checkbox', id: 'nq-on', style: { width: 'auto' }, checked: draft.quiet.on, onchange: e => { draft.quiet.on = e.target.checked; } }), 'on')),
+      h('div', {}, h('label', { for: 'nq-start' }, 'Quiet from'), h('input', { id: 'nq-start', type: 'time', value: draft.quiet.start, onchange: e => { draft.quiet.start = e.target.value; } })),
+      h('div', {}, h('label', { for: 'nq-end' }, 'Quiet until'), h('input', { id: 'nq-end', type: 'time', value: draft.quiet.end, onchange: e => { draft.quiet.end = e.target.value; } })),
+      h('div', {}, h('label', { for: 'n-max' }, 'Max per day'), h('input', { id: 'n-max', type: 'number', min: 1, max: 10, value: draft.max_per_day, onchange: e => { draft.max_per_day = +e.target.value; } })),
+      h('div', {}, h('label', { for: 'n-snooze' }, 'Snooze (minutes)'), h('input', { id: 'n-snooze', type: 'number', min: 5, max: 240, value: draft.snooze_minutes, onchange: e => { draft.snooze_minutes = +e.target.value; } })),
+      h('div', { style: { alignSelf: 'end' } }, h('button', { class: 'primary', id: 'notif-save', onclick: () => save(draft) }, 'Save notification settings'))),
+    h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, 'A reminder with nothing real to say (no tasks, nothing due) is skipped. If one is ignored three days in a row it moves 30 minutes later, never past its latest time (or the start of quiet hours); the time you set is not changed.'));
+}
+
+// In-app delivery when not in the desktop shell: poll once a minute, show neutral banners with Open / Snooze / Dismiss.
+const notifStack = h('div', { class: 'notif-stack', 'aria-live': 'polite' });
+function showNotice(it) {
+  const done = async action => { notice.remove(); try { await api(`/notifications/${it.id}/respond`, { method: 'POST', body: { action } }); } catch {} };
+  const notice = h('div', { class: 'notice', role: 'status', 'data-notif': it.type }, h('div', {}, h('b', {}, it.title), h('div', { class: 'muted' }, it.body)),
+    h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { done('acted'); location.hash = { morning: 'missions', study: 'missions', evening: 'questions', anki: 'anki', expiry: 'dashboard' }[it.type] || 'dashboard'; } }, 'Open'),
+      h('button', { class: 'ghost', onclick: () => done('snooze') }, 'Snooze'), h('button', { class: 'ghost', onclick: () => done('dismissed') }, 'Dismiss')));
+  notifStack.append(notice);
+}
+async function pollNotifications() {
+  try { const r = await api('/notifications/due'); for (const it of r.items || []) showNotice(it); } catch {}
+}
+async function startNotifications() {
+  document.body.append(notifStack);
+  let st; try { st = await api('/notifications/settings'); } catch { return; }
+  if (st.in_shell) { // the shell shows system notifications itself; here we only tell the engine when the window is opened again
+    const opened = () => { if (document.visibilityState === 'visible') api('/notifications/opened', { method: 'POST' }).catch(() => {}); };
+    document.addEventListener('visibilitychange', opened); window.addEventListener('focus', opened); opened();
+    return;
+  }
+  pollNotifications(); setInterval(pollNotifications, 60000);
+}
+
 function gcalCard(g) {
   const st = g.settings, s = g.status || {}, vals = {};
   const num = (k, label, min, max) => h('div', {}, h('label', { for: 'g-' + k }, label), h('input', { id: 'g-' + k, type: 'number', min, max, value: st[k] }));
@@ -858,7 +1071,7 @@ function aiCard(ai) {
     h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async e => { e.target.disabled = true; out.textContent = 'Checking…'; try { await api('/ai/check', { method: 'POST' }); go('settings'); } catch (er) { fail(er); e.target.disabled = false; } } }, 'Check again')));
 }
 VIEWS.settings = async () => {
-  const [p, ai, res, gcal] = await Promise.all([api('/profile'), api('/ai'), api('/resources'), api('/gcal')]);
+  const [p, ai, res, gcal, notif, notifPv] = await Promise.all([api('/profile'), api('/ai'), api('/resources'), api('/gcal'), api('/notifications/settings'), api('/notifications/preview')]);
   const field = (k, l, type = 'text', extra = {}) => h('div', {}, h('label', { for: 's-' + k }, l), h('input', { id: 's-' + k, type, value: p[k] ?? '', ...extra }));
   const days = new Set(p.rest_days);
   const save = async body => { try { PROFILE = await api('/profile', { method: 'PUT', body }); applyTheme(); renderCountdown(); toast('Saved'); } catch (e) { fail(e); } };
@@ -889,6 +1102,7 @@ VIEWS.settings = async () => {
     h('div', { class: 'card c6' }, h('h2', {}, 'Updates'), updateInfo()),
     aiCard(ai),
     gcalCard(gcal),
+    notifCard(notif, notifPv),
     h('div', { class: 'card c6' }, h('h2', {}, 'Data'), h('p', { class: 'muted' }, 'A backup is made automatically once a day at launch (last 20 kept).'),
       h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api('/backup', { method: 'POST' }); toast('Backup: ' + r.file); } }, 'Back up now'),
         h('button', { onclick: async () => { const j = await api('/export'); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })), download: `mcat-ascend-export-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); } }, 'Export JSON'))),
@@ -1172,7 +1386,7 @@ function applyTheme() {
     const cur = await api('/curriculum');
     CONCEPTS = cur.flatMap(t => t.concepts.map(c => ({ ...c, topic_name: t.name })));
   } catch (e) { $('#main').replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Cannot reach the local engine'), h('p', {}, e.message))); return; }
-  applyTheme(); renderPomo(); watchUpdate();
+  applyTheme(); renderPomo(); watchUpdate(); startNotifications();
   await go(location.hash.slice(1) || 'dashboard');
   if (!PROFILE.onboarding?.tour) setTimeout(() => startTour(0), 400);
 })();

@@ -354,6 +354,57 @@ export const MIGRATIONS = [
     answered_at TEXT, attempt_id INTEGER, missed_id INTEGER, UNIQUE (set_id, idx)
   );
   `,
+  // 9 (v0.12.0): video/audio/reading library, notification schedule + events, teaching-method experiments.
+  `
+  CREATE TABLE media_item (
+    id INTEGER PRIMARY KEY,
+    uid TEXT NOT NULL UNIQUE,                       -- sha1 of the URL for seeds, random for user rows
+    kind TEXT NOT NULL CHECK (kind IN ('video','audio','reading')),
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    concept_id TEXT REFERENCES concept(id),
+    start_seconds INTEGER,                          -- only ever typed by the user
+    origin TEXT NOT NULL CHECK (origin IN ('seed','user')),
+    verified_at TEXT,                               -- seeds: when the link was fetched and confirmed while building the app
+    verified_how TEXT,
+    check_status TEXT,                              -- result of the last "Check link" the user ran: reachable | unconfirmed | error
+    checked_at TEXT,
+    check_note TEXT,
+    question TEXT,                                  -- audio: short retrieval question written by the tutor (about the concept, not the audio)
+    question_model TEXT,
+    question_at TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now')),
+    deleted_at TEXT
+  );
+  CREATE INDEX idx_media_concept ON media_item(concept_id);
+
+  CREATE TABLE notification_event (
+    id INTEGER PRIMARY KEY,
+    type TEXT NOT NULL,                             -- morning | study | evening | anki | expiry
+    day TEXT NOT NULL,                              -- local date the notification belongs to
+    key TEXT NOT NULL DEFAULT '',                   -- extra uniqueness inside a day (expiry: the provider)
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    scheduled_for TEXT NOT NULL,                    -- local "YYYY-MM-DDTHH:MM"
+    status TEXT NOT NULL DEFAULT 'delivered' CHECK (status IN ('delivered','acted','dismissed','snoozed','skipped')),
+    delivered_at TEXT,                              -- UTC ISO
+    delivered_via TEXT,                             -- shell | web
+    responded_at TEXT,
+    snoozed_until TEXT,                             -- UTC ISO
+    UNIQUE (type, day, key)
+  );
+  CREATE INDEX idx_notif_day ON notification_event(day, type);
+
+  CREATE TABLE method_use (
+    id INTEGER PRIMARY KEY,
+    concept_id TEXT NOT NULL REFERENCES concept(id),
+    method TEXT NOT NULL CHECK (method IN ('analogy','worked_example','diagram','mnemonic')),
+    taught_at TEXT NOT NULL DEFAULT (datetime('now')),
+    conversation TEXT
+  );
+  CREATE INDEX idx_method_concept ON method_use(concept_id, taught_at);
+  `,
 ];
 
 export function openDb(file) {

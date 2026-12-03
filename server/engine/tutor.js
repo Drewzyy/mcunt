@@ -4,6 +4,7 @@ import { conceptMastery, errorPatterns, getProfile } from './services.js';
 import { tx } from '../db.js';
 import { resourceLine } from './arsenal.js';
 import { MODELS, runClaude as defaultRunClaude } from './claude.js';
+import { resolveConcept, pickMethod, recordMethodUse, METHOD_PROMPT } from './methods.js';
 
 export { MODELS };
 
@@ -96,7 +97,9 @@ export async function askTutor({ db, vaultDir, question, ctx = {}, history = [],
   // Teaching turns stay small: at most one short note, and never the 'deep' tier unless the student asked for depth.
   const routed = routeModel(question, ctx), tier = plan && routed === 'deep' && ctx.depth !== 'deep' ? 'standard' : routed, model = MODELS[tier];
   const { contextText, citations } = buildContext(db, vaultDir, question, ctx, plan && plan.stage !== 'final' ? { maxNotes: 1, noteChars: 1500 } : plan ? { maxNotes: 2, noteChars: 2000 } : {});
-  const system = plan ? `${SYSTEM}\n\n${teachingPrompt(plan)}` : SYSTEM;
+  // Learning-method experiment: the final teaching turn on a known concept uses one method, chosen in rotation and recorded after a real answer.
+  const methodConcept = plan?.stage === 'final' ? resolveConcept(db, ctx) : null, method = methodConcept ? pickMethod(db, methodConcept) : null;
+  const system = plan ? `${SYSTEM}\n\n${teachingPrompt(plan)}${method ? `\nMETHOD for the explanation in this turn: ${METHOD_PROMPT[method]}` : ''}` : SYSTEM;
   const conversation = ctx.conversation || 'default';
   const past = history.slice(-10).map(m => `<${m.role === 'assistant' ? 'tutor' : 'student'}>${String(m.content).slice(0, 6000)}</${m.role === 'assistant' ? 'tutor' : 'student'}>`).join('\n');
   const prompt = `${contextText}\n\n${past ? `<conversation_so_far>\n${past}\n</conversation_so_far>\n\n` : ''}<question>${question}</question>`;
@@ -115,8 +118,9 @@ export async function askTutor({ db, vaultDir, question, ctx = {}, history = [],
     const ins = db.prepare('INSERT INTO tutor_message(conversation,role,content,model,context,citations,input_tokens,output_tokens,latency_first_ms) VALUES (?,?,?,?,?,?,?,?,?)');
     ins.run(conversation, 'user', question, null, JSON.stringify(plan ? { ...ctx, teaching_stage: plan.stage } : ctx), null, null, null, null);
     ins.run(conversation, 'assistant', text, usedModel, null, JSON.stringify(citations), usage.input_tokens ?? null, usage.output_tokens ?? null, firstTokenMs);
+    if (method && text.trim()) recordMethodUse(db, methodConcept, method, conversation);
   });
-  return { text, model: usedModel, tier, citations, usage, firstTokenMs, teaching: plan ? { stage: plan.stage, hints_given: plan.hintsGiven } : null };
+  return { text, model: usedModel, tier, citations, usage, firstTokenMs, teaching: plan ? { stage: plan.stage, hints_given: plan.hintsGiven } : null, method: method && text.trim() ? method : null };
 }
 
 /** Non-streaming JSON call used by the question generator/verifier and card suggestion. */

@@ -20,3 +20,18 @@ test('httpFetch (used when WebAssembly is unavailable, e.g. --jitless on macOS) 
     await assert.rejects(httpFetch('http://127.0.0.1:1/'));
   } finally { srv.close(); }
 });
+
+test('httpFetch (jitless path) returns the body of error pages and honours an abort signal, as the Video Library link check needs', async () => {
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/gone') { res.writeHead(404, { 'content-type': 'text/html' }); return res.end('<title>Not found</title>'); }
+    if (req.url === '/slow') return; // never answers
+    res.writeHead(200); res.end('<title>ok</title>');
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const g = await httpFetch(base + '/gone');
+    assert.equal(g.ok, false); assert.equal(g.status, 404); assert.match(await g.text(), /Not found/);
+    await assert.rejects(httpFetch(base + '/slow', { signal: AbortSignal.timeout(150) }));
+  } finally { srv.closeAllConnections?.(); srv.close(); }
+});

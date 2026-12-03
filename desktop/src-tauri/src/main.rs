@@ -14,6 +14,7 @@ use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl};
 use tauri_plugin_dialog::FilePath;
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tauri_plugin_notification::NotificationExt;
 
 const PREFERRED_PORT: u16 = 4317;
 const SIDECAR: &str = "mcat-ascend-engine";
@@ -95,7 +96,7 @@ fn sidecar_path() -> Result<PathBuf, String> {
     if p.is_file() { Ok(p) } else { Err(format!("The engine is missing: {}", p.display())) }
 }
 
-fn spawn_engine(port: u16, home: &Path) -> Result<Child, String> {
+fn spawn_engine(port: u16, home: &Path, shell_token: &str) -> Result<Child, String> {
     fs::create_dir_all(home).map_err(|e| format!("Cannot create the data folder {}: {e}", home.display()))?;
     let log = home.join("engine.log");
     let out = File::create(&log).map_err(|e| format!("Cannot write {}: {e}", log.display()))?;
@@ -106,6 +107,8 @@ fn spawn_engine(port: u16, home: &Path) -> Result<Child, String> {
         .env("ASCEND_SHELL", "tauri")
         .env("ASCEND_HOME", home)
         .env("ASCEND_PARENT_PID", std::process::id().to_string())
+        // Per-launch secret that lets this shell (and nothing else) read /api/notifications/due; the engine accepts it for that one route.
+        .env("ASCEND_SHELL_TOKEN", shell_token)
         .stdin(Stdio::null())
         .stdout(Stdio::from(out))
         .stderr(Stdio::from(err));
@@ -127,10 +130,10 @@ fn tail(path: &Path) -> String {
     lines[lines.len().saturating_sub(6)..].join("\n")
 }
 
-fn start_engine(app: &AppHandle) -> Result<u16, String> {
+fn start_engine(app: &AppHandle, shell_token: &str) -> Result<u16, String> {
     let home = resolve_home();
     let port = pick_port()?;
-    let child = spawn_engine(port, &home)?;
+    let child = spawn_engine(port, &home, shell_token)?;
     *app.state::<Engine>().0.lock().unwrap() = Some(child);
     let deadline = Instant::now() + Duration::from_secs(40);
     loop {
@@ -147,6 +150,69 @@ fn start_engine(app: &AppHandle) -> Result<u16, String> {
         }
         std::thread::sleep(Duration::from_millis(150));
     }
+}
+
+
+/// Random per-launch secret (hex). RandomState is seeded from OS randomness; the time and pid are mixed in as well.
+fn random_token() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let mut out = String::new();
+    for _ in 0..4 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        h.write_u32(std::process::id());
+        out.push_str(&format!("{:016x}", h.finish()));
+    }
+    out
+}
+
+/// Joins an HTTP/1.1 chunked body ("<hex size>\r\n<data>\r\n ... 0\r\n\r\n"). Node answers with chunked encoding when it writes headers first.
+fn dechunk(body: &str) -> String {
+    let mut out = String::new();
+    let mut rest = body;
+    while let Some(i) = rest.find("\r\n") {
+        let size = usize::from_str_radix(rest[..i].trim(), 16).unwrap_or(0);
+        if size == 0 || rest.len() < i + 2 + size {
+            break;
+        }
+        out.push_str(&rest[i + 2..i + 2 + size]);
+        rest = rest[i + 2 + size..].trim_start_matches("\r\n");
+    }
+    out
+}
+
+/// GET a JSON route of the local engine (loopback only). None on any failure or non-200 answer.
+fn engine_get_json(port: u16, path: &str, token: &str) -> Option<serde_json::Value> {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut s = TcpStream::connect_timeout(&addr, Duration::from_millis(500)).ok()?;
+    s.set_read_timeout(Some(Duration::from_secs(5))).ok()?;
+    s.set_write_timeout(Some(Duration::from_secs(2))).ok()?;
+    write!(s, "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nx-ascend-token: {token}\r\nConnection: close\r\n\r\n").ok()?;
+    let mut raw = Vec::new();
+    let _ = s.read_to_end(&mut raw);
+    let text = String::from_utf8_lossy(&raw).into_owned();
+    let (head, body) = text.split_once("\r\n\r\n")?;
+    if !head.starts_with("HTTP/1.1 200") {
+        return None;
+    }
+    let body = if head.to_ascii_lowercase().contains("transfer-encoding: chunked") { dechunk(body) } else { body.to_string() };
+    serde_json::from_str(&body).ok()
+}
+
+/// Once a minute ask the engine what is due and show it as native notifications. The engine owns the schedule, quiet hours, the daily
+/// cap and the wording; this only displays what it hands over (and marks it delivered, so the web page never shows the same one).
+fn spawn_notifier(app: AppHandle, port: u16, token: String) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(60));
+        let Some(v) = engine_get_json(port, "/api/notifications/due?via=shell", &token) else { continue };
+        for item in v["items"].as_array().into_iter().flatten() {
+            let title = item["title"].as_str().unwrap_or("MCAT Ascend");
+            let body = item["body"].as_str().unwrap_or("");
+            if let Err(e) = app.notification().builder().title(title).body(body).show() {
+                eprintln!("notification not shown: {e}");
+            }
+        }
+    });
 }
 
 fn is_local(url: &tauri::Url) -> bool {
@@ -202,13 +268,16 @@ fn main() {
         // Must be registered first so a second process exits before it starts another engine or touches the data folder.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| focus_existing(app)))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![pick_folder])
         .manage(Engine(Mutex::new(None)))
         .setup(|app| {
             let handle = app.handle().clone();
+            let shell_token = random_token();
             // The engine takes a moment to boot; keep the UI thread free and open the window when it answers.
-            std::thread::spawn(move || match start_engine(&handle) {
+            std::thread::spawn(move || match start_engine(&handle, &shell_token) {
                 Ok(port) => {
+                    spawn_notifier(handle.clone(), port, shell_token.clone());
                     let url: tauri::Url = format!("http://127.0.0.1:{port}/").parse().unwrap();
                     let built = WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url))
                         .title("MCAT Ascend")
@@ -241,4 +310,24 @@ fn main() {
             kill_engine(handle);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dechunk_joins_chunks() {
+        assert_eq!(dechunk("5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n"), "hello world");
+        assert_eq!(dechunk("a\r\n{\"items\":[]\r\n0\r\n\r\n").len(), 10);
+        assert_eq!(dechunk("0\r\n\r\n"), "");
+    }
+
+    #[test]
+    fn tokens_are_long_and_differ() {
+        let (a, b) = (random_token(), random_token());
+        assert_eq!(a.len(), 64);
+        assert_ne!(a, b);
+        assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+    }
 }

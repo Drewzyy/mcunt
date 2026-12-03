@@ -32,6 +32,9 @@ import { writeArsenalNotes } from './engine/arsenalVault.js';
 import { bulkAttempts } from './engine/bulkAttempts.js';
 import * as PX from './engine/practiceExam.js';
 import { buildReport } from './engine/reports.js';
+import * as M from './engine/media.js';
+import * as N from './engine/notifications.js';
+import * as LM from './engine/methods.js';
 import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
 export const IS_SEA = (() => { try { return sea.isSea(); } catch { return false; } })();
@@ -76,6 +79,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     componentUpdate.updated_to = VERSION;
   }
   seedCurriculum(db);
+  M.seedMedia(db);
   const token = ensureToken(db);
   const ai = claude || createClaude();
   const ankiClient = anki || new AnkiClient(process.env.ANKICONNECT_URL);
@@ -100,7 +104,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
       weakest: tested.filter(m => m.n >= 2).sort((a, b) => a.accuracy_smoothed - b.accuracy_smoothed).slice(0, 5),
       concepts_tested: tested.length, concepts_total: mastery.length,
       attempts, study_minutes: Math.round(studyMin.m), resources: S.listResources(db).filter(r => !r.origin), arsenal: getArsenal(db), exams: S.examTrajectory(db),
-      anki: ankiSummary(db), streak: S.streakInfo(db), patterns: S.errorPatterns(db),
+      anki: ankiSummary(db), streak: S.streakInfo(db), patterns: S.errorPatterns(db), media_recs: M.recommendMedia(db),
       open_missed: db.prepare("SELECT count(*) n FROM missed_review WHERE status='open'").get().n,
     };
   });
@@ -115,6 +119,21 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/meta', () => ({ error_categories: S.ERROR_CATEGORIES, sources: S.SOURCES }));
   on('POST', '/api/attempts', ({ body }) => S.recordAttempt(db, body));
   on('POST', '/api/attempts/bulk', ({ body }) => bulkAttempts(db, body));
+  on('GET', '/api/media', ({ query }) => ({ items: M.listMedia(db, { kind: query.get('kind') || undefined, concept_id: query.get('concept') || undefined }), recommended: M.recommendMedia(db),
+    note: 'Curated rows were fetched and confirmed on the date shown. Rows you add are marked as yours and are only called reachable after you press Check link and the fetch succeeds.' }));
+  on('POST', '/api/media', ({ body }) => M.addMedia(db, body));
+  on('DELETE', '/api/media/:id', ({ params }) => M.deleteMedia(db, +params.id));
+  on('POST', '/api/media/:id/check', async ({ params }) => M.checkMedia(db, +params.id, { fetchImpl: fetchImpl || globalThis.fetch }));
+  on('POST', '/api/media/:id/question', async ({ params }) => M.makeQuestion(db, +params.id, { runClaude: ai.run }));
+  on('GET', '/api/notifications/settings', () => ({ ...N.getSettings(db), in_shell: process.env.ASCEND_SHELL === 'tauri', labels: N.TYPE_LABEL }));
+  on('PUT', '/api/notifications/settings', ({ body }) => ({ ...N.saveSettings(db, body), in_shell: process.env.ASCEND_SHELL === 'tauri', labels: N.TYPE_LABEL }));
+  on('GET', '/api/notifications/due', ({ query }) => N.pollDue(db, new Date(), { via: query.get('via') === 'shell' ? 'shell' : 'web' }));
+  on('GET', '/api/notifications/preview', () => N.preview(db, new Date()));
+  on('POST', '/api/notifications/:id/respond', ({ params, body }) => N.respond(db, +params.id, body, new Date()));
+  on('POST', '/api/notifications/opened', () => N.opened(db, new Date()));
+  on('POST', '/api/notifications/pause', ({ body }) => N.pause(db, body, new Date()));
+  on('GET', '/api/notifications/history', () => N.history(db));
+  on('GET', '/api/methods', () => LM.methodReport(db));
   on('GET', '/api/arsenal', () => getArsenal(db));
   on('GET', '/api/strategies', () => getStrategies(db));
   on('PUT', '/api/strategies/notes/:key', ({ params, body }) => saveStratNote(db, params.key, body.body));
@@ -260,7 +279,9 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
       res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE');
       if (req.method === 'OPTIONS') { res.writeHead(204).end(); return; }
     } else if (origin && origin !== `http://${req.headers.host}`) { return json(res, 403, { error: 'origin not allowed' }); }
-    if (req.headers['x-ascend-token'] !== token) return json(res, 401, { error: 'missing or invalid token' });
+    // The desktop shell polls for due notifications with its own per-launch secret (ASCEND_SHELL_TOKEN), valid for that one read-only-ish route only.
+    const shellOk = !!process.env.ASCEND_SHELL_TOKEN && url.pathname === '/api/notifications/due' && req.headers['x-ascend-token'] === process.env.ASCEND_SHELL_TOKEN;
+    if (req.headers['x-ascend-token'] !== token && !shellOk) return json(res, 401, { error: 'missing or invalid token' });
     const route = routes.find(r => r.method === req.method && r.re.test(url.pathname));
     if (url.pathname === '/api/tutor' && req.method === 'POST') return tutorStream(req, res);
     if (!route) return json(res, 404, { error: 'not found' });
@@ -285,7 +306,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     try {
       const r = await askTutor({ db, vaultDir, question: body.question, ctx: body.context || {}, history: body.history || [], runClaude: ai.run, signal: ac.signal,
         onText: t => send('text', t) });
-      send('done', { model: r.model, tier: r.tier, citations: r.citations, firstTokenMs: r.firstTokenMs, offline: !!r.offline, teaching: r.teaching || null });
+      send('done', { model: r.model, tier: r.tier, citations: r.citations, firstTokenMs: r.firstTokenMs, offline: !!r.offline, teaching: r.teaching || null, method: r.method || null });
     } catch (e) { send('error', { error: e.message }); }
     res.end();
   }

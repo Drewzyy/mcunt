@@ -3,6 +3,7 @@ import { tx } from '../db.js';
 import { getProfile, listResources, listMissed, conceptMastery, examTrajectory, today, daysBetween, awardXp } from './services.js';
 import { ankiSummary } from './anki.js';
 import { getArsenal, preferredResource } from './arsenal.js';
+import { mediaCandidate } from './media.js';
 
 export function buildCandidates(db, now = new Date()) {
   const p = getProfile(db), c = [];
@@ -50,6 +51,9 @@ export function buildCandidates(db, now = new Date()) {
     const i = c.findIndex(x => x.concept_id === t.concept_id && x.kind === 'retrieval'); if (i >= 0) c.splice(i, 1);
     c.push(t);
   }
+
+  // A second source for the weakest concept that has a library entry (priority 3: only fills time left over).
+  const mc = mediaCandidate(db, now); if (mc) c.push(mc);
 
   for (const r of listResources(db, now)) if (r.per_day_needed && !r.expired && r.kind === 'qbank') c.push({
     kind: 'resource', priority: r.expiring_soon ? 1 : 3, title: `${r.provider}: ${r.per_day_needed} questions`,

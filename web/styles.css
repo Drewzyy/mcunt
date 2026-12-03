@@ -189,3 +189,6 @@ a { color: var(--accent); } a:hover { color: color-mix(in srgb, var(--accent) 75
 .ex-n.cur { outline: 2px solid var(--accent); outline-offset: 1px; font-weight: 700; }
 details summary { cursor: pointer; }
 @media (max-width: 900px) { .ex-split { grid-template-columns: 1fr; } .ex-left { position: static; max-height: 40vh; } }
+
+.notif-stack { position: fixed; right: 16px; bottom: 80px; z-index: 46; display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
+.notice { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--accent); box-shadow: var(--shadow); font-size: 13px; }

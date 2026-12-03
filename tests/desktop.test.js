@@ -69,3 +69,26 @@ test('the web UI offers "Choose folder…" only through the Tauri bridge and the
   assert.match(main, /generate_handler!\[pick_folder\]/); assert.match(main, /tauri_plugin_single_instance::init/);
   assert.ok(main.indexOf('tauri_plugin_single_instance::init') < main.indexOf('tauri_plugin_dialog::init()'), 'single-instance is registered first');
 });
+
+test('notifications wiring: plugin registered, per-launch secret passed to the engine, nothing granted to the page', () => {
+  const rs = fs.readFileSync(new URL('../desktop/src-tauri/src/main.rs', import.meta.url), 'utf8');
+  const cargo = fs.readFileSync(new URL('../desktop/src-tauri/Cargo.toml', import.meta.url), 'utf8');
+  assert.match(cargo, /tauri-plugin-notification = "2"/);
+  assert.match(rs, /\.plugin\(tauri_plugin_notification::init\(\)\)/);
+  assert.match(rs, /\.env\("ASCEND_SHELL_TOKEN", shell_token\)/);
+  assert.match(rs, /\/api\/notifications\/due\?via=shell/);
+  for (const f of fs.readdirSync(new URL('../desktop/src-tauri/capabilities/', import.meta.url)))
+    assert.doesNotMatch(fs.readFileSync(new URL('../desktop/src-tauri/capabilities/' + f, import.meta.url), 'utf8'), /notification/, `${f} must not expose the notification plugin to the page`);
+});
+
+test('in the desktop shell the engine reports in_shell so the web page does not poll a second time', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ascend-desktop-n-'));
+  process.env.ASCEND_SHELL = 'tauri';
+  const app = createApp({ dataDir: dir, vaultDir: path.join(dir, 'vault'), fetchImpl });
+  try {
+    await new Promise(r => app.server.listen(0, '127.0.0.1', r));
+    const port = app.server.address().port;
+    const j = await (await fetch(`http://127.0.0.1:${port}/api/notifications/settings`, { headers: { 'x-ascend-token': app.token } })).json();
+    assert.equal(j.in_shell, true); assert.equal(j.max_per_day, 4);
+  } finally { delete process.env.ASCEND_SHELL; app.server.close(); }
+});
