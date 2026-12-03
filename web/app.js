@@ -42,11 +42,13 @@ const INFO = {
   missed: ['Missed questions', 'Every miss, and every correct answer you marked as a guess, lands here. Diagnose it: what was tested, why you missed it, the corrected understanding, and error types. It is only marked resolved after you later answer the same concept correctly with confidence on a different day. Reading the explanation is not enough.'],
   blind: ['Blind review', 'Before checking the answer, re-answer the question untimed. If you get it right on blind review, the issue was likely timing or test conditions; if not, it is a knowledge or reasoning gap.'],
   patterns: ['Error patterns', 'Counts of your error categories in the last 60 days, and concepts you have missed more than once. This is what the planner uses to pick remediation.'],
+  practice: ['Practice exams', 'Build a timed or untimed set from your verified original questions (each was solved blind by a second model). Timed sets use the real MCAT pace scaled to your set size: 95 min per 59 science questions, 90 min per 53 CARS. The answer key stays on the server until you finish. Cross out choices, flag questions, rate your confidence, and highlight passage text (highlights are kept only with that set). Finishing logs every answered question as an attempt, so misses and guesses go to Missed Questions.'],
+  reports: ['Weekly and monthly report', 'The last 7 or 30 days compared with the period before. Everything comes from stored records: question attempts, finished focus blocks, the imported plan, Anki review answers, classified misses, concept memory state and full-length scores. A comparison appears only when both periods have enough data; otherwise the card says what is missing. Concept trends compare this period with everything before it and need at least 2 attempts on each side.'],
   questions: ['Question lab', 'Log attempts from any qbank (metadata and your own notes only, not copyrighted question text), or practice original questions generated for your weak concepts. Generated questions are only shown if an independent model solved them blind and agreed with the key.'],
   anki: ['Anki and retention', 'Syncs cards and review history from Anki through the AnkiConnect add-on (code 2055492159): the first sync reads everything, later ones only new reviews and changed cards (Full resync re-reads all). You can also drop an .apkg/.colpkg or a text export anywhere in the app. Retention = share of mature/young review answers not pressed Again in 30 days. Read-only: Ascend never reschedules cards.'],
   curriculum: ['Curriculum', 'The AAMC content outline: foundational concepts and content categories, with a starting set of concepts under each. Coverage shows which concepts have notes in your vault and whether they are verified.'],
   exams: ['Full-length exams', 'Log every full-length. Section scores must be 118-132 and must sum to the total.'],
-  tutor: ['AI tutor', 'Ask anything from any screen (Ctrl+/). The tutor searches your vault, sees your weak concepts and error patterns, and knows which screen you are on. Simple questions go to a fast model; passage, calculation and multi-step questions escalate. Runs through Claude Code signed in with your Claude account (Settings → AI); no API key.'],
+  tutor: ['AI tutor', 'Ask anything from any screen (Ctrl+/). For "Teach me" and "Why was I wrong?" it works Socratically: you try first, you get at most two hints, then the answer, the reason and one retrieval question (say "just tell me" to skip ahead). The tutor searches your vault, sees your weak concepts and error patterns, and knows which screen you are on. Simple questions go to a fast model; passage, calculation and multi-step questions escalate. Runs through Claude Code signed in with your Claude account (Settings → AI); no API key.'],
   obsidian: ['Obsidian vault', 'Markdown notes are the source of truth. Ascend keeps a local search index and re-indexes only changed files. It never overwrites an existing note.'],
   pomodoro: ['Focus timer', 'Completed focus blocks of 20+ minutes count toward your streak and study time. Interruptions are tracked so you can see focus quality.'],
   sync: ['Sync across devices', 'Works with any free cloud folder (Google Drive, OneDrive, iCloud Drive, Dropbox); Obsidian Sync is not required. Each device writes its own file into your vault every time you change something, and reads the other devices\' files every 20 seconds. Because each file has only one writer, sync services never create conflicting copies. Logged questions, misses, exams, sessions, resources, settings and generated questions merge; when the same item was edited on two devices, the most recent edit wins. Not synced: Anki data (each device syncs its own Anki) and checkmarks on today\'s mission.'],
@@ -63,9 +65,9 @@ function modal(title, ...body) {
 
 // ---------- routing ----------
 const ROUTES = [
-  ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Checklist', '☑'], ['schedule', 'Daily Schedule', '▦'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Question Lab', '?'],
+  ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Checklist', '☑'], ['schedule', 'Daily Schedule', '▦'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Question Lab', '?'], ['practice', 'Practice Exams', '◴'],
   ['missed', 'Missed Questions', '✕'], ['anki', 'Anki & Retention', '↻'], ['curriculum', 'Curriculum', '≡'], ['exams', 'Full-Length Exams', '◷'],
-  ['strategies', 'Strategies', '◈'], ['videos', 'Video Library', '▶'], ['analytics', 'Analytics', '∿'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
+  ['strategies', 'Strategies', '◈'], ['videos', 'Video Library', '▶'], ['analytics', 'Analytics', '∿'], ['reports', 'Reports', '▤'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
 ];
 const VIEWS = {};
 let current = 'dashboard';
@@ -154,7 +156,7 @@ VIEWS.dashboard = async () => {
     h('div', { class: 'grid' },
       h('div', { class: 'card c3' }, h('h2', {}, 'Latest full-length', info('readiness')), h('div', { class: 'stat' }, latest ? latest.total : '—', latest ? h('small', {}, fmtDate(latest.taken_on)) : null),
         h('div', { class: 'muted' }, PROFILE.target_score && latest ? `${PROFILE.target_score - latest.total > 0 ? PROFILE.target_score - latest.total + ' below' : 'at or above'} target` : `${ex.exams.length} logged`)),
-      h('div', { class: 'card c3' }, h('h2', {}, 'Questions'), h('div', { class: 'stat' }, a.n || 0, h('small', {}, a.n ? pct(a.k / a.n) + ' correct' : '')), h('div', { class: 'muted' }, `${a.week || 0} this week`)),
+      h('div', { class: 'card c3' }, h('h2', {}, 'Questions'), h('div', { class: 'stat' }, a.n || 0, h('small', {}, a.n ? pct(a.k / a.n) + ' correct' : '')), h('div', { class: 'muted' }, `${a.week || 0} this week · `, h('a', { href: '#reports', id: 'dash-report-link' }, 'Weekly report'))),
       h('div', { class: 'card c3' }, h('h2', {}, 'Anki retention', info('anki')), h('div', { class: 'stat' }, pct(anki.retention_30d), h('small', {}, '30d')), h('div', { class: 'muted' }, anki.total ? `${anki.due_known ? `${anki.due_today} due · ` : ''}${anki.total} cards` : 'Not synced')),
       h('div', { class: 'card c3' }, h('h2', {}, 'Streak', info('streak')), h('div', { class: 'stat' }, s.streak, h('small', {}, `days · L${s.level}`)),
         h('div', { class: 'week', style: { marginTop: '6px' } }, s.last7.map(x => h('span', { class: x.active ? 'on' : '', title: x.date }, 'SMTWTFS'[new Date(x.date + 'T12:00:00').getDay()])))),
@@ -299,7 +301,7 @@ VIEWS.missions = async () => {
     h('input', { type: 'checkbox', checked: !!t.done, 'aria-label': `Mark ${t.title} done`, onchange: async e => { try { await api(`/mission/task/${t.id}`, { method: 'PUT', body: { done: e.target.checked } }); go('missions'); } catch (er) { fail(er); } } }),
     h('div', {}, h('div', { class: 'ttl' }, t.title), h('div', { class: 'why' }, h('b', {}, 'Why: '), t.reason), h('div', { class: 'why' }, h('b', {}, 'Done when: '), t.success_criteria),
       h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { class: 'tag' }, t.resource), t.question_count ? h('span', { class: 'tag' }, `${t.question_count} items`) : null,
-        t.concept_id ? h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${t.title.split(': ')[1] || t.title}. Start with ELI5, then build up.`, { screen: 'mission', detail: t.title }) }, 'Teach me') : null)),
+        t.concept_id ? h('button', { class: 'ghost', onclick: () => openTutor(`Teach me ${t.title.split(': ')[1] || t.title}.`, { screen: 'mission', detail: t.title }) }, 'Teach me') : null)),
     h('div', { class: 'muted', style: { whiteSpace: 'nowrap' } }, `${t.minutes} min`))) : h('div', { class: 'empty' }, m.summary));
   const plan = await api('/plan/today');
   return page('Daily Checklist', 'mission', plan ? 'Your plan for today, plus adaptive tasks from your performance data.' : m.summary,
@@ -355,6 +357,8 @@ async function sendTutor(q, ctx) {
         if (type === 'text') { if (first == null) first = performance.now() - t0; text += data; out.textContent = text; msgs.scrollTop = msgs.scrollHeight; }
         if (type === 'error') throw new Error(data.error);
         if (type === 'done') meta.replaceChildren(`${data.offline ? 'offline' : data.model}${first ? ` · first text ${Math.round(first)} ms` : ''}`,
+          data.teaching ? h('span', { class: 'tag', title: 'Socratic teaching: you attempt first, at most 2 hints, then the answer with the reason and one retrieval question' }, { ask: 'Socratic: your turn to try', hint1: 'Socratic: hint 1 of 2', hint2: 'Socratic: hint 2 of 2', final: 'Answer, reason, retrieval question' }[data.teaching.stage]) : null,
+          data.teaching && data.teaching.stage !== 'final' ? h('button', { class: 'ghost', style: { fontSize: '11px', padding: '2px 6px' }, onclick: e => { e.target.remove(); sendTutor('Just tell me the answer.', ctx); } }, 'Just show me the answer') : null,
           ...(data.citations || []).map(c => h('button', { class: 'ghost', style: { fontSize: '11px', padding: '2px 6px' }, onclick: () => showNote(c.path) }, `📄 ${c.title}`)));
       }
     }
@@ -410,17 +414,20 @@ VIEWS.questions = async () => {
         gen.length ? gen.slice(0, 20).map(q => practiceItem(q)) : h('div', { class: 'empty' }, 'No verified questions yet.'))));
 };
 function practiceItem(q) {
-  const start = Date.now(); let conf = 3;
+  const start = Date.now(); let conf = null;
   const box = h('div', { class: 'card', style: { margin: '10px 0', background: 'var(--panel-2)' } });
   const choices = Object.entries(q.choices).map(([k, t]) => h('button', { class: 'choice', onclick: async () => {
+    if (!conf) return toast('Rate your confidence first (1 guess to 4 certain), then choose. It is recorded before the answer is shown.');
     try {
       const r = await api(`/generated/${q.id}/answer`, { method: 'POST', body: { choice: k, confidence: conf, seconds: Math.round((Date.now() - start) / 1000) } });
       choices.forEach(b => { b.disabled = true; const key = b.dataset.k; if (key === r.answer) b.classList.add('correct'); else if (key === k) b.classList.add('wrong'); });
-      box.append(h('p', {}, h('b', {}, r.correct ? 'Correct. ' : 'Not quite. '), r.explanation), ...Object.entries(r.distractor_notes).map(([dk, dn]) => h('div', { class: 'why' }, `${dk}: ${dn}`)));
+      box.append(h('p', {}, h('b', {}, r.correct ? 'Correct. ' : 'Not quite. '), r.explanation), ...Object.entries(r.distractor_notes).map(([dk, dn]) => h('div', { class: 'why' }, `${dk}: ${dn}`)),
+        r.correct ? null : h('button', { onclick: () => openTutor('Why was I wrong on this question?', { screen: 'questions', concept_name: q.concept_name, mode: 'practice', attempted: true, confidence: conf,
+          question: `${q.passage ? 'Passage: ' + q.passage + '\n' : ''}Question: ${q.stem}\n${Object.entries(q.choices).map(([ck, ct]) => `${ck}. ${ct}`).join('\n')}\nStudent answered: ${k}. Key: ${r.answer}.` }) }, 'Why was I wrong?'));
     } catch (e) { fail(e); } }, 'data-k': k }, `${k}. ${t}`));
   box.append(h('div', { class: 'row between' }, h('span', { class: 'tag' }, q.concept_name), h('span', { class: 'tag' }, `${q.mode} · d${q.difficulty}`)),
     q.passage ? h('p', { class: 'note-body' }, q.passage) : null, h('p', { style: { fontWeight: 560 } }, q.stem),
-    h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Confidence'), h('select', { style: { width: 'auto' }, onchange: e => (conf = +e.target.value) }, [1, 2, 3, 4].map(n => h('option', { value: n, selected: n === 3 }, n)))), choices);
+    h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Confidence'), h('select', { style: { width: 'auto' }, 'aria-label': 'Confidence before answering', onchange: e => (conf = +e.target.value || null) }, h('option', { value: '' }, 'rate first…'), [1, 2, 3, 4].map(n => h('option', { value: n }, `${n} · ${CONF_LABELS[n]}`)))), ...choices); // spread: DOM append() would stringify an array (the choices were not clickable before)
   return box;
 }
 
@@ -457,7 +464,7 @@ function missedCard(m) {
         body.querySelectorAll('[data-k]').forEach(el => { b[el.dataset.k] = el.value; });
         if (b.blind_review_answer === '') delete b.blind_review_answer; else b.blind_review_correct = b.blind_review_correct === '1';
         try { const r = await api(`/missed/${m.id}`, { method: 'PUT', body: b }); toast(r.status === 'reviewed' ? 'Diagnosed. Now prove it on a later day.' : 'Saved (needs why-wrong, corrected understanding, and an error type to count as diagnosed)'); go('missed'); } catch (e) { fail(e); } } }, 'Save diagnosis'),
-      h('button', { onclick: () => openTutor(`I missed a ${m.concept_name || 'question'} question. My reasoning: ${m.reasoning || '(not recorded)'}. I chose ${m.my_answer || '?'}, correct was ${m.correct_answer || '?'}. Diagnose my misconception and teach the fix.`, { screen: 'missed', concept_name: m.concept_name }) }, 'Ask tutor')));
+      h('button', { onclick: () => openTutor(`Why was I wrong? I missed a ${m.concept_name || 'question'} question. My reasoning: ${m.reasoning || '(not recorded)'}. I chose ${m.my_answer || '?'}, correct was ${m.correct_answer || '?'}.`, { screen: 'missed', concept_name: m.concept_name, attempted: true, confidence: m.confidence ?? undefined }) }, 'Ask tutor')));
   const st = { open: ['bad', 'To diagnose'], reviewed: ['warn', 'Awaiting proof'], resolved: ['good', 'Resolved'] }[m.status];
   return h('div', { class: 'card', style: { marginBottom: '10px' } },
     h('div', { class: 'row between', style: { cursor: 'pointer' }, onclick: () => (body.hidden = !body.hidden) },
@@ -599,11 +606,218 @@ function vaultPathCard(current) {
   const starter = h('input', { type: 'checkbox', checked: true, style: { width: 'auto' } });
   return h('div', { class: 'card', style: { marginTop: '14px' } }, h('h2', {}, 'Vault location'),
     h('p', { class: 'muted', style: { marginTop: 0 } }, 'Paste the full path of your Obsidian vault folder. Starter notes and templates are added only where no file with that name exists.'),
-    h('div', { class: 'row' }, h('div', { class: 'grow' }, inp), h('button', { class: 'primary', onclick: async () => {
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, inp),
+      // Only the desktop app (Tauri shell) injects this bridge, and only for the engine's own address; in a browser the box above is the way.
+      typeof window.__TAURI_INTERNALS__?.invoke === 'function' ? h('button', { id: 'pick-folder', onclick: async () => {
+        try { const p = await window.__TAURI_INTERNALS__.invoke('pick_folder'); if (p) { inp.value = p; toast('Folder chosen. Press Link vault to use it.'); } } catch (e) { fail(e); } } }, 'Choose folder…') : null,
+      h('button', { class: 'primary', onclick: async () => {
       try { const r = await api('/vault/path', { method: 'PUT', body: { path: inp.value, add_starter_notes: starter.checked } });
         toast(`Linked. ${r.indexed} notes indexed, ${r.starter_notes_added} starter files added.`); go('obsidian'); } catch (e) { fail(e); } } }, 'Link vault')),
     h('label', { class: 'row', style: { gap: '6px' } }, starter, 'Add starter notes and templates'));
 }
+
+// ---------- Practice exams (verified generated questions only) ----------
+const fmtClock = sec => { sec = Math.max(0, Math.round(sec)); const hh = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return hh ? `${hh}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; };
+let examTimer = null;
+const CONF_LABELS = ['', 'guess', 'unsure', 'fairly sure', 'certain'];
+VIEWS.practice = async () => {
+  clearInterval(examTimer);
+  const [av, sets] = await Promise.all([api('/exam-sets/availability'), api('/exam-sets')]);
+  const pastList = h('div', { class: 'card', style: { marginTop: '16px' } }, h('h2', {}, 'Your sets'),
+    sets.length ? h('table', {}, h('tr', {}, ['Set', 'Status', 'Score', 'Time', ''].map(x => h('th', {}, x))), sets.map(s => h('tr', {},
+      h('td', {}, s.title, h('div', { class: 'muted', style: { fontSize: '11px' } }, fmtDate(s.created_at))),
+      h('td', {}, h('span', { class: 'tag ' + (s.status === 'finished' ? 'good' : 'warn') }, s.status === 'finished' ? 'finished' : 'in progress')),
+      h('td', {}, s.status === 'finished' ? `${s.score_correct}/${s.question_total} (${pct(s.score_correct / s.question_total)})` : '—'),
+      h('td', {}, s.status === 'finished' ? fmtClock(s.elapsed_sec || 0) + (s.timed ? ` of ${fmtClock(s.time_limit_sec)}` : ' untimed') : s.timed ? `${fmtClock(s.time_limit_sec)} limit` : 'untimed'),
+      h('td', { class: 'row', style: { justifyContent: 'flex-end' } },
+        h('button', { class: s.status === 'finished' ? '' : 'primary', onclick: async () => { try { const full = await api('/exam-sets/' + s.id); full.status === 'finished' ? examReview(full) : examRun(full); } catch (e) { fail(e); } } }, s.status === 'finished' ? 'Review' : 'Resume'),
+        s.status === 'finished' ? null : h('button', { class: 'ghost', onclick: async () => { if (!confirm('Discard this unfinished set? Nothing from it has been recorded.')) return; try { await api('/exam-sets/' + s.id, { method: 'DELETE' }); go('practice'); } catch (e) { fail(e); } } }, 'Discard')))))
+      : h('div', { class: 'empty' }, 'No sets yet.'));
+  if (av.empty) return page('Practice Exams', 'practice', 'Timed or untimed sets built from your verified original questions.',
+    h('div', { class: 'card', id: 'px-empty' }, h('h2', {}, 'No verified questions yet'), h('p', {}, av.help),
+      h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#questions' }, 'Open Question Lab'), h('a', { class: 'btn', href: '#settings' }, 'Check Claude login'))), pastList);
+  const sec = h('select', { id: 'px-section', 'aria-label': 'Section' }, h('option', { value: '' }, 'All sections'),
+    Object.keys(av.by_section).map(s => h('option', { value: s }, `${SECTION_NAMES[s] || s} (${av.by_section[s]})`)));
+  const picked = new Set();
+  const chipBox = h('div', { class: 'chips' });
+  const count = h('input', { id: 'px-count', type: 'number', min: 1, max: 100, value: Math.min(10, av.total), 'aria-label': 'Number of questions' });
+  const timed = h('select', { id: 'px-timed', 'aria-label': 'Timing' }, h('option', { value: '1' }, 'Timed (MCAT pace)'), h('option', { value: '0' }, 'Untimed'));
+  const info2 = h('p', { class: 'muted', id: 'px-info', style: { fontSize: '12.5px' } });
+  const pool = () => av.concepts.filter(c => (!sec.value || c.section === sec.value) && (!picked.size || picked.has(c.concept_id)));
+  const refresh = () => {
+    for (const id of [...picked]) if (!av.concepts.find(c => c.concept_id === id && (!sec.value || c.section === sec.value))) picked.delete(id);
+    chipBox.replaceChildren(...av.concepts.filter(c => !sec.value || c.section === sec.value).map(c => h('span', { class: 'chip' + (picked.has(c.concept_id) ? ' on' : ''), role: 'button', tabindex: 0,
+      onclick: () => { picked.has(c.concept_id) ? picked.delete(c.concept_id) : picked.add(c.concept_id); refresh(); } }, `${c.name} (${c.n})`)));
+    const have = pool().reduce((a, c) => a + c.n, 0), n = Math.min(Math.max(1, +count.value || 1), have);
+    const perQ = sec.value === 'CARS' ? av.pace.cars_sec_per_q : av.pace.science_sec_per_q;
+    info2.textContent = `${have} verified question${have === 1 ? '' : 's'} match.${+count.value > have ? ` Your set will have ${have}.` : ''} ${timed.value === '1' ? `Time limit about ${fmtClock(n * perQ)} (${sec.value === 'CARS' ? '90 min per 53' : '95 min per 59'} questions, scaled).` : 'No clock; time per question is still recorded.'}`;
+  };
+  sec.onchange = refresh; count.oninput = refresh; timed.onchange = refresh; refresh();
+  const start = h('button', { class: 'primary', id: 'px-start', onclick: async e => {
+    e.target.disabled = true;
+    try { examRun(await api('/exam-sets', { method: 'POST', body: { section: sec.value || undefined, concept_ids: [...picked], count: +count.value, timed: timed.value === '1' } })); }
+    catch (er) { fail(er); e.target.disabled = false; } } }, 'Start set');
+  return page('Practice Exams', 'practice', 'Timed or untimed sets from your verified original questions. Answers and explanations stay hidden until you finish.',
+    h('div', { class: 'card' }, h('h2', {}, 'Build a set'),
+      h('div', { class: 'form' }, h('div', {}, h('label', { for: 'px-section' }, 'Section'), sec), h('div', {}, h('label', { for: 'px-count' }, 'Questions'), count), h('div', {}, h('label', { for: 'px-timed' }, 'Timing'), timed)),
+      h('label', {}, 'Concepts (optional, none selected = all)'), chipBox, info2, h('div', { class: 'row', style: { marginTop: '8px' } }, start)), pastList);
+};
+
+function examRun(set) {
+  clearInterval(examTimer);
+  const items = set.items; let cur = Math.max(0, items.findIndex(i => i.choice == null));
+  const main = $('#main');
+  const elapsed = () => items.reduce((a, i) => a + i.seconds, 0);
+  const remaining = () => set.timed ? set.time_limit_sec - elapsed() : null;
+  const timerEl = h('span', { class: 'ex-timer', id: 'ex-timer', role: 'timer', 'aria-label': 'Time' });
+  const paintTimer = () => { const r = remaining(); timerEl.textContent = set.timed ? fmtClock(r) : fmtClock(elapsed()); timerEl.classList.toggle('low', set.timed && r <= Math.min(300, set.time_limit_sec * 0.1)); };
+  const save = (i, patch = {}) => api(`/exam-sets/${set.id}/items/${i.idx}`, { method: 'PUT', body: { ...patch, seconds: i.seconds } }).catch(fail);
+  const body = h('div', {});
+  const body2 = body;
+  let last = Date.now(), done = false;
+  const tick = () => {
+    if (done) return;
+    if (!document.body.contains(timerEl)) { clearInterval(examTimer); save(items[cur]); return; } // navigated away: keep what was spent
+    const d = Math.floor((Date.now() - last) / 1000); if (d < 1) return; last += d * 1000;
+    items[cur].seconds += d; paintTimer();
+    if (items[cur].seconds % 15 < d) save(items[cur]);
+    if (set.timed && remaining() <= 0) { toast('Time is up. Scoring your set.'); finish(true); }
+  };
+  examTimer = setInterval(tick, 500);
+  async function finish(auto) {
+    if (done) return; done = true; clearInterval(examTimer);
+    try { await save(items[cur]); examReview(await api(`/exam-sets/${set.id}/finish`, { method: 'POST', body: { elapsed_sec: elapsed() } }), { justFinished: true }); }
+    catch (e) { done = false; examTimer = setInterval(tick, 500); fail(e); }
+  }
+  function confirmFinish() {
+    const un = items.filter(i => i.choice == null).length, fl = items.filter(i => i.flagged).length, nc = items.filter(i => i.choice != null && !i.confidence).length;
+    modal('Finish this set?', h('p', {}, `${items.length - un} of ${items.length} answered.`), un ? h('p', { class: 'warn' }, `${un} unanswered will count as wrong (they are not logged as attempts).`) : null,
+      fl ? h('p', {}, `${fl} flagged for review.`) : null, nc ? h('p', { class: 'warn' }, `${nc} answered without a confidence rating, so they will not feed calibration.`) : null,
+      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'ex-confirm', onclick: () => { $('#modal').hidden = true; finish(false); } }, 'Finish and score')));
+  }
+  function passagePane(it) {
+    const el = h('div', { class: 'ex-passage', id: 'ex-passage', 'aria-label': 'Passage. Select text to highlight it; click a highlight to remove it.' });
+    const paint = () => {
+      const text = it.passage, rs = it.highlights, out = []; let p = 0;
+      for (const [a, b] of rs) { if (a > p) out.push(text.slice(p, a)); out.push(h('mark', { onclick: ev => { ev.stopPropagation(); it.highlights = it.highlights.filter(r => r[0] !== a); save(it, { highlights: it.highlights }); paint(); } }, text.slice(a, b))); p = b; }
+      out.push(text.slice(p)); el.replaceChildren(...out);
+    };
+    el.addEventListener('mouseup', () => {
+      const sel = getSelection(); if (!sel.rangeCount || sel.isCollapsed) return;
+      const r = sel.getRangeAt(0); if (!el.contains(r.startContainer) || !el.contains(r.endContainer)) return;
+      const pre = document.createRange(); pre.selectNodeContents(el); pre.setEnd(r.startContainer, r.startOffset);
+      const a = pre.toString().length, b = a + r.toString().length; sel.removeAllRanges();
+      const all = [...it.highlights, [a, b]].sort((x, y) => x[0] - y[0]), merged = [];
+      for (const x of all) { const l = merged.at(-1); if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else merged.push([...x]); }
+      it.highlights = merged; save(it, { highlights: merged }); paint();
+    });
+    paint(); return el;
+  }
+  function draw() {
+    const it = items[cur];
+    const choices = Object.entries(it.choices).map(([k, t]) => {
+      const struck = it.struck.includes(k);
+      return h('div', { class: 'ex-choice' + (it.choice === k ? ' sel' : '') + (struck ? ' struck' : ''), 'data-k': k },
+        h('button', { class: 'ex-pick', 'aria-pressed': it.choice === k ? 'true' : 'false', onclick: () => { it.choice = it.choice === k ? null : k; if (it.choice) it.struck = it.struck.filter(x => x !== k); save(it, { choice: it.choice, struck: it.struck }); draw(); } }, `${k}. ${t}`),
+        h('button', { class: 'ex-strike', title: struck ? 'Restore this choice' : 'Cross out this choice', 'aria-label': `${struck ? 'Restore' : 'Cross out'} choice ${k}`, onclick: () => {
+          it.struck = struck ? it.struck.filter(x => x !== k) : [...it.struck, k]; if (!struck && it.choice === k) it.choice = null; save(it, { struck: it.struck, choice: it.choice }); draw(); } }, struck ? '↺' : '✕'));
+    });
+    const nav = h('div', { class: 'ex-nav', role: 'group', 'aria-label': 'Question navigator' }, items.map((x, i) => h('button', { class: 'ex-n' + (i === cur ? ' cur' : '') + (x.choice != null ? ' ans' : '') + (x.flagged ? ' flag' : ''),
+      'aria-label': `Question ${i + 1}${x.choice != null ? ', answered' : ', unanswered'}${x.flagged ? ', flagged' : ''}`, onclick: () => { save(items[cur]); cur = i; draw(); } }, i + 1)));
+    const qpane = h('div', { class: 'ex-q' },
+      h('div', { class: 'row between' }, h('b', {}, `Question ${cur + 1} of ${items.length}`),
+        h('button', { class: 'ex-flag' + (it.flagged ? ' on' : ''), 'aria-pressed': it.flagged ? 'true' : 'false', onclick: () => { it.flagged = !it.flagged; save(it, { flagged: it.flagged }); draw(); } }, it.flagged ? '⚑ Flagged' : '⚐ Flag for review')),
+      h('p', { class: 'ex-stem' }, it.stem), choices,
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 'muted' }, 'Confidence'),
+        [1, 2, 3, 4].map(n => h('button', { class: 'ex-conf' + (it.confidence === n ? ' on' : ''), 'aria-pressed': it.confidence === n ? 'true' : 'false', title: CONF_LABELS[n], onclick: () => { it.confidence = it.confidence === n ? null : n; save(it, { confidence: it.confidence }); draw(); } }, `${n} ${CONF_LABELS[n]}`))),
+      h('div', { class: 'row between', style: { marginTop: '14px' } },
+        h('button', { disabled: cur === 0, onclick: () => { save(items[cur]); cur--; draw(); } }, '← Previous'),
+        cur < items.length - 1 ? h('button', { class: 'primary', onclick: () => { save(items[cur]); cur++; draw(); } }, 'Next →') : h('button', { class: 'primary', onclick: confirmFinish }, 'Review and finish')));
+    body.replaceChildren(h('div', { class: 'ex-split' + (it.passage ? '' : ' nopass') },
+      it.passage ? h('div', { class: 'card ex-left' }, h('div', { class: 'muted', style: { fontSize: '12px', marginBottom: '6px' } }, 'Passage · select text to highlight, click a highlight to remove it'), passagePane(it)) : null,
+      h('div', { class: 'card ex-right' }, qpane)), h('div', { class: 'card', style: { marginTop: '12px' } }, nav));
+    paintTimer();
+  }
+  main.replaceChildren(h('div', { class: 'ex-bar' }, h('div', {}, h('b', {}, set.title), h('div', { class: 'muted', style: { fontSize: '12px' } }, set.timed ? 'Timed set. The clock counts only while this screen is open.' : 'Untimed set')),
+    h('div', { class: 'row' }, timerEl, h('button', { id: 'ex-finish', onclick: confirmFinish }, 'Finish'))), body);
+  draw();
+}
+
+function examReview(set, { justFinished = false } = {}) {
+  clearInterval(examTimer);
+  const s = set.summary, main = $('#main');
+  const missesLogged = set.items.filter(i => i.missed_id).length;
+  const card = (it) => {
+    const st = it.choice == null ? ['warn', 'unanswered'] : it.correct ? ['good', 'correct'] : ['bad', 'wrong'];
+    const det = h('details', { open: !it.correct },
+      h('summary', {}, h('span', { class: 'tag ' + st[0] }, st[1]), ' ', `Q${it.idx + 1} · ${it.concept_name}`, ' ', h('span', { class: 'muted' }, `${it.seconds}s${it.confidence ? ` · confidence ${it.confidence} (${CONF_LABELS[it.confidence]})` : ''}${it.flagged ? ' · flagged' : ''}`)),
+      it.passage ? h('p', { class: 'note-body' }, it.passage) : null, h('p', { style: { fontWeight: 560 } }, it.stem),
+      Object.entries(it.choices).map(([k, t]) => h('div', { class: 'choice' + (k === it.correct_answer ? ' correct' : k === it.choice ? ' wrong' : ''), style: { cursor: 'default' } }, `${k}. ${t}`, k === it.choice ? '  (your answer)' : '', k === it.correct_answer ? '  (key)' : '')),
+      h('p', {}, h('b', {}, 'Why: '), it.explanation), Object.entries(it.distractor_notes).map(([k, n]) => h('div', { class: 'why' }, `${k}: ${n}`)),
+      h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { onclick: () => openTutor(it.correct ? `Teach me what makes ${it.concept_name} questions like this tricky.` : 'Why was I wrong on this question?',
+        { screen: 'practice', concept_name: it.concept_name, mode: 'exam', attempted: it.choice != null, confidence: it.confidence ?? undefined,
+          question: `${it.passage ? 'Passage: ' + it.passage + '\n' : ''}Question: ${it.stem}\n${Object.entries(it.choices).map(([k, t]) => `${k}. ${t}`).join('\n')}\nStudent answered: ${it.choice || 'nothing'}. Key: ${it.correct_answer}.` }) }, it.correct ? 'Teach me this' : 'Why was I wrong?'),
+        it.missed_id ? h('a', { href: '#missed' }, 'In Missed Questions') : null));
+    return h('div', { class: 'card', style: { marginBottom: '10px' } }, det);
+  };
+  main.replaceChildren(page('Set results', null, set.title,
+    h('div', { class: 'grid' },
+      h('div', { class: 'card c4' }, h('div', { class: 'stat', id: 'rv-score' }, `${s.correct}/${s.total}`), h('div', { class: 'muted' }, `${pct(s.score)} correct${s.unanswered ? ` · ${s.unanswered} unanswered counted wrong` : ''}`)),
+      h('div', { class: 'card c4' }, h('div', { class: 'stat' }, fmtClock(set.elapsed_sec || s.total_seconds)), h('div', { class: 'muted' }, set.timed ? `of ${fmtClock(set.time_limit_sec)} allowed` : 'untimed', s.avg_seconds ? ` · ${s.avg_seconds}s per answered question (pace ${Math.round(s.expected_seconds / s.total)}s)` : '')),
+      h('div', { class: 'card c4' }, h('div', { class: 'stat' }, s.flagged), h('div', { class: 'muted' }, 'flagged for review'),
+        missesLogged ? h('div', { style: { marginTop: '6px' } }, h('a', { href: '#missed' }, `${missesLogged} question${missesLogged > 1 ? 's' : ''} sent to Missed Questions`)) : h('div', { class: 'muted' }, 'Nothing sent to Missed Questions'))),
+    h('div', { class: 'row', style: { margin: '12px 0' } }, h('button', { class: 'primary', onclick: () => go('practice') }, 'Back to practice exams'),
+      s.flagged ? h('span', { class: 'muted' }, 'Flagged questions are marked below.') : null),
+    set.items.map(card)));
+  if (justFinished) toast('Set scored. Misses were sent to Missed Questions.');
+}
+
+// ---------- Weekly / monthly report ----------
+let reportPeriod = 'week';
+const dTag = (d, { unit = 'pts', scale = 100, goodUp = true } = {}) => d == null ? h('span', { class: 'muted' }, 'no comparison')
+  : h('span', { class: Math.abs(d * scale) < 0.5 ? 'muted' : (d > 0) === goodUp ? 'good' : 'bad' }, `${d > 0 ? '+' : ''}${(d * scale).toFixed(unit === 'pts' ? 1 : 0)} ${unit}`);
+const nTag = (n, p, unit) => h('span', { class: 'muted' }, `${p} ${unit} before`);
+VIEWS.reports = async () => {
+  const r = await api('/report?period=' + reportPeriod);
+  const q = r.questions, rng = (a, b) => `${fmtDate(a)} – ${fmtDate(b)}`;
+  const note = t => t ? h('p', { class: 'muted', style: { fontSize: '12.5px' } }, t) : null;
+  const toggle = h('div', { class: 'chips' }, [['week', 'Last 7 days'], ['month', 'Last 30 days']].map(([k, l]) => h('span', { class: 'chip' + (reportPeriod === k ? ' on' : ''), role: 'button', tabindex: 0, 'data-p': k, onclick: () => { reportPeriod = k; go('reports'); } }, l)));
+  const stat = (big, label, sub) => h('div', { class: 'card c3' }, h('div', { class: 'stat' }, big), h('div', { class: 'muted' }, label), sub ? h('div', { style: { fontSize: '12.5px', marginTop: '4px' } }, sub) : null);
+  const weeks = q.weekly.filter(w => w.n > 0);
+  const concList = (title, rows, empty) => h('div', { class: 'card c4' }, h('h2', {}, title), rows.length ? rows.map(c => h('div', { style: { margin: '8px 0' } },
+    h('div', { class: 'row between' }, h('span', {}, c.name), dTag(c.delta)),
+    h('div', { class: 'muted', style: { fontSize: '12px' } }, `${c.recent.k}/${c.recent.n} now vs ${c.earlier.k}/${c.earlier.n} before${c.recall != null ? ` · recall est. ${pct(c.recall)}` : ''}${c.stuck_low ? ' · flat and below 60%' : ''}${c.due_now ? ' · review due' : ''}`))) : h('div', { class: 'empty' }, empty));
+  return page('Report', 'reports', `${r.period === 'week' ? 'Weekly' : 'Monthly'} report: ${rng(r.start, r.end)}, compared with ${rng(r.prev_start, r.prev_end)}. Computed from your stored records only.`,
+    h('div', { style: { marginBottom: '14px' } }, toggle),
+    r.summary_note ? h('div', { class: 'card', id: 'rep-nodata', style: { marginBottom: '14px' } }, h('b', {}, 'Not enough data yet. '), r.summary_note) : null,
+    h('div', { class: 'grid' },
+      stat(q.n ? pct(q.accuracy) : '—', `accuracy · ${q.n} question${q.n === 1 ? '' : 's'}`, q.n ? [dTag(q.delta), ' ', nTag(q.n, q.prev.n, 'questions')] : null),
+      stat(r.time.any ? `${r.time.focus_minutes} min` : '—', 'focus time', r.time.any ? dTag(r.time.focus_minutes - r.time.prev_focus_minutes, { unit: 'min', scale: 1 }) : null),
+      stat(r.plan.pct != null ? pct(r.plan.pct) : '—', `plan complete · ${r.plan.done}/${r.plan.total}`, r.plan.prev.total ? [dTag(r.plan.pct != null && r.plan.prev.pct != null ? r.plan.pct - r.plan.prev.pct : null)] : null),
+      stat(r.anki.retention != null ? pct(r.anki.retention) : '—', `Anki retention · ${r.anki.n} reviews`, r.anki.retention != null ? dTag(r.anki.delta) : null)),
+    h('div', { class: 'grid', style: { marginTop: '16px' } },
+      h('div', { class: 'card c7' }, h('h2', {}, 'Questions by section'), note(q.note),
+        q.by_section.length ? h('table', {}, h('tr', {}, ['Section', 'Done', 'Accuracy', 'vs before', 'Avg time'].map(x => h('th', {}, x))),
+          q.by_section.map(s => h('tr', {}, h('td', {}, SECTION_NAMES[s.section] || s.section), h('td', {}, `${s.k}/${s.n}`), h('td', {}, pct(s.accuracy)), h('td', {}, dTag(s.delta)), h('td', {}, s.avg_seconds ? `${Math.round(s.avg_seconds)} s` : '—')))) : h('div', { class: 'empty' }, 'No questions logged in this period.'),
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, `A change is only shown when both periods have at least ${r.min_samples.section} questions in that section.`)),
+      h('div', { class: 'card c5' }, h('h2', {}, 'By week (last 8)'),
+        weeks.length >= 2 ? lineChart(weeks.map(w => ({ x: fmtDate(w.start), y: w.accuracy * 100 })), { min: 0, max: 100, label: v => v }) : null,
+        weeks.length ? h('table', {}, h('tr', {}, h('th', {}, 'Week of'), h('th', {}, 'Done'), h('th', {}, 'Accuracy'), h('th', {}, 'By section')),
+          weeks.slice().reverse().map(w => h('tr', {}, h('td', {}, fmtDate(w.start)), h('td', {}, w.n), h('td', {}, pct(w.accuracy)), h('td', { class: 'muted', style: { fontSize: '11.5px' } }, Object.entries(w.by_section).map(([s, x]) => `${s} ${x.k}/${x.n}`).join(' · '))))) : h('div', { class: 'empty' }, 'No weekly data yet.')),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Time studied'), r.time.any ? h('table', {}, [['Focus blocks', r.time.focus_minutes, r.time.prev_focus_minutes], ['On questions', r.time.question_minutes, r.time.prev_question_minutes], ['Anki reviews', r.time.anki_minutes, r.time.prev_anki_minutes]]
+        .map(([l, a, b]) => h('tr', {}, h('td', {}, l), h('td', {}, `${a} min`), h('td', { class: 'muted' }, `${b} before`)))) : h('div', { class: 'empty' }, 'No finished focus blocks, timed questions or Anki reviews in this period.'), note(r.time.note)),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Plan'), r.plan.total >= 1 ? h('div', {}, h('div', { class: 'bar' }, h('i', { style: { width: `${(r.plan.pct || 0) * 100}%` } })), h('p', {}, `${r.plan.done} of ${r.plan.total} scheduled tasks checked off`, r.plan.prev.total ? ` (before: ${r.plan.prev.done}/${r.plan.prev.total})` : '')) : h('div', { class: 'empty' }, 'No plan tasks in this period.'), note(r.plan.note)),
+      h('div', { class: 'card c4' }, h('h2', {}, 'Anki retention'), r.anki.retention != null ? h('p', {}, h('b', {}, pct(r.anki.retention, 1)), ` of ${r.anki.n} review answers passed`, r.anki.prev.retention != null ? ` (before: ${pct(r.anki.prev.retention, 1)})` : '') : h('div', { class: 'empty' }, 'No retention figure yet.'),
+        r.anki.weekly.filter(w => w.n).length >= 2 ? lineChart(r.anki.weekly.filter(w => w.n).map(w => ({ x: fmtDate(w.start), y: w.retention * 100 })), { min: 50, max: 100 }) : null, note(r.anki.note)),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Error types'), r.errors.categories.length ? h('table', {}, h('tr', {}, ['Type', 'Now', 'Before', 'Shift'].map(x => h('th', {}, x))),
+        r.errors.categories.slice(0, 10).map(c => h('tr', {}, h('td', {}, c.category.replace(/_/g, ' ')), h('td', {}, c.n), h('td', { class: 'muted' }, c.prev_n), h('td', { class: c.delta > 0 ? 'bad' : c.delta < 0 ? 'good' : 'muted' }, `${c.delta > 0 ? '+' : ''}${c.delta}`)))) : h('div', { class: 'empty' }, 'No classified misses yet.'), note(r.errors.note)),
+      h('div', { class: 'card c6' }, h('h2', {}, 'Full-length scores'), r.full_lengths.in_period.length ? h('table', {}, h('tr', {}, ['Date', 'Exam', 'Total', 'CP', 'CARS', 'BB', 'PS'].map(x => h('th', {}, x))),
+        r.full_lengths.in_period.map(e => h('tr', {}, h('td', {}, fmtDate(e.taken_on)), h('td', {}, `${e.provider}${e.name ? ' ' + e.name : ''}`), h('td', {}, e.total ?? '—'), ...['cp', 'cars', 'bb', 'ps'].map(k => h('td', {}, e[k] ?? '—'))))) : h('div', { class: 'empty' }, 'No full-length in this period.'),
+        r.full_lengths.latest_delta ? h('p', {}, 'Change vs previous full-length: ', h('b', { class: r.full_lengths.latest_delta.total >= 0 ? 'good' : 'bad' }, `${r.full_lengths.latest_delta.total > 0 ? '+' : ''}${r.full_lengths.latest_delta.total}`), ` (${r.full_lengths.latest_delta.from_total} on ${fmtDate(r.full_lengths.latest_delta.from)})`) : null, note(r.full_lengths.note))),
+    h('h2', { style: { marginTop: '20px' } }, 'Concepts: improving, stagnating, declining'), note(r.concepts.note),
+    h('div', { class: 'grid' }, concList('Improving', r.concepts.improving, 'None classified yet.'), concList('Stagnating', r.concepts.stagnating, 'None classified yet.'), concList('Declining', r.concepts.declining, 'None classified yet.')),
+    h('p', { class: 'muted', style: { fontSize: '12px' } }, r.concepts.method, r.concepts.insufficient ? ` ${r.concepts.insufficient} concept${r.concepts.insufficient > 1 ? 's' : ''} practiced this period had too few attempts to classify.` : ''));
+};
 
 // ---------- Videos (not built) ----------
 VIEWS.videos = async () => page('Video Library', null, null, h('div', { class: 'card' }, h('h2', {}, 'Not built yet'),

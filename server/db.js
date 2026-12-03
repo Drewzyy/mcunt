@@ -335,6 +335,25 @@ export const MIGRATIONS = [
   CREATE INDEX idx_gcal_event_date ON gcal_event(date);
   CREATE TABLE gcal_lock (day TEXT PRIMARY KEY, device TEXT NOT NULL, at TEXT NOT NULL);
   `,
+  // 8: practice exam sets (v0.11.0). Built only from verified generated questions. Items hold the student's in-progress state
+  // (choice, confidence, flag, struck choices, passage highlights as [start,end) character offsets, seconds); highlights live only here.
+  // attempt_id / missed_id link to the attempts written through recordAttempt at finish. Not part of multi-device sync (a set belongs to the device it was taken on;
+  // the attempts it produces sync normally).
+  `
+  CREATE TABLE exam_set (
+    id INTEGER PRIMARY KEY, title TEXT NOT NULL, section TEXT, concept_ids TEXT NOT NULL DEFAULT '[]',
+    timed INTEGER NOT NULL DEFAULT 1, time_limit_sec INTEGER, question_total INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'in_progress', created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    finished_at TEXT, score_correct INTEGER, elapsed_sec INTEGER
+  );
+  CREATE TABLE exam_set_item (
+    id INTEGER PRIMARY KEY, set_id INTEGER NOT NULL REFERENCES exam_set(id) ON DELETE CASCADE, idx INTEGER NOT NULL,
+    generated_id INTEGER NOT NULL REFERENCES generated_question(id), concept_id TEXT NOT NULL, section TEXT,
+    choice TEXT, confidence INTEGER CHECK (confidence BETWEEN 1 AND 4), flagged INTEGER NOT NULL DEFAULT 0,
+    struck TEXT NOT NULL DEFAULT '[]', highlights TEXT NOT NULL DEFAULT '[]', seconds INTEGER NOT NULL DEFAULT 0,
+    answered_at TEXT, attempt_id INTEGER, missed_id INTEGER, UNIQUE (set_id, idx)
+  );
+  `,
 ];
 
 export function openDb(file) {
@@ -365,6 +384,11 @@ export function migrate(db) {
 }
 
 export function tx(db, fn) {
+  if (db.isTransaction) { // nested: a savepoint, so a caller that already holds a transaction (e.g. finishing a practice set) can reuse tx-using services
+    db.exec('SAVEPOINT nested');
+    try { const r = fn(); db.exec('RELEASE nested'); return r; }
+    catch (e) { db.exec('ROLLBACK TO nested; RELEASE nested'); throw e; }
+  }
   db.exec('BEGIN IMMEDIATE');
   try { const r = fn(); db.exec('COMMIT'); return r; }
   catch (e) { db.exec('ROLLBACK'); throw e; }

@@ -27,10 +27,45 @@ Use Socratic mode when asked: ask one question at a time and wait.
 Cite vault notes you rely on as [[Note Title]]. Never claim AAMC or a provider wrote anything you generated.
 Do not reproduce copyrighted question-bank text. Be direct, no filler.`;
 
-export function buildContext(db, vaultDir, question, ctx = {}) {
-  const hits = searchVault(db, [question, ctx.concept_name, ctx.topic].filter(Boolean).join(' '), 4);
+// ---- Teaching behavior (vault/Research "Learning Science" rules 1, 4, 5, 10) ----
+// "teach me" / "why was I wrong" requests run a Socratic ladder instead of an explanation dump: the student attempts first, at most
+// 2 hints, and the last turn always gives the answer + the reason + exactly one retrieval question. The stage is computed here from the
+// conversation (never trusted from the client) and handed to the model as a short, constant protocol.
+export const TEACH_RE = /\b(teach me|why (was|am|were) i wrong|why did i (get|miss|choose|pick|answer)|where did i go wrong|help me understand why i)\b/i;
+const GIVE_UP_RE = /\b(just tell me|show me the answer|tell me the answer|i give up|give me the answer|reveal the answer|skip the hints?)\b/i;
+export const MAX_HINTS = 2;
+export function teachingPlan(question, history = [], ctx = {}) {
+  const q = String(question || '');
+  const starts = TEACH_RE.test(q);
+  let ladder = [];
+  if (!starts) {
+    const h = history.filter(m => m && typeof m.content === 'string');
+    let at = -1; h.forEach((m, i) => { if (m.role !== 'assistant' && TEACH_RE.test(m.content)) at = i; });
+    if (at < 0) return null; // not a teaching conversation
+    ladder = h.slice(at);
+  }
+  const tutorTurns = ladder.filter(m => m.role === 'assistant').length;
+  const giveUp = GIVE_UP_RE.test(q);
+  // the ladder ends once the final turn has been given (after the last hint, or after "just tell me"); later messages are ordinary conversation
+  if (!starts && !giveUp && (tutorTurns > MAX_HINTS + 1 || ladder.some(m => m.role !== 'assistant' && GIVE_UP_RE.test(m.content)))) return null;
+  const stage = giveUp || tutorTurns > MAX_HINTS ? 'final' : tutorTurns === 0 ? 'ask' : tutorTurns === 1 ? 'hint1' : 'hint2';
+  const needConfidence = stage === 'ask' && ['practice', 'exam'].includes(ctx.mode) && ctx.confidence == null;
+  return { stage, tutorTurns, hintsGiven: Math.min(tutorTurns, MAX_HINTS), needConfidence };
+}
+const STAGE_TEXT = {
+  ask: 'STAGE ask: Do NOT explain and do NOT reveal or hint at the answer. Ask the student to attempt it first, in their own words (one question, 3 sentences at most). If their message already contains their reasoning, do not ask for it again: name what they should re-check, without the answer, and ask them to try again.',
+  hint1: 'STAGE hint 1 of 2: Judge their attempt. If it is fully correct, give the FINAL turn instead. Otherwise give ONE small nudge toward the principle (not the answer) and ask them to try again. 3 sentences at most.',
+  hint2: 'STAGE hint 2 of 2 (the last hint): Judge their attempt. If it is fully correct, give the FINAL turn instead. Otherwise give ONE more specific hint, still not the answer, and ask for one last try. 3 sentences at most.',
+  final: 'STAGE final (no more hints, whatever they said): (1) state the answer, (2) give the reason in 2-4 sentences, including why the tempting wrong choice fails and what the student got right, (3) end with exactly ONE retrieval question for the student to answer later, without its answer. Ask nothing else.',
+};
+export function teachingPrompt(plan) {
+  return `TEACHING PROTOCOL (Socratic). ${STAGE_TEXT[plan.stage]}${plan.needConfidence ? ' Also ask how confident they are, 1 (guess) to 4 (certain), before anything is revealed.' : ''} Follow only this stage this turn.`;
+}
+
+export function buildContext(db, vaultDir, question, ctx = {}, { maxNotes = 4, noteChars = 3500 } = {}) {
+  const hits = searchVault(db, [question, ctx.concept_name, ctx.topic].filter(Boolean).join(' '), maxNotes);
   const notes = hits.map(h => {
-    let body = ''; try { body = readNote(vaultDir, h.path).replace(/^---[\s\S]*?---/, '').slice(0, 3500); } catch {}
+    let body = ''; try { body = readNote(vaultDir, h.path).replace(/^---[\s\S]*?---/, '').slice(0, noteChars); } catch {}
     return { ...h, body };
   });
   const p = getProfile(db);
@@ -57,13 +92,16 @@ const offlineReason = e => e.code === 'not_installed'
 
 /** Streams text chunks via onText. Returns {text, model, usage, firstTokenMs}. Runs through the local Claude Code CLI (no API key). */
 export async function askTutor({ db, vaultDir, question, ctx = {}, history = [], onText, runClaude = defaultRunClaude, signal }) {
-  const tier = routeModel(question, ctx), model = MODELS[tier];
-  const { contextText, citations } = buildContext(db, vaultDir, question, ctx);
+  const plan = teachingPlan(question, history, ctx);
+  // Teaching turns stay small: at most one short note, and never the 'deep' tier unless the student asked for depth.
+  const routed = routeModel(question, ctx), tier = plan && routed === 'deep' && ctx.depth !== 'deep' ? 'standard' : routed, model = MODELS[tier];
+  const { contextText, citations } = buildContext(db, vaultDir, question, ctx, plan && plan.stage !== 'final' ? { maxNotes: 1, noteChars: 1500 } : plan ? { maxNotes: 2, noteChars: 2000 } : {});
+  const system = plan ? `${SYSTEM}\n\n${teachingPrompt(plan)}` : SYSTEM;
   const conversation = ctx.conversation || 'default';
   const past = history.slice(-10).map(m => `<${m.role === 'assistant' ? 'tutor' : 'student'}>${String(m.content).slice(0, 6000)}</${m.role === 'assistant' ? 'tutor' : 'student'}>`).join('\n');
   const prompt = `${contextText}\n\n${past ? `<conversation_so_far>\n${past}\n</conversation_so_far>\n\n` : ''}<question>${question}</question>`;
   let r;
-  try { r = await runClaude({ model, system: SYSTEM, prompt, onText, signal }); }
+  try { r = await runClaude({ model, system, prompt, onText, signal }); }
   catch (e) {
     if (!OFFLINE_CODES.has(e.code)) throw e;
     const text = citations.length
@@ -75,10 +113,10 @@ export async function askTutor({ db, vaultDir, question, ctx = {}, history = [],
   const { text, usage = {}, firstTokenMs = null } = r, usedModel = r.model || model;
   tx(db, () => {
     const ins = db.prepare('INSERT INTO tutor_message(conversation,role,content,model,context,citations,input_tokens,output_tokens,latency_first_ms) VALUES (?,?,?,?,?,?,?,?,?)');
-    ins.run(conversation, 'user', question, null, JSON.stringify(ctx), null, null, null, null);
+    ins.run(conversation, 'user', question, null, JSON.stringify(plan ? { ...ctx, teaching_stage: plan.stage } : ctx), null, null, null, null);
     ins.run(conversation, 'assistant', text, usedModel, null, JSON.stringify(citations), usage.input_tokens ?? null, usage.output_tokens ?? null, firstTokenMs);
   });
-  return { text, model: usedModel, tier, citations, usage, firstTokenMs };
+  return { text, model: usedModel, tier, citations, usage, firstTokenMs, teaching: plan ? { stage: plan.stage, hints_given: plan.hintsGiven } : null };
 }
 
 /** Non-streaming JSON call used by the question generator/verifier and card suggestion. */

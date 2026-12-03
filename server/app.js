@@ -30,6 +30,8 @@ import { spawn } from 'node:child_process';
 import { getArsenal, getStrategies, saveStratNote } from './engine/arsenal.js';
 import { writeArsenalNotes } from './engine/arsenalVault.js';
 import { bulkAttempts } from './engine/bulkAttempts.js';
+import * as PX from './engine/practiceExam.js';
+import { buildReport } from './engine/reports.js';
 import { startSyncLoop, syncStatus, importSyncFiles, writeSyncFile } from './engine/sync.js';
 
 export const IS_SEA = (() => { try { return sea.isSea(); } catch { return false; } })();
@@ -214,6 +216,15 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     const rec = S.recordAttempt(db, { source: 'generated', external_id: String(params.id), concept_id: g.concept_id, correct, confidence: body.confidence, seconds: body.seconds, my_answer: body.choice, correct_answer: key.answer });
     return { correct, ...key, distractor_notes: JSON.parse(key.distractor_notes || '{}'), ...rec };
   });
+  // Practice exam sets (verified generated questions only). The key stays server-side until a set is finished.
+  on('GET', '/api/exam-sets/availability', () => PX.availability(db));
+  on('GET', '/api/exam-sets', () => PX.listSets(db));
+  on('POST', '/api/exam-sets', ({ body }) => PX.buildSet(db, body || {}));
+  on('GET', '/api/exam-sets/:id', ({ params }) => PX.getSet(db, +params.id) || err(404, 'set not found'));
+  on('PUT', '/api/exam-sets/:id/items/:idx', ({ params, body }) => PX.saveItem(db, +params.id, +params.idx, body || {}));
+  on('POST', '/api/exam-sets/:id/finish', ({ params, body }) => PX.finishSet(db, +params.id, body || {}));
+  on('DELETE', '/api/exam-sets/:id', ({ params }) => PX.abandonSet(db, +params.id));
+  on('GET', '/api/report', ({ query }) => buildReport(db, { period: query.get('period') || 'week', end: query.get('end') || undefined }));
   on('POST', '/api/backup', () => ({ file: path.basename(backup(db, path.join(dataDir, 'backups'), 'manual')) }));
   on('GET', '/api/export', () => {
     const out = {};
@@ -274,7 +285,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     try {
       const r = await askTutor({ db, vaultDir, question: body.question, ctx: body.context || {}, history: body.history || [], runClaude: ai.run, signal: ac.signal,
         onText: t => send('text', t) });
-      send('done', { model: r.model, tier: r.tier, citations: r.citations, firstTokenMs: r.firstTokenMs, offline: !!r.offline });
+      send('done', { model: r.model, tier: r.tier, citations: r.citations, firstTokenMs: r.firstTokenMs, offline: !!r.offline, teaching: r.teaching || null });
     } catch (e) { send('error', { error: e.message }); }
     res.end();
   }
@@ -290,7 +301,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
     }
     if (p === '/index.html') data = data.toString().replace('__ASCEND_TOKEN__', token);
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream',
-      'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src https://www.youtube-nocookie.com",
+      'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'" + (process.env.ASCEND_SHELL === 'tauri' ? ' ipc: http://ipc.localhost' : '') + "; frame-src https://www.youtube-nocookie.com",
       'x-content-type-options': 'nosniff' });
     res.end(data);
   }

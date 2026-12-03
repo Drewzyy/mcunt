@@ -274,6 +274,105 @@ try {
     await page.screenshot({ path: `${shots}/11-anki-diagnostic.png`, fullPage: true });
   });
 
+  await step('practice exams: empty state explains how to generate verified questions and shows no fake ones', async () => {
+    await page.goto(`${base}/#practice`); await page.waitForSelector('#px-empty');
+    const t = await page.locator('#px-empty').innerText();
+    assert.match(t, /No verified questions yet/); assert.match(t, /Claude/);
+    assert.equal(await page.locator('#px-start').count(), 0);
+    await page.screenshot({ path: `${shots}/12-practice-empty.png` });
+  });
+
+  await step('practice exams: timed set with passage, strike-through, flag, confidence, highlight, navigator; finish scores and sends the miss to Missed Questions', async () => {
+    // fixture rows stand in for what the generator stores after blind verification (the stubbed Claude cannot generate)
+    const mk = (concept, passage, stem, answer) => {
+      const id = Number(app.db.prepare('INSERT INTO generated_question(concept_id,mode,difficulty,passage,stem,choices,status) VALUES (?,?,?,?,?,?,?)')
+        .run(concept, passage ? 'passage' : 'discrete', 3, passage, stem, JSON.stringify({ A: 'alpha', B: 'beta', C: 'gamma', D: 'delta' }), 'verified').lastInsertRowid);
+      app.db.prepare('INSERT INTO generated_answer_key(question_id,answer,explanation,distractor_notes) VALUES (?,?,?,?)').run(id, answer, 'Key reasoning for ' + stem, JSON.stringify({ B: 'tempting lure' }));
+    };
+    mk('enzyme-inhibition', 'An enzyme is studied in the presence of an inhibitor. Rates were measured at several substrate levels.', 'E2E stem one', 'A');
+    mk('enzyme-inhibition', null, 'E2E stem two', 'B');
+    mk('operant-conditioning', null, 'E2E stem three', 'C');
+    await page.goto(`${base}/#questions`); await page.goto(`${base}/#practice`);
+    await page.waitForSelector('#px-start');
+    await page.fill('#px-count', '3');
+    assert.match(await page.locator('#px-info').innerText(), /3 verified questions match[\s\S]*Time limit about 4:50/);
+    await page.click('#px-start');
+    await page.waitForSelector('#ex-timer');
+    assert.match(await page.locator('#ex-timer').innerText(), /^4:[45]\d$/);
+    // visit each question; answer by stem so the order (shuffled) does not matter
+    const stem = async () => (await page.locator('.ex-stem').innerText()).trim();
+    const answerFor = { 'E2E stem one': 'A', 'E2E stem two': 'C', 'E2E stem three': 'C' }; // two is a deliberate miss (key B)
+    let sawPassage = false, highlighted = false, struckOnce = false;
+    for (let n = 0; n < 3; n++) {
+      const s = await stem();
+      if (await page.locator('#ex-passage').count()) {
+        sawPassage = true;
+        if (!highlighted) {
+          await page.evaluate(() => { const el = document.querySelector('#ex-passage'), t = el.firstChild, r = document.createRange(); r.setStart(t, 3); r.setEnd(t, 13);
+            const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); });
+          await page.waitForSelector('#ex-passage mark'); highlighted = true;
+        }
+      }
+      if (!struckOnce) { await page.click('.ex-choice[data-k=D] .ex-strike'); await page.waitForSelector('.ex-choice.struck[data-k=D]'); struckOnce = true; }
+      await page.click(`.ex-choice[data-k=${answerFor[s]}] .ex-pick`);
+      await page.click('.ex-conf:has-text("4 certain")');
+      if (s === 'E2E stem two') await page.click('.ex-flag');
+      await page.waitForTimeout(150);
+      if (n < 2) await page.click('button:has-text("Next →")');
+    }
+    assert.ok(sawPassage && highlighted);
+    assert.equal(await page.locator('.ex-n.ans').count(), 3); assert.equal(await page.locator('.ex-n.flag').count(), 1);
+    await page.screenshot({ path: `${shots}/13-practice-exam.png`, fullPage: true });
+    // the key is not in anything the browser holds while the set is in progress
+    const live = await page.evaluate(async () => { const t = document.querySelector('meta[name=ascend-token]').content; const sets = await (await fetch('/api/exam-sets', { headers: { 'x-ascend-token': t } })).json();
+      return JSON.stringify(await (await fetch('/api/exam-sets/' + sets[0].id, { headers: { 'x-ascend-token': t } })).json()); });
+    assert.ok(!/Key reasoning|tempting lure|"answer"|correct_answer/.test(live), 'answer key leaked before finish');
+    assert.match(live, /"highlights":\[\[3,13\]\]/);
+    await page.click('button:has-text("Review and finish")');
+    await page.waitForSelector('#ex-confirm'); await page.click('#ex-confirm');
+    await page.waitForSelector('#rv-score');
+    assert.equal((await page.locator('#rv-score').innerText()).trim(), '2/3');
+    assert.match(await page.locator('main').innerText(), /1 question sent to Missed Questions/);
+    await page.screenshot({ path: `${shots}/14-practice-review.png`, fullPage: true });
+    const missed = await page.evaluate(async () => { const t = document.querySelector('meta[name=ascend-token]').content; return (await fetch('/api/missed?status=open', { headers: { 'x-ascend-token': t } })).json(); });
+    assert.ok(missed.some(m => m.source === 'generated' && m.my_answer === 'C' && m.correct_answer === 'B'));
+  });
+
+  await step('question lab: confidence must be rated before an answer is revealed; a wrong answer offers the Socratic "Why was I wrong?"', async () => {
+    await page.goto(`${base}/#practice`); await page.goto(`${base}/#questions`);
+    await page.waitForSelector('.choice');
+    const card = page.locator('.card .card:has(.choice)').first();
+    await card.locator('.choice[data-k=D]').click();
+    await page.waitForSelector('.toast.show:has-text("Rate your confidence first")');
+    assert.equal(await card.locator('.choice.correct, .choice.wrong').count(), 0, 'nothing revealed without a confidence rating');
+    await card.locator('select[aria-label="Confidence before answering"]').selectOption('2');
+    await card.locator('.choice[data-k=D]').click();
+    await card.locator('.choice.correct').waitFor();
+    assert.match(await card.innerText(), /Key reasoning/);
+    // the stub's key is A, B or C for these fixtures, so D is always wrong: the tutor button appears and the drawer opens on it
+    await card.locator('button:has-text("Why was I wrong?")').click();
+    await page.waitForSelector('#drawer .msg.user:has-text("Why was I wrong")');
+    await page.keyboard.press('Escape');
+  });
+
+  await step('reports: dashboard link opens the weekly report from stored records; week/month toggle; empty sections say what is missing', async () => {
+    await page.goto(`${base}/#dashboard`); await page.waitForSelector('#dash-report-link');
+    await page.click('#dash-report-link');
+    await page.waitForSelector('main h1:has-text("Report")');
+    const txt = await page.locator('main').innerText();
+    // the real attempts logged earlier in this run (2 manual + 2 generated answered) are counted; nothing else is invented
+    const api = async p => page.evaluate(async p => { const t = document.querySelector('meta[name=ascend-token]').content; return (await fetch('/api/report?period=' + p, { headers: { 'x-ascend-token': t } })).json(); }, 'week');
+    const rep = await api();
+    assert.ok(rep.questions.n >= 4, 'attempts from earlier steps appear');
+    assert.match(txt, new RegExp(`${rep.questions.n} question`));
+    assert.match(txt, /Not enough data yet/); // fewer than 10 attempts in this run
+    assert.match(txt, /No Anki reviews synced yet|Only \d+ review/);
+    assert.match(txt, /No full-length in this period|Full-length scores/);
+    await page.click('.chip[data-p=month]'); await page.waitForSelector('main p.sub:has-text("Monthly report")');
+    await page.screenshot({ path: `${shots}/15-report.png`, fullPage: true });
+    assert.equal(await page.locator('main:has-text("Something went wrong")').count(), 0);
+  });
+
   await step('mobile layout has no horizontal scroll', async () => {
     const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await m.goto(base + '/#dashboard'); await m.waitForSelector('text=Latest full-length');
@@ -282,7 +381,7 @@ try {
     assert.ok(over <= 1, `overflow ${over}px`);
   });
 
-  for (const r of ['curriculum', 'anki', 'analytics', 'videos', 'help', 'tutor', 'strategies']) await step(`route ${r} renders`, async () => {
+  for (const r of ['curriculum', 'anki', 'analytics', 'reports', 'practice', 'videos', 'help', 'tutor', 'strategies']) await step(`route ${r} renders`, async () => {
     await page.goto(`${base}/#${r}`); await page.waitForSelector('main h1');
     assert.equal(await page.locator('main:has-text("Something went wrong")').count(), 0);
   });

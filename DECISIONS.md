@@ -24,3 +24,13 @@
 
 ## 21. macOS 27: engine runs with V8 --jitless (2026-12-03)
 macOS 27 traps (SIGTRAP, `pthread_jit_write_protect_np` from `V8::Initialize → ThreadIsolation::Initialize`) before any app code runs; CI (macOS 26) can't reproduce it. Same upstream class of bug as oven-sh/bun#42687. Entitlements did not help. The Tauri shell now sets `NODE_OPTIONS=--jitless` for the engine on macOS. Jitless disables WebAssembly, which Node's built-in fetch (undici) needs, so `server/engine/httpFetch.js` replaces `globalThis.fetch` when WebAssembly is missing. The packaged (CJS) engine was verified to start and keep running under --jitless. Revisit when Node ships a V8 with a macOS 27 fix.
+
+## 22. Practice sets keep the key server-side and log through recordAttempt (v0.11.0)
+Sets freeze their question list in `exam_set_item`; the student view omits `generated_answer_key` until `finish`. Finish writes attempts with `recordAttempt` (no second miss path), unanswered items are scored wrong but not logged, highlights live only on the item, and sets are not synced between devices (their attempts are). `tx()` uses a SAVEPOINT when already inside a transaction so services can be composed.
+
+## 23. Reports compare only what has enough data (v0.11.0)
+Every comparison has a minimum sample on both sides and otherwise returns a reason instead of a number. Concept trends compare the period with all earlier attempts (not just the previous window) because per-concept attempts are sparse; the 15-point band and the minimums are shown to the student.
+
+## 24. Teaching mode is a server-computed ladder; the page can call exactly one native command (v0.11.0)
+The Socratic stage is derived from the conversation on the server, never accepted from the client, and handed to the model as a short constant protocol (rules 1, 4, 5, 10 of the Learning Science note). High-confidence misses are re-tested about 7 days later by the mission planner. In the desktop shell the engine page gets `pick_folder` only: an app-manifest-restricted command plus a remote-URL capability for 127.0.0.1/localhost; the webview still has no other IPC permission (supersedes the "no IPC at all" part of #11).
+

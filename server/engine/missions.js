@@ -42,6 +42,15 @@ export function buildCandidates(db, now = new Date()) {
     success_criteria: 'Explain it back to the tutor, then ≥ 6/8 on varied questions',
     reason: `${m.k}/${m.n} correct (${Math.round(m.raw_accuracy * 100)}%)${m.overconfident ? `, ${m.overconfident} confident miss${m.overconfident > 1 ? 'es' : ''} (misconception risk)` : ''}.` });
 
+  // Hypercorrection follow-up (Learning Science rule 5): a miss made with confidence >= 3 is re-tested about a week later, on the same concept,
+  // unless the concept has been attempted again since (>= 5 days after the miss). Only stored attempts decide this.
+  // The re-test replaces a plain retrieval check on the same concept (same action, sharper reason); a full "Rebuild" task already covers it.
+  for (const t of retestCandidates(db, now)) {
+    if (c.some(x => x.concept_id === t.concept_id && x.kind === 'remediate')) continue;
+    const i = c.findIndex(x => x.concept_id === t.concept_id && x.kind === 'retrieval'); if (i >= 0) c.splice(i, 1);
+    c.push(t);
+  }
+
   for (const r of listResources(db, now)) if (r.per_day_needed && !r.expired && r.kind === 'qbank') c.push({
     kind: 'resource', priority: r.expiring_soon ? 1 : 3, title: `${r.provider}: ${r.per_day_needed} questions`,
     minutes: Math.round(r.per_day_needed * 1.6 + r.per_day_needed * 1.5), question_count: r.per_day_needed, resource: `${r.provider} ${r.name}`,
@@ -69,6 +78,29 @@ export function buildCandidates(db, now = new Date()) {
     objective: 'Give the engine enough data to find weaknesses', success_criteria: '20 attempts logged with confidence and concept',
     reason: `Only ${attempts} attempts logged. Recommendations stay generic until there is real performance data.` });
   return { candidates: c, profile: p, daysToExam };
+}
+
+export const RETEST_AFTER_DAYS = 7, RETEST_MIN_GAP_DAYS = 5, RETEST_LOOKBACK_DAYS = 45;
+/** Concepts with a high-confidence miss that is due for its ~1 week re-test and has not been practiced since. At most 3, oldest first. */
+export function retestCandidates(db, now = new Date()) {
+  const dueBy = new Date(now - RETEST_AFTER_DAYS * 86400000).toISOString(), floor = new Date(now - RETEST_LOOKBACK_DAYS * 86400000).toISOString();
+  const rows = db.prepare(`SELECT q.concept_id, c.name, t.section, a.attempted_at, a.confidence FROM question_attempt a JOIN question_record q ON q.id=a.question_id
+    JOIN concept c ON c.id=q.concept_id JOIN topic t ON t.id=c.topic_id
+    WHERE a.correct=0 AND a.confidence>=3 AND julianday(a.attempted_at)<=julianday(?) AND julianday(a.attempted_at)>=julianday(?)
+      AND NOT EXISTS (SELECT 1 FROM question_attempt b JOIN question_record r ON r.id=b.question_id WHERE r.concept_id=q.concept_id
+        AND julianday(b.attempted_at) >= julianday(a.attempted_at) + ?)
+    ORDER BY a.attempted_at`).all(dueBy, floor, RETEST_MIN_GAP_DAYS);
+  const seen = new Set(), out = [];
+  for (const r of rows) {
+    if (seen.has(r.concept_id)) continue; seen.add(r.concept_id);
+    const n = rows.filter(x => x.concept_id === r.concept_id).length;
+    out.push({ kind: 'retest', priority: 2, concept_id: r.concept_id, title: `Re-test: ${r.name}`, minutes: 10, question_count: 3,
+      resource: (x => x ? `${x} (tag this concept), or generated questions` : 'Generated questions or your qbank (tag this concept)')(preferredResource(db, r.section, now)),
+      objective: 'Re-test a concept you missed while sure of your answer', success_criteria: '3 new questions on this concept; rate confidence before checking; at least 2 of 3 correct',
+      reason: `You missed this with confidence ${r.confidence}/4 on ${r.attempted_at.slice(0, 10)}${n > 1 ? ` (and ${n - 1} more confident miss${n > 2 ? 'es' : ''})` : ''}. Confident errors tend to come back, and a re-test about a week later is when the correction sticks.` });
+    if (out.length === 3) break;
+  }
+  return out;
 }
 
 export function generateMission(db, now = new Date(), { force = false } = {}) {

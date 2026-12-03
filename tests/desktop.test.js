@@ -41,3 +41,31 @@ test('without ASCEND_SHELL a non-packaged run still reports unsupported (standal
     assert.equal((await post(app, '/api/update/check')).status, 'unsupported');
   } finally { app.server.close(); }
 });
+
+async function csp(app) {
+  const port = app.server.address().port;
+  return new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port, path: '/' }, res => { res.resume(); res.on('end', () => resolve(res.headers['content-security-policy'])); }).on('error', reject));
+}
+
+test('CSP lets the desktop shell use its IPC bridge (folder picker) and nothing else; a browser keeps connect-src self', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ascend-desktop-'));
+  const app = createApp({ dataDir: dir, vaultDir: path.join(dir, 'vault'), fetchImpl });
+  try {
+    await new Promise(r => app.server.listen(0, '127.0.0.1', r));
+    assert.match(await csp(app), /connect-src 'self'; frame-src/);
+    process.env.ASCEND_SHELL = 'tauri';
+    assert.match(await csp(app), /connect-src 'self' ipc: http:\/\/ipc\.localhost; frame-src/);
+  } finally { delete process.env.ASCEND_SHELL; app.server.close(); }
+});
+
+test('the web UI offers "Choose folder…" only through the Tauri bridge and the page can call only pick_folder', () => {
+  const ui = fs.readFileSync(new URL('../web/app.js', import.meta.url), 'utf8');
+  assert.match(ui, /typeof window\.__TAURI_INTERNALS__\?\.invoke === 'function' \? h\('button', \{ id: 'pick-folder'/);
+  assert.deepEqual([...ui.matchAll(/__TAURI_INTERNALS__\.invoke\('([a-z_]+)'/g)].map(m => m[1]), ['pick_folder']);
+  const cap = JSON.parse(fs.readFileSync(new URL('../desktop/src-tauri/capabilities/folder-picker.json', import.meta.url), 'utf8'));
+  assert.deepEqual(cap.permissions, ['allow-pick-folder']);
+  assert.ok(cap.remote.urls.every(u => /^http:\/\/(127\.0\.0\.1|localhost):\*$/.test(u)), 'only the local engine origin');
+  const main = fs.readFileSync(new URL('../desktop/src-tauri/src/main.rs', import.meta.url), 'utf8');
+  assert.match(main, /generate_handler!\[pick_folder\]/); assert.match(main, /tauri_plugin_single_instance::init/);
+  assert.ok(main.indexOf('tauri_plugin_single_instance::init') < main.indexOf('tauri_plugin_dialog::init()'), 'single-instance is registered first');
+});

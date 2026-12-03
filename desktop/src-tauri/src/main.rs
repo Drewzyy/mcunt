@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl};
+use tauri_plugin_dialog::FilePath;
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 const PREFERRED_PORT: u16 = 4317;
@@ -173,9 +174,35 @@ fn kill_engine(app: &AppHandle) {
     }
 }
 
+/// Native "Choose folder…" dialog for the vault path. Callable only from the main window while it shows the local engine
+/// (capabilities/folder-picker.json), and it only returns the chosen path: the engine validates and links it, as for a pasted path.
+#[tauri::command]
+async fn pick_folder(app: AppHandle) -> Option<String> {
+    let mut dialog = app.dialog().file().set_title("Choose your Obsidian vault folder");
+    if let Some(home) = user_home() {
+        dialog = dialog.set_directory(home);
+    }
+    match dialog.blocking_pick_folder()? {
+        FilePath::Path(p) => Some(p.to_string_lossy().into_owned()),
+        other => other.into_path().ok().map(|p| p.to_string_lossy().into_owned()),
+    }
+}
+
+/// A second launch lands here in the FIRST process: bring its window forward instead of showing an "already running" error.
+fn focus_existing(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
 fn main() {
     let app = tauri::Builder::default()
+        // Must be registered first so a second process exits before it starts another engine or touches the data folder.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| focus_existing(app)))
         .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![pick_folder])
         .manage(Engine(Mutex::new(None)))
         .setup(|app| {
             let handle = app.handle().clone();

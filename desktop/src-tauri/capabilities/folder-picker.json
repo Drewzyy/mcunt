@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "folder-picker",
+  "description": "The window shows the local engine over http on 127.0.0.1. It may call exactly one native command: the folder picker used by Settings, Obsidian vault path. Nothing else is exposed to the page.",
+  "windows": ["main"],
+  "remote": { "urls": ["http://127.0.0.1:*", "http://localhost:*"] },
+  "permissions": ["allow-pick-folder"]
+}
