@@ -1,5 +1,7 @@
 // HTTP layer for the local intelligence engine. Binds to loopback only; every /api call needs the install token.
 import http from 'node:http';
+import { installFetchFallback } from './engine/httpFetch.js';
+installFetchFallback(); // jitless (macOS) has no WebAssembly, so the built-in fetch can't run
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -108,6 +108,10 @@ fn spawn_engine(port: u16, home: &Path) -> Result<Child, String> {
         .stdin(Stdio::null())
         .stdout(Stdio::from(out))
         .stderr(Stdio::from(err));
+    // macOS 27 traps (SIGTRAP in pthread_jit_write_protect_np) when V8 sets up its JIT memory at startup.
+    // The engine is mostly idle I/O, so run it without the JIT on macOS; this skips that code path entirely.
+    #[cfg(target_os = "macos")]
+    cmd.env("NODE_OPTIONS", "--jitless");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
