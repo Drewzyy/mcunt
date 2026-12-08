@@ -162,6 +162,8 @@ jobs:
       - name: Read version
         id: ver
         run: echo "v=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Pack Anki add-on
+        run: cd anki-addon && zip -X ../artifacts/MCAT-Ascend-Anki-Addon.ankiaddon __init__.py config.json config.md manifest.json
       - run: ls -l artifacts
       - uses: softprops/action-gh-release@v2
         with:
@@ -176,7 +178,12 @@ jobs:
             artifacts/MCAT-Ascend-Chrome-Extension.zip
             artifacts/MCAT-Ascend-macos
             artifacts/MCAT-Ascend-macOS.zip
+            artifacts/MCAT-Ascend-Anki-Addon.ankiaddon
           body: |
+            ## Anki add-on
+
+            Download **MCAT-Ascend-Anki-Addon.ankiaddon** and double-click it (or in Anki: Tools > Add-ons > Install from file). Restart Anki, then paste the key from the app's Anki page into the add-on's Config.
+
             ## Install the desktop app (recommended)
 
             - **Windows:** download **MCAT-Ascend-Setup.exe** and run it. MCAT Ascend gets its own window, an app icon and a Start menu entry. No console, no browser tab. Windows SmartScreen will warn because the installer is not code-signed: More info, Run anyway.
