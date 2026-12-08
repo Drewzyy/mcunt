@@ -40,7 +40,7 @@ const isFile = p => { try { return fs.statSync(p).isFile(); } catch { return fal
 
 /** `{ bin, shell, kind }`. Injectable env/platform/exists so Windows behavior is testable anywhere. */
 export function resolveClaude({ env = process.env, platform = process.platform, exists = isFile } = {}) {
-  const win = platform === 'win32', P = win ? path.win32 : path;
+  const win = platform === 'win32', P = win ? path.win32 : path.posix;
   const shellFor = bin => win && /\.(cmd|bat)$/i.test(bin);
   if (env.ASCEND_CLAUDE_BIN) return { bin: env.ASCEND_CLAUDE_BIN, shell: shellFor(env.ASCEND_CLAUDE_BIN), kind: 'override' };
   if (!win) {
