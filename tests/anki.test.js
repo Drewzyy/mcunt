@@ -142,3 +142,33 @@ test('HTTP: /api/anki/sync passes full, and errors carry kind + hint with a usef
     bad.server.close();
   } finally { app.server.close(); }
 });
+
+test('ankiProgress groups cards by deck and hierarchical tag, and lists cards in play', async () => {
+  const { ankiProgress } = await import('../server/engine/anki.js');
+  const db = fresh(), { st, client } = fakeAnki();
+  const now = Date.now();
+  st.cards = [card(1, { tags: ['#AK_MCAT::Bio::Ch1_Enzymes', 'leech'] }), card(2, { tags: ['#AK_MCAT::Bio::Ch1_Enzymes'], type: 0, queue: 0, reps: 0 }),
+    card(3, { tags: ['#AK_MCAT::Bio::Ch2_Metabolism'], type: 3, queue: 3, lapses: 5 })];
+  st.revs = [[now - 86400000, 1, 0, 3, 5, 1, 2500, 8000, 1], [now - 2 * 86400000, 1, 0, 1, 1, 4, 2300, 9000, 1]];
+  await syncAnki(db, client);
+  const p = ankiProgress(db, new Date(now));
+  const ch1 = p.tag_chapters.find(c => c.path === 'AK_MCAT::Bio::Ch1_Enzymes');
+  assert.equal(ch1.total, 2); assert.equal(ch1.new, 1); assert.equal(ch1.started, 1); assert.equal(ch1.reviews_7d, 2); assert.equal(ch1.retention_30d, 0.5); assert.equal(ch1.name, 'Ch1 Enzymes');
+  assert.ok(!p.tag_chapters.some(c => c.path === 'leech'));
+  assert.equal(p.tag_chapters[0].path, 'AK_MCAT::Bio::Ch1_Enzymes', 'most active chapter first');
+  assert.deepEqual(p.working_on.map(w => w.anki_card_id).sort(), [1, 3]); // reviewed this week, or relearning
+  assert.equal(p.deck_chapters[0].total, 3);
+});
+
+test('addCard supports cloze and custom deck, rejects bad cloze, never edits notes', async () => {
+  const { addCard } = await import('../server/engine/anki.js');
+  const calls = []; let dup = false;
+  const client = { call: async (a, p) => { calls.push([a, p]); return a === 'canAddNotes' ? [!dup] : a === 'addNote' ? 99 : null; } };
+  const r = await addCard(client, { type: 'cloze', deck: 'MCAT::Bio', text: 'Km is the {{c1::substrate concentration}} at half Vmax', tags: 'enzymes kinetics' });
+  assert.equal(r.added, true); assert.equal(r.deck, 'MCAT::Bio');
+  const note = calls.find(c => c[0] === 'addNote')[1].note;
+  assert.equal(note.modelName, 'Cloze'); assert.deepEqual(note.tags, ['mcat-ascend', 'enzymes', 'kinetics']);
+  await assert.rejects(addCard(client, { type: 'cloze', text: 'no deletion here' }), /c1::/);
+  dup = true; assert.equal((await addCard(client, { front: 'Q', back: 'A' })).added, false);
+  assert.ok(!calls.some(c => /update|delete|set/i.test(c[0])));
+});

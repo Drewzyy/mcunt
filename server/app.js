@@ -10,7 +10,7 @@ import { openDb, backup, ensureToken } from './db.js';
 import { seedCurriculum } from './engine/curriculum.js';
 import * as S from './engine/services.js';
 import { generateMission, getMission, setTaskDone } from './engine/missions.js';
-import { AnkiClient, syncAnki, addCard, ankiSummary } from './engine/anki.js';
+import { AnkiClient, syncAnki, addCard, ankiSummary, ankiProgress, ankiDecks } from './engine/anki.js';
 import { indexVault, searchVault, readNote, coverage } from './engine/vault.js';
 import { askTutor, routeModel } from './engine/tutor.js';
 import { generateQuestion, listGenerated, revealKey, suggestCard } from './engine/generator.js';
@@ -167,6 +167,8 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/streak', () => S.streakInfo(db));
   on('GET', '/api/motivation', () => motivation(db));
   on('GET', '/api/anki', () => ankiSummary(db));
+  on('GET', '/api/anki/progress', () => ankiProgress(db));
+  on('GET', '/api/anki/decks', async () => ankiDecks(db, ankiClient));
   on('POST', '/api/anki/sync', async ({ body }) => syncAnki(db, ankiClient, { query: body.query || 'deck:*', full: !!body.full }));
   on('POST', '/api/anki/card', async ({ body }) => {
     const r = await addCard(ankiClient, body);

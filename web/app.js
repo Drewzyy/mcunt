@@ -578,7 +578,16 @@ VIEWS.anki = async () => {
   const problem = sy.error ? h('div', { class: 'card', role: 'alert', style: { borderColor: 'var(--bad, #c0392b)', marginBottom: '14px' } },
     h('b', { class: 'bad' }, ANKI_TITLE[sy.error.kind] || 'Last sync failed'), h('div', {}, sy.error.message), sy.error.hint ? h('div', { class: 'muted', style: { marginTop: '4px' } }, sy.error.hint) : null,
     h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '4px' } }, `Tried ${new Date(sy.error.at).toLocaleString()}. Ascend retries every 10 minutes while it is open.`)) : null;
+  const [prog, dk] = await Promise.all([api('/anki/progress'), api('/anki/decks').catch(() => ({ live: false, decks: [] }))]);
+  const deckList = [...new Set(['MCAT Ascend', ...dk.decks])];
+  const deckSel = h('select', { 'aria-label': 'Deck' }, deckList.map(d => h('option', { value: d }, d)));
+  const typeSel = h('select', { 'aria-label': 'Card type', onchange: () => { const c = typeSel.value === 'cloze'; front.placeholder = c ? 'Text with {{c1::deletion}}' : 'Front: one atomic question'; back.placeholder = c ? 'Back extra (optional)' : 'Back: shortest correct answer'; } },
+    h('option', { value: 'basic' }, 'Basic'), h('option', { value: 'cloze' }, 'Cloze'));
+  const tagsIn = h('input', { placeholder: 'Tags (space separated, optional)', 'aria-label': 'Tags' });
   const front = h('textarea', { placeholder: 'Front: one atomic question' }), back = h('textarea', { placeholder: 'Back: shortest correct answer' });
+  const chRow = c => h('tr', {}, h('td', { title: c.path }, c.name), h('td', {}, `${c.started}/${c.total}`), h('td', {}, pct(c.pct_mature)),
+    h('td', { class: 'muted' }, `${c.new} new · ${c.learning} lrn · ${c.young} yng`), h('td', {}, c.retention_30d == null ? '—' : pct(c.retention_30d)), h('td', { class: c.active ? 'good' : 'muted' }, c.reviews_7d ? `${c.reviews_7d} this wk` : c.last_review ? fmtDate(c.last_review) : 'not started'));
+  const chTable = list => list.length ? h('table', {}, h('tr', {}, ['Chapter', 'Started', 'Mature', 'Stages', 'Ret. 30d', 'Activity'].map(x => h('th', {}, x))), list.slice(0, 25).map(chRow)) : null;
   return page('Anki & Retention', 'anki', a.connected ? `Last due count ${a.due_as_of ? 'from ' + new Date(a.due_as_of).toLocaleString() : 'unknown'}` : a.total ? `${a.total} cards from imported files. Not synced with Anki yet, so the due count is unknown.` : 'Not synced yet.',
     problem,
     h('div', { class: 'row', style: { marginBottom: '16px' } }, syncBtn, fullBtn,
@@ -593,9 +602,19 @@ VIEWS.anki = async () => {
         h('td', {}, h('button', { class: 'ghost', onclick: () => openTutor(`This Anki card keeps failing (${l.lapses} lapses): "${l.front}". Is the card badly written or is this a real concept gap? Suggest a better card if needed.`, { screen: 'anki' }) }, 'Diagnose'))))) : h('div', { class: 'empty' }, 'None')),
       h('div', { class: 'card c6' }, h('h2', {}, 'Slowest cards'), a.slow.length ? h('table', {}, a.slow.map(l => h('tr', {}, h('td', {}, l.front), h('td', { class: 'muted' }, `${(l.avg_ms / 1000).toFixed(1)}s`)))) : h('div', { class: 'empty' }, 'Needs 3+ reviews per card'),
         h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Times over 60 s are capped as idle. Slow is not automatically bad.')),
-      h('div', { class: 'card c6' }, h('h2', {}, 'Add a card'), front, back, h('button', { class: 'primary', style: { marginTop: '8px' }, onclick: async () => {
-        try { const r = await api('/anki/card', { method: 'POST', body: { front: front.value, back: back.value } }); toast(r.added ? 'Added to "MCAT Ascend" deck' : `Not added: ${r.reason}`); } catch (e) { fail(e); } } }, 'Add to Anki'),
-        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Duplicate-checked. Never overwrites existing notes.'))));
+      h('div', { class: 'card c6' }, h('h2', {}, 'Add a card'), h('div', { class: 'row' }, typeSel, deckSel), tagsIn, front, back, h('button', { class: 'primary', style: { marginTop: '8px' }, onclick: async () => {
+        const cloze = typeSel.value === 'cloze';
+        const body = cloze ? { type: 'cloze', text: front.value, extra: back.value } : { type: 'basic', front: front.value, back: back.value };
+        try { const r = await api('/anki/card', { method: 'POST', body: { ...body, deck: deckSel.value, tags: tagsIn.value } }); toast(r.added ? `Added to "${r.deck}"` : `Not added: ${r.reason}`); if (r.added) { front.value = ''; back.value = ''; } } catch (e) { fail(e); } } }, 'Add to Anki'),
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, dk.live ? 'Duplicate-checked. Never overwrites existing notes.' : 'Duplicate-checked. Never overwrites existing notes. Deck list is from the last sync because Anki is not reachable right now.')),
+      h('div', { class: 'card c12' }, h('h2', {}, `Working on now (${prog.working_count})`),
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Cards reviewed in the last 7 days or sitting in learning/relearning, as of the last sync.'),
+        prog.working_on.length ? h('table', {}, h('tr', {}, ['Card', 'Chapter', 'Stage', 'Reviews 7d', 'Lapses', 'Last'].map(x => h('th', {}, x))),
+          prog.working_on.slice(0, 30).map(w => h('tr', {}, h('td', {}, w.front), h('td', { class: 'muted', title: w.chapter || '' }, (w.chapter || '').split('::').pop()), h('td', {}, w.stage), h('td', {}, w.reviews_7d), h('td', { class: w.lapses >= 4 ? 'bad' : '' }, w.lapses), h('td', { class: 'muted' }, w.last_review ? fmtDate(w.last_review) : '—')))) : h('div', { class: 'empty' }, 'No reviews in the last 7 days yet.')),
+      h('div', { class: 'card c12' }, h('h2', {}, `Chapters from tags (${prog.tag_chapter_count})`),
+        h('p', { class: 'muted', style: { fontSize: '12px' } }, 'From hierarchical tags like AnKing or MileDown (A::B::Chapter). Most active first.'),
+        chTable(prog.tag_chapters) || h('div', { class: 'empty' }, 'No hierarchical tags found on synced cards.')),
+      h('div', { class: 'card c12' }, h('h2', {}, 'Decks'), chTable(prog.deck_chapters) || h('div', { class: 'empty' }, 'No synced cards yet.'))));
 };
 
 // ---------- Curriculum ----------

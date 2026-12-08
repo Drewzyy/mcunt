@@ -253,3 +253,9 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Discord delivery fixes.
 - Checks: npm test 264 pass, e2e 43 pass, e2e:ext 17 pass.
 - Not verified on real machines: provider logins and their CLI flags, update install, Discord delivery, Mac Claude fix, real UWorld/AAMC DOM, clipboard on real pages.
+
+## Anki progress and card creation (after v0.14.0)
+- Anki page now shows "Working on now" (cards reviewed in the last 7 days or in learning/relearning), chapters from hierarchical tags (AnKing/MileDown style A::B::Chapter) and per-deck progress: started, mature %, stage split, 30d retention, weekly activity. All from synced flashcard and flashcard_review rows. Routes: GET /api/anki/progress, GET /api/anki/decks.
+- Add-a-card form: Basic or Cloze, deck picker (live deckNames, falls back to synced decks), tags. Duplicate-checked via canAddNotes; never edits existing notes.
+- Unverified: real AnKing tag shapes on the user's collection; Cloze note type name must be "Cloze" (stock English Anki).
+- Not built: a separate Anki add-on that pushes the card currently on screen in real time. Progress refreshes on each sync (every 10 min or Sync now).

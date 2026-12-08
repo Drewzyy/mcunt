@@ -140,15 +140,72 @@ function writeReviewsByCard(db, revs) {
   return n;
 }
 
-/** Add a note after duplicate check. Never overwrites an existing note. */
-export async function addCard(client, { deck = 'MCAT Ascend', front, back, tags = [] }) {
-  if (!front?.trim() || !back?.trim()) throw new Error('front and back required');
-  if (front.length > 400 || back.length > 600) throw new Error('card too long; keep it atomic');
-  const note = { deckName: deck, modelName: 'Basic', fields: { Front: front, Back: back }, tags: ['mcat-ascend', ...tags], options: { allowDuplicate: false, duplicateScope: 'deck' } };
+/** Add a note after duplicate check. Never overwrites or edits an existing note.
+ *  type 'basic' (front/back) or 'cloze' (text with {{c1::...}}, optional extra). */
+export async function addCard(client, { deck = 'MCAT Ascend', type = 'basic', front, back, text, extra = '', tags = [] }) {
+  deck = String(deck || 'MCAT Ascend').trim();
+  const cleanTags = (Array.isArray(tags) ? tags : String(tags).split(/[\s,]+/)).map(t => String(t).trim()).filter(Boolean).map(t => t.replace(/\s+/g, '_'));
+  let note;
+  if (type === 'cloze') {
+    if (!text?.trim()) throw new Error('cloze text required');
+    if (!/\{\{c\d+::[\s\S]+?\}\}/.test(text)) throw new Error('cloze text needs at least one {{c1::...}} deletion');
+    if (text.length > 600 || extra.length > 600) throw new Error('card too long; keep it atomic');
+    note = { deckName: deck, modelName: 'Cloze', fields: { Text: text, 'Back Extra': extra }, tags: ['mcat-ascend', ...cleanTags], options: { allowDuplicate: false, duplicateScope: 'deck' } };
+  } else {
+    if (!front?.trim() || !back?.trim()) throw new Error('front and back required');
+    if (front.length > 400 || back.length > 600) throw new Error('card too long; keep it atomic');
+    note = { deckName: deck, modelName: 'Basic', fields: { Front: front, Back: back }, tags: ['mcat-ascend', ...cleanTags], options: { allowDuplicate: false, duplicateScope: 'deck' } };
+  }
   await client.call('createDeck', { deck });
   const [ok] = await client.call('canAddNotes', { notes: [note] });
   if (!ok) return { added: false, reason: 'duplicate or invalid note' };
-  return { added: true, note_id: await client.call('addNote', { note }) };
+  return { added: true, note_id: await client.call('addNote', { note }), deck, type: type === 'cloze' ? 'cloze' : 'basic' };
+}
+
+/** Live deck list from Anki, falling back to decks seen in synced cards. */
+export async function ankiDecks(db, client) {
+  try { const d = await client.call('deckNames'); if (Array.isArray(d)) return { live: true, decks: d.sort() }; } catch {}
+  return { live: false, decks: db.prepare('SELECT DISTINCT deck FROM flashcard WHERE deck IS NOT NULL ORDER BY deck').all().map(r => r.deck) };
+}
+
+const STAGE = c => c.card_type === 0 ? 'new' : (c.card_type === 1 || c.card_type === 3 || c.queue === 1 || c.queue === 3) ? 'learning' : c.card_type === 2 ? (c.interval >= 21 ? 'mature' : 'young') : 'other';
+const SKIP_TAG = /^(leech|marked|mcat-ascend)$/i;
+/** Chapter keys for a card: its deck path, plus every hierarchical tag (AnKing/MileDown style "A::B::C"). */
+export function chapterKeys(card) {
+  const keys = [];
+  if (card.deck) keys.push({ kind: 'deck', path: card.deck });
+  let tags = []; try { tags = JSON.parse(card.tags || '[]'); } catch {}
+  for (const t of tags) if (t.includes('::') && !SKIP_TAG.test(t)) keys.push({ kind: 'tag', path: t.replace(/^#/, '') });
+  return keys;
+}
+
+/** What the user is working on: per-chapter progress (deck paths and hierarchical tags) and the cards in play now. All from synced records. */
+export function ankiProgress(db, now = new Date(), { limit = 60 } = {}) {
+  const since7 = new Date(now - 7 * 86400000).toISOString(), since30 = new Date(now - 30 * 86400000).toISOString();
+  const cards = db.prepare('SELECT anki_card_id, deck, tags, front, lapses, reps, interval, card_type, queue FROM flashcard').all();
+  const rev = new Map(db.prepare(`SELECT anki_card_id id, max(reviewed_at) last, sum(reviewed_at>=?) n7, sum(reviewed_at>=? AND review_type=1) r30, sum(reviewed_at>=? AND review_type=1 AND ease>1) p30
+    FROM flashcard_review GROUP BY anki_card_id`).all(since7, since30, since30).map(r => [r.id, r]));
+  const ch = new Map();
+  for (const c of cards) {
+    const r = rev.get(c.anki_card_id), st = STAGE(c);
+    for (const k of chapterKeys(c)) {
+      const id = k.kind + ':' + k.path;
+      let g = ch.get(id); if (!g) ch.set(id, g = { kind: k.kind, path: k.path, name: k.path.split('::').pop().replace(/_/g, ' '), total: 0, new: 0, learning: 0, young: 0, mature: 0, other: 0, reviews_7d: 0, cards_7d: 0, r30: 0, p30: 0, lapses: 0, last_review: null });
+      g.total++; g[st]++; g.lapses += c.lapses || 0;
+      if (r) { g.reviews_7d += r.n7 || 0; if (r.n7) g.cards_7d++; g.r30 += r.r30 || 0; g.p30 += r.p30 || 0; if (!g.last_review || r.last > g.last_review) g.last_review = r.last; }
+    }
+  }
+  const chapters = [...ch.values()].map(({ r30, p30, ...g }) => ({ ...g, started: g.total - g.new, pct_started: g.total ? (g.total - g.new) / g.total : 0, pct_mature: g.total ? g.mature / g.total : 0,
+    retention_30d: r30 ? p30 / r30 : null, reviews_30d: r30, active: g.reviews_7d > 0 }));
+  chapters.sort((a, b) => (b.reviews_7d - a.reviews_7d) || String(b.last_review || '').localeCompare(String(a.last_review || '')) || b.total - a.total);
+  const tagChapters = chapters.filter(c => c.kind === 'tag'), deckChapters = chapters.filter(c => c.kind === 'deck');
+  const working = cards.map(c => ({ c, r: rev.get(c.anki_card_id) })).filter(({ c, r }) => r?.n7 || c.queue === 1 || c.queue === 3)
+    .map(({ c, r }) => ({ anki_card_id: c.anki_card_id, deck: c.deck, front: c.front, stage: STAGE(c), lapses: c.lapses, interval: c.interval, reviews_7d: r?.n7 || 0, last_review: r?.last || null,
+      chapter: (chapterKeys(c).find(k => k.kind === 'tag') || chapterKeys(c)[0])?.path || null }))
+    .sort((a, b) => String(b.last_review || '').localeCompare(String(a.last_review || ''))).slice(0, limit);
+  return { as_of: getJson(db, 'anki_sync_state')?.at || null, total_cards: cards.length, working_on: working,
+    working_count: cards.filter(c => rev.get(c.anki_card_id)?.n7 || c.queue === 1 || c.queue === 3).length,
+    active_chapters: chapters.filter(c => c.active).length, deck_chapters: deckChapters.slice(0, limit), tag_chapters: tagChapters.slice(0, limit), tag_chapter_count: tagChapters.length };
 }
 
 export function ankiSummary(db, now = new Date()) {
