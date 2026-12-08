@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const KEY_VARS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_USE_VERTEXAI'];
-export function keylessEnv(env = process.env) { const e = { ...env }; for (const k of KEY_VARS) delete e[k]; return e; }
+export function keylessEnv(env = process.env) { const e = { ...env }; for (const k of KEY_VARS) delete e[k]; delete e.NODE_OPTIONS; return e; } // the engine's --jitless must not reach the CLIs (no WebAssembly breaks gemini)
 
 /** Cheapest model per provider. Env overrides are model names, never keys. */
 export const CHEAP = {
@@ -128,10 +128,10 @@ export function createProviders({ claude, env = process.env, platform = process.
     if (!cli) throw err('not_installed', `${PROVIDERS[name].label} CLI is not installed on this computer`);
     if (/["'`$%!&|;<>\r\n]/.test(cli.bin)) throw err('cli_error', 'CLI path has characters that cannot be passed safely');
     const cmd = [cli.bin, ...PROVIDERS[name].login].join(' ');
-    let c;
-    if (platform === 'darwin') c = launch('osascript', ['-e', `tell application "Terminal" to do script "${cmd}"`, '-e', 'tell application "Terminal" to activate'], { detached: true, stdio: 'ignore' });
-    else if (platform === 'win32') c = launch('cmd.exe', ['/c', 'start', '""', 'cmd', '/k', cmd], { detached: true, stdio: 'ignore', windowsHide: false });
-    else c = launch('x-terminal-emulator', ['-e', cmd], { detached: true, stdio: 'ignore' });
+    let c; const env = keylessEnv();
+    if (platform === 'darwin') c = launch('osascript', ['-e', `tell application "Terminal" to do script "unset NODE_OPTIONS; ${cmd}"`, '-e', 'tell application "Terminal" to activate'], { detached: true, stdio: 'ignore', env });
+    else if (platform === 'win32') c = launch('cmd.exe', ['/c', 'start', '""', 'cmd', '/k', cmd], { detached: true, stdio: 'ignore', windowsHide: false, env });
+    else c = launch('x-terminal-emulator', ['-e', cmd], { detached: true, stdio: 'ignore', env });
     c?.on?.('error', () => {}); c?.unref?.();
     return { started: true, provider: name, hint: name === 'claude' ? 'In the window, type /login and pick your Claude account.' : name === 'gemini' ? 'In the window, choose "Login with Google".' : 'Your browser opens the ChatGPT sign-in.' };
   }

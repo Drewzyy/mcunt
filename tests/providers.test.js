@@ -62,6 +62,7 @@ test('login opens a terminal with a constant command, only on request', () => {
   assert.equal(r.started, true);
   assert.equal(calls[0][0], 'osascript');
   assert.match(calls[0][1][1], /\/usr\/local\/bin\/codex login/);
+  assert.match(calls[0][1][1], /unset NODE_OPTIONS; /);
   assert.throws(() => p.login('gemini', { launch: () => {} }), /not installed/);
   assert.throws(() => p.login('evil'), /unknown/);
 });
@@ -80,4 +81,10 @@ test('preferred provider (Gemini) answers first when signed in, Claude untouched
   pref = 'gemini'; // Claude-only calls never go to Gemini
   assert.equal((await p.run({ argv: ['-p'] })).text, 'claude');
   assert.equal(claudeCalls, 2);
+});
+
+test('keylessEnv drops the engine NODE_OPTIONS so CLIs keep WebAssembly', () => {
+  const e = keylessEnv({ NODE_OPTIONS: '--jitless', PATH: '/bin' });
+  assert.equal(e.NODE_OPTIONS, undefined);
+  assert.equal(e.PATH, '/bin');
 });
