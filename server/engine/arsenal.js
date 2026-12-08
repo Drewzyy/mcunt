@@ -149,7 +149,7 @@ export function getArsenal(db, now = new Date()) {
   const rows = db.prepare("SELECT * FROM resource WHERE origin='command_center' ORDER BY ord, id").all();
   const t = today(now);
   const planDates = db.prepare('SELECT date FROM plan_day ORDER BY date').all().map(r => r.date);
-  const items = db.prepare("SELECT i.label, i.date, i.done_at, d.type FROM plan_item i JOIN plan_day d ON d.date=i.date WHERE i.cat IS NOT 'life' ORDER BY i.date, i.idx").all();
+  const items = db.prepare("SELECT i.label, i.date, i.done_at, d.type FROM plan_item i JOIN plan_day d ON d.date=i.date WHERE i.cat IS NOT 'life' AND coalesce(i.status,'') != 'dropped' ORDER BY i.date, i.idx").all();
   const attempts = Object.fromEntries(db.prepare('SELECT q.source, count(*) n, sum(a.correct) k FROM question_attempt a JOIN question_record q ON q.id=a.question_id GROUP BY q.source').all().map(r => [r.source, r]));
   const exams = db.prepare("SELECT provider, name, total, taken_on FROM exam ORDER BY taken_on").all();
   const decks = db.prepare("SELECT deck, count(*) n, sum(reps) reps FROM flashcard GROUP BY deck").all();

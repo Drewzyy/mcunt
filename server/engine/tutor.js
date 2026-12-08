@@ -114,7 +114,8 @@ export async function askTutor({ db, vaultDir, question, ctx = {}, history = [],
     return { text, model: null, tier, citations, offline: true };
   }
   const { text, usage = {}, firstTokenMs = null } = r, usedModel = r.model || model;
-  tx(db, () => {
+  // no_store: the extension's page analysis must not persist question text.
+  if (!ctx.no_store) tx(db, () => {
     const ins = db.prepare('INSERT INTO tutor_message(conversation,role,content,model,context,citations,input_tokens,output_tokens,latency_first_ms) VALUES (?,?,?,?,?,?,?,?,?)');
     ins.run(conversation, 'user', question, null, JSON.stringify(plan ? { ...ctx, teaching_stage: plan.stage } : ctx), null, null, null, null);
     ins.run(conversation, 'assistant', text, usedModel, null, JSON.stringify(citations), usage.input_tokens ?? null, usage.output_tokens ?? null, firstTokenMs);

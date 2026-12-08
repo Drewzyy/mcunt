@@ -3,15 +3,44 @@
 // the engine uses: method, headers, string/Buffer body, redirects, ok/status/headers, json/text/arrayBuffer.
 import http from 'node:http';
 import https from 'node:https';
+import tls from 'node:tls';
+
+const DEFAULT_UA = 'MCATAscend (node-http)'; // undici sends one; many CDNs (Discord's included) answer 403 to a request with none
+
+// HTTPS_PROXY / https_proxy (and NO_PROXY) support. Built-in fetch ignores these too, but a user whose network needs a proxy is otherwise stuck.
+function proxyFor(u) {
+  const raw = process.env.HTTPS_PROXY || process.env.https_proxy; if (!raw || u.protocol !== 'https:') return null;
+  const no = (process.env.NO_PROXY || process.env.no_proxy || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  const h = u.hostname.toLowerCase();
+  if (no.some(x => x === '*' || h === x.replace(/^\./, '') || h.endsWith('.' + x.replace(/^\./, '')))) return null;
+  try { return new URL(raw.includes('://') ? raw : 'http://' + raw); } catch { return null; }
+}
+class TunnelAgent extends https.Agent {
+  constructor(proxy) { super({ keepAlive: false }); this.proxy = proxy; }
+  createConnection(o, cb) {
+    const p = this.proxy, headers = {};
+    if (p.username) headers['proxy-authorization'] = 'Basic ' + Buffer.from(`${decodeURIComponent(p.username)}:${decodeURIComponent(p.password)}`).toString('base64');
+    const port = o.port || 443, host = o.host || o.hostname;
+    const r = http.request({ host: p.hostname, port: p.port || 80, method: 'CONNECT', path: `${host}:${port}`, headers: { host: `${host}:${port}`, ...headers } });
+    r.on('connect', (res, socket) => {
+      if (res.statusCode !== 200) { socket.destroy(); return cb(new Error(`proxy refused the tunnel (HTTP ${res.statusCode})`)); }
+      cb(null, tls.connect({ socket, servername: o.servername || host }));
+    });
+    r.on('error', e => cb(new Error(`proxy unreachable: ${e.message}`)));
+    r.end();
+  }
+}
 
 export function httpFetch(url, opts = {}, redirects = 5) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const lib = u.protocol === 'https:' ? https : http;
     const headers = { ...(opts.headers || {}) };
+    if (!Object.keys(headers).some(k => k.toLowerCase() === 'user-agent')) headers['user-agent'] = DEFAULT_UA;
+    const proxy = proxyFor(u);
     const body = opts.body == null ? null : Buffer.isBuffer(opts.body) ? opts.body : Buffer.from(String(opts.body));
     if (body && !Object.keys(headers).some(k => k.toLowerCase() === 'content-length')) headers['content-length'] = body.length;
-    const req = lib.request(u, { method: opts.method || 'GET', headers, signal: opts.signal }, res => {
+    const req = lib.request(u, { method: opts.method || 'GET', headers, signal: opts.signal, ...(proxy ? { agent: new TunnelAgent(proxy) } : {}) }, res => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
         res.resume();
         const next = new URL(res.headers.location, u).toString();

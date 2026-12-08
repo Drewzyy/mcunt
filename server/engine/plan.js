@@ -125,7 +125,7 @@ export function readMoods(vaultDir) {
 export function planToday(db, vaultDir, now = new Date()) {
   const days = db.prepare('SELECT * FROM plan_day ORDER BY date').all();
   if (!days.length) return null;
-  const items = db.prepare('SELECT * FROM plan_item ORDER BY date, idx').all();
+  const items = db.prepare("SELECT * FROM plan_item WHERE status != 'dropped' ORDER BY date, idx").all(); // dropped items stay in the DB (history) but leave the checklist
   const ti = todayIndex(days, items, now), day = days[ti];
   const todays = items.filter(i => i.date === day.date);
   const rollovers = items.filter(i => i.date < day.date && !i.done_at && rolloverEligible(i)).reverse();
@@ -145,11 +145,12 @@ export function planToday(db, vaultDir, now = new Date()) {
   const remaining = items.filter(i => !i.done_at && i.cat !== 'life').length;
   return { day, today: todays, rollovers, done, total, frac, mood: { ...mood, image: mood.image ? `/api/coach/${encodeURIComponent(mood.image)}` : null },
     phases: Object.values(phases).filter(p => p.total), categories: Object.values(cats), remaining, all_total: items.filter(i => i.cat !== 'life').length,
-    is_real_today: day.date === isoToday(now) };
+    is_real_today: day.date === isoToday(now), dropped_count: db.prepare("SELECT count(*) n FROM plan_item WHERE status='dropped'").get().n,
+    plan_notes: (() => { try { return JSON.parse(db.prepare("SELECT value FROM plan_setting WHERE key='last_reoptimize'").get()?.value || 'null')?.notes || []; } catch { return []; } })() };
 }
 
 export function planSchedule(db) {
-  const items = db.prepare('SELECT id,date,idx,label,cat,done_at FROM plan_item ORDER BY date, idx').all();
+  const items = db.prepare('SELECT id,date,idx,label,cat,done_at,status,orig_date,status_note FROM plan_item ORDER BY date, idx').all();
   return db.prepare('SELECT * FROM plan_day ORDER BY date').all().map(d => ({ ...d, items: items.filter(i => i.date === d.date) }));
 }
 

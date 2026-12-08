@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { resolveCli, cliArgs, keylessEnv, createProviders, runCli } from '../server/engine/providers.js';
+
+const fakeChild = (out, code = 0) => { const c = new EventEmitter(); c.stdout = new EventEmitter(); c.stderr = new EventEmitter();
+  c.stdin = { on() {}, end(v) { c.input = v; setImmediate(() => { if (out) c.stdout.emit('data', out); c.emit('close', code); }); } }; c.kill = () => {}; return c; };
+
+test('keylessEnv strips every API key variable', () => {
+  const e = keylessEnv({ OPENAI_API_KEY: 'x', GEMINI_API_KEY: 'y', ANTHROPIC_API_KEY: 'z', PATH: '/bin' });
+  assert.deepEqual(Object.keys(e), ['PATH']);
+});
+
+test('resolveCli finds installed CLIs only', () => {
+  const env = { HOME: '/home/u', PATH: '/usr/bin' };
+  assert.deepEqual(resolveCli('codex', { env, platform: 'darwin', exists: p => p === '/opt/homebrew/bin/codex' }), { bin: '/opt/homebrew/bin/codex', shell: false });
+  assert.equal(resolveCli('gemini', { env, platform: 'darwin', exists: () => false }), null);
+  assert.deepEqual(resolveCli('gemini', { env: { APPDATA: 'C:\\A', PATH: '' }, platform: 'win32', exists: p => p === 'C:\\A\\npm\\gemini.cmd' }), { bin: 'C:\\A\\npm\\gemini.cmd', shell: true });
+});
+
+test('cli args are constant, prompt never on the command line', () => {
+  assert.deepEqual(cliArgs('codex', ''), ['exec', '--skip-git-repo-check', '--sandbox', 'read-only', '-']);
+  assert.ok(cliArgs('gemini', 'gemini-2.5-flash').includes('gemini-2.5-flash'));
+  assert.throws(() => cliArgs('gemini', 'x; rm -rf /'));
+});
+
+test('runCli sends system + prompt on stdin', async () => {
+  let child;
+  const r = await runCli('gemini', { system: 'SYS', prompt: 'Q', cli: { bin: '/x/gemini' }, spawnImpl: () => (child = fakeChild('answer')) });
+  assert.equal(r.text, 'answer');
+  assert.match(child.input, /SYS[\s\S]*Q/);
+});
+
+test('falls back Claude -> Codex when Claude is signed out, skips uninstalled Gemini', async () => {
+  const claude = { run: async () => { throw Object.assign(new Error('not signed in'), { code: 'not_signed_in' }); }, status: async () => ({ installed: true, signed_in: false }) };
+  const env = { HOME: '/h', PATH: '' };
+  const exists = p => p === '/opt/homebrew/bin/codex' || p.endsWith('auth.json');
+  const spawned = [];
+  const p = createProviders({ claude, env, platform: 'darwin', exists, spawnImpl: (bin) => { spawned.push(bin); return fakeChild('from codex'); } });
+  const r = await p.run({ prompt: 'hi' });
+  assert.equal(r.text, 'from codex');
+  assert.deepEqual(spawned, ['/opt/homebrew/bin/codex']);
+  const s = await p.status();
+  assert.equal(s.last_used, 'codex');
+  assert.deepEqual(s.providers.map(x => [x.name, x.signed_in]), [['claude', false], ['codex', true], ['gemini', false]]);
+});
+
+test('no fallback for Claude-only calls (argv) and when nothing else is installed', async () => {
+  const claude = { run: async () => { throw Object.assign(new Error('boom'), { code: 'claude_error' }); }, status: async () => ({}) };
+  let spawned = false;
+  const p = createProviders({ claude, env: { HOME: '/h' }, platform: 'darwin', exists: () => true, spawnImpl: () => { spawned = true; return fakeChild('x'); } });
+  await assert.rejects(p.run({ argv: ['-p'] }), /boom/);
+  assert.equal(spawned, false);
+  const q = createProviders({ claude, env: { HOME: '/h' }, platform: 'darwin', exists: () => false });
+  await assert.rejects(q.run({}), /boom/);
+});
+
+test('login opens a terminal with a constant command, only on request', () => {
+  const calls = [];
+  const p = createProviders({ claude: {}, env: { HOME: '/h', PATH: '' }, platform: 'darwin', exists: p => p === '/usr/local/bin/codex' });
+  const r = p.login('codex', { launch: (cmd, args) => { calls.push([cmd, args]); return { unref() {} }; } });
+  assert.equal(r.started, true);
+  assert.equal(calls[0][0], 'osascript');
+  assert.match(calls[0][1][1], /\/usr\/local\/bin\/codex login/);
+  assert.throws(() => p.login('gemini', { launch: () => {} }), /not installed/);
+  assert.throws(() => p.login('evil'), /unknown/);
+});

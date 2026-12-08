@@ -36,61 +36,239 @@ export function readPage() {
   }
   const selection = clean(String(getSelection() || ''));
 
-  // Answer choices: elements or lines that start with A–E markers.
-  const choices = {};
+  // ---------- answer choices: several strategies, best sequential result wins ----------
+  const detection = { choices: null, correct: null, chosen: null, explanation: null, stem: null, crumbs: 0 };
   const choiceRe = /^\s*\(?([A-E])[\).:]\s+([\s\S]{1,400})$/;
-  for (const el of document.querySelectorAll('li, label, [role="radio"], [class*="choice" i], [class*="answer" i], [class*="option" i], tr, div, p')) {
+  const cap1 = s => s.slice(0, 420);
+  const visibleText = el => clean(el.innerText || '');
+  let choices = {}, groupEl = null;
+  // S1: elements whose own text starts with an "A." / "(B)" style marker.
+  for (const el of document.querySelectorAll('li, label, [role="radio"], [role="option"], [class*="choice" i], [class*="answer" i], [class*="option" i], tr, div, p')) {
     if (el.children.length > 6 || (el.textContent || '').length > 600 || !visible(el)) continue; // cheap length test before layout work
     const t = clean(el.innerText);
     const m = choiceRe.exec(t);
     if (m && !t.includes('\n\n') && t.length < 420 && !choices[m[1]]) choices[m[1]] = { text: clean(m[2]), el };
   }
+  const isSeq = obj => { const ls = Object.keys(obj).sort(); return ls.length >= 3 && ls.every((l, i) => l === 'ABCDE'[i]); };
+  if (isSeq(choices)) detection.choices = 'prefix';
+  // S2: structure. Radio groups, role=radiogroup/listbox, ordered/unordered lists, and sibling blocks with choice-like classes.
+  const MARKER_CLS = /(^|[\s_-])(letter|label|marker|key|index|bullet|prefix|ordinal|choice-?id)([\s_-]|$)/i;
+  const CHOICE_CLS = /choice|option|answer|distractor|response|alternative/i;
+  const groupFromItems = items => {
+    const out = {};
+    let i = 0;
+    for (const it of items) {
+      if (!visible(it)) continue;
+      let t = visibleText(it);
+      if (!t || t.length > 420 || t.includes('\n\n')) return null;
+      let letter = null;
+      const mk = [...it.querySelectorAll('*')].slice(0, 12).find(c => c.children.length === 0 && MARKER_CLS.test(typeof c.className === 'string' ? c.className : '') && /^\(?[A-E][\).:]?\)?$/.test(clean(c.textContent)));
+      if (mk) { letter = /[A-E]/.exec(mk.textContent)[0]; t = clean(t.replace(clean(mk.textContent), '')); }
+      else { const m = /^\(?([A-E])[\).:]\s*([\s\S]+)$/.exec(t); if (m) { letter = m[1]; t = clean(m[2]); } }
+      t = t.replace(/^[✓✔✗✘×]\s*|\s*[✓✔✗✘×]$/g, '').trim();
+      t = t.replace(/\s*(correct answer|correct choice|your answer)$/i, '').trim();
+      letter ||= 'ABCDE'[i];
+      if (letter !== 'ABCDE'[i]) return null; // out of order: not a choice list
+      out[letter] = { text: t, el: it }; i++;
+      if (i > 5) return null;
+    }
+    return i >= 3 ? out : null;
+  };
+  if (!isSeq(choices)) {
+    const candidates = [];
+    const radios = {};
+    for (const r of document.querySelectorAll('input[type="radio"]')) (radios[r.name || '_'] ||= []).push(r);
+    for (const rs of Object.values(radios)) {
+      if (rs.length < 3 || rs.length > 5) continue;
+      const items = rs.map(r => { let e = r; while (e.parentElement && rs.filter(x => e.parentElement.contains(x)).length === 1 && e.parentElement !== document.body) e = e.parentElement; return e === r ? r.parentElement : e; });
+      if (items.every(Boolean) && new Set(items).size === items.length) candidates.push(items);
+    }
+    for (const g of document.querySelectorAll('[role="radiogroup"], [role="listbox"], [role="group"], ol, ul, [class*="choices" i], [class*="options" i], [class*="answers" i]')) {
+      const kids = [...g.children].filter(c => /^(LI|DIV|LABEL|BUTTON|A|P|TR|SPAN)$/.test(c.tagName) || c.getAttribute('role'));
+      if (kids.length < 3 || kids.length > 5) continue;
+      const gcls = typeof g.className === 'string' ? g.className : '';
+      const evidence = /radiogroup|listbox/.test(g.getAttribute('role') || '') || kids.every(k => /radio|option/.test(k.getAttribute('role') || ''))
+        || CHOICE_CLS.test(gcls) || kids.every(k => CHOICE_CLS.test(typeof k.className === 'string' ? k.className : '')) || g.querySelector('input[type="radio"]')
+        || (g.tagName === 'OL' && /alpha/.test(getComputedStyle(g).listStyleType || ''));
+      if (evidence) candidates.push(kids);
+    }
+    // sibling blocks with choice-like class names under one parent
+    for (const p of new Set([...document.querySelectorAll('[class*="choice" i], [class*="option" i], [class*="answer" i]')].map(e => e.parentElement).filter(Boolean))) {
+      const kids = [...p.children].filter(c => CHOICE_CLS.test(typeof c.className === 'string' ? c.className : ''));
+      if (kids.length >= 3 && kids.length <= 5) candidates.push(kids);
+    }
+    let best = null;
+    for (const items of candidates) { const g = groupFromItems(items); if (g && (!best || Object.keys(g).length > Object.keys(best).length)) best = g; }
+    if (best) { choices = best; detection.choices = 'structure'; }
+  }
   if (Object.keys(choices).length < 3) for (const line of text.split('\n')) {
     const m = choiceRe.exec(line);
-    if (m && !choices[m[1]] && line.length < 420) choices[m[1]] = { text: clean(m[2]) };
+    if (m && !choices[m[1]] && line.length < 420) { choices[m[1]] = { text: clean(m[2]) }; detection.choices = 'text'; }
   }
   const letters = Object.keys(choices).sort();
   const sequential = letters.length >= 3 && letters.every((l, i) => l === 'ABCDE'[i]);
+  if (sequential) { const els = letters.map(l => choices[l].el).filter(Boolean); if (els.length >= 2) { let a = els[0].parentElement; while (a && !els.every(e => a.contains(e))) a = a.parentElement; groupEl = a; } }
 
-  // Which choice is chosen / correct: radio state, aria, and class names commonly used by qbanks.
+  // ---------- which choice is chosen / correct ----------
   const letterOf = el => {
     for (const [l, c] of Object.entries(choices)) if (c.el && (c.el === el || c.el.contains(el) || el.contains(c.el))) return l;
     const m = choiceRe.exec(clean(el.innerText || el.closest('label,li,tr,div')?.innerText));
     return m?.[1] || null;
   };
+  const NEG = /\b(incorrect|wrong|not correct|missed|error)\b/i;
+  const clsCorrect = /(^|[\s_-])(correct|right|is-correct|answer-correct|correct-answer)([\s_-]|$)/i, clsWrong = /incorrect|(^|[\s_-])(wrong|is-wrong|error|danger|missed)([\s_-]|$)/i;
+  const clsChosen = /(^|[\s_-])(selected|chosen|checked|picked|user-?answer|your-?answer|my-?answer|is-selected|user-?selected)([\s_-]|$)/i;
+  const marksOf = el => {
+    const m = { correct: null, wrong: null, chosen: null };
+    const nodes = [el, ...[...el.querySelectorAll('*')].slice(0, 25)];
+    for (const n of nodes) {
+      const cls = typeof n.className === 'string' ? n.className : (n.getAttribute?.('class') || '');
+      if (cls) {
+        if (clsWrong.test(cls)) m.wrong ||= 'class'; else if (clsCorrect.test(cls)) m.correct ||= 'class';
+        if (clsChosen.test(cls)) m.chosen ||= 'class';
+      }
+      const lab = [n.getAttribute('aria-label'), n.title, n.getAttribute('data-state'), n.getAttribute('data-status'), n.getAttribute('data-result')].filter(Boolean).join(' ');
+      if (lab) {
+        if (NEG.test(lab)) m.wrong ||= 'aria'; else if (/\bcorrect\b/i.test(lab)) m.correct ||= 'aria';
+        if (/\b(your (answer|choice|selection|response)|selected|chosen|you (picked|chose|selected))\b/i.test(lab)) m.chosen ||= 'aria';
+      }
+      const dc = n.getAttribute('data-correct') ?? n.getAttribute('data-is-correct') ?? n.getAttribute('data-iscorrect'); if (dc === 'true') m.correct ||= 'data';
+      const ds = n.getAttribute('data-selected') ?? n.getAttribute('data-chosen') ?? n.getAttribute('data-user-answer'); if (ds === 'true') m.chosen ||= 'data';
+      if (n.children.length === 0 && n !== el) { // hidden / badge labels inside a choice: "Correct answer", "Your answer"
+        const lt = clean(n.textContent);
+        if (lt.length < 40) { if (/^(correct( answer| choice)?|right answer)$/i.test(lt)) m.correct ||= 'text'; if (/^(your (answer|choice)|you (selected|chose|picked))$/i.test(lt)) m.chosen ||= 'text'; if (/^(incorrect|wrong)( answer)?$/i.test(lt)) m.wrong ||= 'text'; }
+      }
+      if (n.matches?.('input[type="radio"]:checked, input[type="checkbox"]:checked, [aria-checked="true"], [aria-selected="true"]')) m.chosen ||= 'state';
+    }
+    const t = (el.textContent || '').slice(0, 500);
+    if (/[✓✔]/.test(t)) m.correct ||= 'icon';
+    if (/[✗✘×]/.test(t)) m.wrong ||= 'icon';
+    if (/(^|\s)(correct answer|correct choice|right answer)(\s|$)/i.test(t) && t.length < 500) m.correct ||= 'text';
+    if (/(^|\s)(your answer|you selected|you chose|your choice)(\s|$)/i.test(t)) m.chosen ||= 'text';
+    return m;
+  };
   let chosen = null, correct = null;
-  for (const el of document.querySelectorAll('input[type="radio"]:checked, [aria-checked="true"], [aria-selected="true"]')) { chosen ||= letterOf(el); }
+  const choiceMarks = {};
+  for (const l of letters) if (choices[l].el) choiceMarks[l] = marksOf(choices[l].el);
+  const wrongs = letters.filter(l => choiceMarks[l]?.wrong), rights = letters.filter(l => choiceMarks[l]?.correct), picks = letters.filter(l => choiceMarks[l]?.chosen);
+  if (rights.length === 1) { correct = rights[0]; detection.correct = choiceMarks[correct].correct; }
+  if (picks.length === 1) { chosen = picks[0]; detection.chosen = choiceMarks[chosen].chosen; }
+  // a lone "incorrect" marker is the student's wrong pick; when every wrong option is marked it says nothing about the pick
+  if (!chosen && wrongs.length === 1) { chosen = wrongs[0]; detection.chosen = 'wrong-marker'; }
+  // a correct marker on a single option together with a "chosen" marker on the same one means the student got it right
+  for (const el of document.querySelectorAll('input[type="radio"]:checked, [aria-checked="true"], [aria-selected="true"]')) { if (!chosen) { chosen = letterOf(el); if (chosen) detection.chosen = 'state'; } }
   for (const el of document.querySelectorAll('[class]')) {
     const cls = typeof el.className === 'string' ? el.className : '';
     if (!cls || !visible(el)) continue;
-    if (/(^|[\s_-])(correct|right)([\s_-]|$)|correct-answer|is-correct/i.test(cls) && !/incorrect|wrong/i.test(cls)) correct ||= letterOf(el);
-    if (/(^|[\s_-])(selected|chosen|user-answer|your-answer)([\s_-]|$)/i.test(cls)) chosen ||= letterOf(el);
+    if (!correct && /(^|[\s_-])(correct|right)([\s_-]|$)|correct-answer|is-correct/i.test(cls) && !/incorrect|wrong/i.test(cls)) { correct = letterOf(el); if (correct) detection.correct = 'class'; }
+    if (!chosen && /(^|[\s_-])(selected|chosen|user-answer|your-answer)([\s_-]|$)/i.test(cls)) { chosen = letterOf(el); if (chosen) detection.chosen = 'class'; }
   }
-  const ca = /correct answer(?: is)?[:\s]+\(?([A-E])\)?\b/i.exec(text); if (ca) correct ||= ca[1].toUpperCase();
-  const ya = /your answer(?: was)?[:\s]+\(?([A-E])\)?\b/i.exec(text); if (ya) chosen ||= ya[1].toUpperCase();
+  // Letters in prose must be capital and end the phrase, so "the correct answer is a competitive ..." is not read as choice A.
+  const LET = '\\(?([A-E])(?:\\)|\\b)(?=[\\s]*[.:,;)\\n\\u2014\\u2013-]|\\s*$|\\s+(?:and|because|since|as|is|was)\\b)';
+  const caRe = new RegExp('(?:[Cc]orrect\\s+(?:[Aa]nswer|[Cc]hoice|[Oo]ption)(?:\\s+(?:is|was))?|[Tt]he\\s+(?:[Aa]nswer|[Kk]ey)\\s+is|[Aa]nswer\\s*[:]|[Cc]orrect\\s*[:])[:\\s]+' + LET);
+  const yaRe = new RegExp('(?:[Yy]our\\s+(?:[Aa]nswer|[Cc]hoice|[Ss]election|[Rr]esponse)(?:\\s+was)?|[Yy]ou\\s+(?:[Ss]elected|[Cc]hose|[Pp]icked|[Aa]nswered)(?:\\s+(?:choice|option))?)[:\\s]+' + LET);
+  const ca = caRe.exec(text); if (ca && !correct) { correct = ca[1]; detection.correct = 'text'; }
+  const ya = yaRe.exec(text); if (ya && !chosen) { chosen = ya[1]; detection.chosen = 'text'; }
 
-  // Question id / position (UWorld: "Question Id: 12345"; AAMC/Blueprint: "Question 12 of 59").
-  const qid = (/question\s*id[:#\s]*([A-Za-z0-9-]{3,})/i.exec(text) || /\bQID[:#\s]*(\d{3,})/i.exec(text))?.[1] || null;
-  const pos = /question\s+(\d{1,3})\s+of\s+(\d{1,3})/i.exec(text);
-  const hasExplanation = /\b(explanation|educational objective|rationale|solution)\b/i.test(text) && (correct != null || /correct answer/i.test(text));
+  // ---------- question id / position ----------
+  let qid = (/question\s*id[:#\s]*([A-Za-z0-9-]{3,})/i.exec(text) || /\bQID[:#\s]*(\d{3,})/i.exec(text))?.[1] || null;
+  if (!qid) { const d = document.querySelector('[data-question-id], [data-qid], [data-item-id], [data-itemid]'); qid = d?.getAttribute('data-question-id') || d?.getAttribute('data-qid') || d?.getAttribute('data-item-id') || d?.getAttribute('data-itemid') || null; }
+  if (!qid) qid = /[?&](?:qid|question_?id|item_?id)=([\w-]{3,})/i.exec(location.search)?.[1] || /\/questions?\/(\d{3,})/i.exec(location.pathname)?.[1] || null;
+  const pos = /question\s+(\d{1,3})\s+of\s+(\d{1,3})/i.exec(text) || /\bitem\s+(\d{1,3})\s+of\s+(\d{1,3})/i.exec(text);
 
-  // Stem: text just before the first choice; passage: a long block before the stem.
+  // ---------- explanation: class/id markers, then "Explanation" headings and their following blocks, then plain text ----------
+  const HEAD_RE = /^(?:answer\s+)?(explanation|rationale|solution|educational objective|why (?:this|the) (?:answer|choice)[\w ]*|detailed (?:explanation|solution)|review)\s*:?\s*$/i;
+  const choiceEls = new Set(letters.map(l => choices[l].el).filter(Boolean));
+  const holdsChoices = e => [...choiceEls].filter(c => e.contains(c)).length >= 2;
+  let explanation = null;
+  {
+    let bestEl = null, bestLen = 0;
+    for (const e of document.querySelectorAll('[class*="explanation" i], [id*="explanation" i], [class*="rationale" i], [id*="rationale" i], [data-testid*="explanation" i], [aria-label*="explanation" i], [data-section*="explanation" i]')) {
+      if (!visible(e) || holdsChoices(e) || [...choiceEls].some(c => c.contains(e))) continue;
+      const n = (e.innerText || '').length;
+      if (n > bestLen && n < 8000) { bestEl = e; bestLen = n; }
+    }
+    if (bestEl) { explanation = clean(visibleText(bestEl).replace(/^(?:answer\s+)?(explanation|rationale)\s*:?\s*\n?/i, '')).slice(0, 2500) || null; if (explanation) detection.explanation = 'class'; }
+    if (!explanation) for (const h of document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"], strong, b, dt, summary, .title, [class*="heading" i]')) {
+      if (!HEAD_RE.test(clean(h.textContent)) || !visible(h)) continue;
+      let parts = [], len = 0, n = h.nextElementSibling;
+      if (!n && h.parentElement && h.parentElement.children.length === 1) n = h.parentElement.nextElementSibling; // heading wrapped in a lone div
+      for (; n && len < 2500; n = n.nextElementSibling) {
+        if (/^H[1-6]$/.test(n.tagName) || n.getAttribute('role') === 'heading') break;
+        if (holdsChoices(n)) break;
+        const t = visibleText(n); if (t) { parts.push(t); len += t.length; }
+      }
+      if (!parts.length && h.tagName === 'SUMMARY' && h.parentElement) parts.push(clean(visibleText(h.parentElement).replace(clean(h.textContent), '')));
+      const t = clean(parts.join('\n')).slice(0, 2500);
+      if (t) { explanation = t; detection.explanation = 'heading'; break; }
+    }
+    if (!explanation) {
+      const ex = /(?:^|\n)\s*(explanation|rationale|solution|educational objective)\b[:\s]*/i.exec(text);
+      if (ex) { explanation = clean(text.slice(ex.index + ex[0].length, ex.index + ex[0].length + 2500).split(/\n\s*time\s*spent/i)[0]) || null; if (explanation) detection.explanation = 'text'; }
+    }
+    if (explanation) explanation = explanation.split(/\n\s*time\s*spent/i)[0].trim() || null;
+  }
+  const hasExplanation = !!explanation || (/\b(explanation|educational objective|rationale|solution)\b/i.test(text) && (correct != null || /correct answer/i.test(text)));
+
+  // ---------- subject / system / topic: labelled fields, breadcrumbs, topic-ish classes ----------
+  const LABELS = { subject: /^(subject|discipline|section)$/i, system: /^(system|organ system)$/i, topic: /^(topic|subtopic|sub-topic|concept|content category|foundational concept|category|chapter|lesson|unit)$/i };
+  const found = {};
+  const take = (k, v, how) => { v = clean(v).replace(/^[:\-\s]+/, ''); if (v && v.length >= 2 && v.length <= 90 && !found[k]) { found[k] = v; } };
+  for (const n of [...document.querySelectorAll('dt, th, label, strong, b, span, div, td, li')].slice(0, 1500)) {
+    if (n.children.length > 2) continue;
+    const own = clean(n.textContent);
+    if (own.length > 120 || own.length < 3) continue;
+    const inline = /^([A-Za-z -]{3,22})\s*[:\t]\s*(.{2,90})$/.exec(own);
+    for (const [k, re] of Object.entries(LABELS)) {
+      if (found[k]) continue;
+      if (inline && re.test(inline[1].trim())) { take(k, inline[2]); continue; }
+      if (re.test(own.replace(/\s*:$/, ''))) { const v = n.nextElementSibling; if (v && v.children.length <= 2) take(k, v.textContent); }
+    }
+  }
+  const GENERIC_CRUMB = /^(home|dashboard|qbank|question\s*bank|tests?|review|results?|my\s+\w+|practice|study|menu|back|exam|assessments?|questions?|\d+)$/i;
+  let breadcrumb = [];
+  for (const b of document.querySelectorAll('[aria-label*="breadcrumb" i], nav.breadcrumb, .breadcrumb, .breadcrumbs, [class*="breadcrumb" i], [itemtype*="BreadcrumbList"]')) {
+    const items = [...b.querySelectorAll('li, a, [itemprop="name"]')].map(i => clean(i.textContent)).filter(t => t && t.length <= 60 && !/^[>/»›|]+$/.test(t));
+    const uniq = items.filter((t, i) => items.indexOf(t) === i);
+    if (uniq.length >= 2) { breadcrumb = uniq.slice(0, 8); break; }
+    const flat = clean(b.textContent).split(/\s*[>»›\/|]\s*/).map(clean).filter(t => t && t.length <= 60);
+    if (flat.length >= 2) { breadcrumb = flat.slice(0, 8); break; }
+  }
+  const useful = breadcrumb.filter(c => !GENERIC_CRUMB.test(c));
+  if (!found.topic) for (const e of document.querySelectorAll('[class*="topic" i], [class*="category" i], [data-topic], [class*="subject" i]')) {
+    if (e.children.length > 2 || !visible(e)) continue;
+    const t = clean(e.textContent); if (t.length >= 3 && t.length <= 70 && !/\n/.test(t) && !/^(topic|subject|category)s?:?$/i.test(t)) { (/subject/i.test(typeof e.className === 'string' ? e.className : '') && !found.subject ? (found.subject = t) : (found.topic = t)); if (found.topic) break; }
+  }
+  const subject = found.subject || (useful.length >= 2 ? useful[0] : null), systemName = found.system || null, topic = found.topic || (useful.length ? useful.at(-1) : null);
+  detection.crumbs = breadcrumb.length;
+
+  // ---------- stem: dedicated element, text before the first choice, then the blocks above the choice list ----------
   let stem = null, passage = null;
   if (sequential) {
-    const firstChoice = `${letters[0]}`;
-    const idx = text.search(new RegExp(`(^|\\n)\\s*\\(?${firstChoice}[\\).:]\\s`));
+    const idx = text.search(new RegExp(`(^|\\n)\\s*\\(?${letters[0]}[\\).:]\\s`));
     if (idx > 0) {
       const before = text.slice(0, idx).trim();
       const parts = before.split(/\n\s*\n/).map(clean).filter(Boolean);
       stem = parts.at(-1)?.slice(-1200) || null;
       const rest = parts.slice(0, -1).join('\n\n');
       if (rest.length > 600) passage = rest.slice(-6000);
+      if (stem) detection.stem = 'text';
+    }
+    if (!stem) for (const e of document.querySelectorAll('[class*="stem" i], [class*="question-text" i], [class*="questiontext" i], [class*="question-body" i], [data-testid*="stem" i], [data-testid*="question-text" i], [id*="stem" i]')) {
+      if (!visible(e) || holdsChoices(e)) continue;
+      const t = visibleText(e); if (t.length >= 15 && t.length <= 1500) { stem = t; detection.stem = 'class'; break; }
+    }
+    if (!stem && groupEl) { // nearest preceding text block above the choices, walking up
+      const blocks = [];
+      for (let a = groupEl; a && a !== document.body && blocks.length < 4; a = a.parentElement) {
+        for (let p = a.previousElementSibling; p && blocks.length < 4; p = p.previousElementSibling) {
+          const t = visibleText(p); if (t.length >= 25 && !HEAD_RE.test(t) && !/^question id/i.test(t)) blocks.push(t);
+        }
+        if (blocks.length) break;
+      }
+      if (blocks.length) { stem = blocks[0].slice(-1200); const rest = blocks.slice(1).reverse().join('\n\n'); if (rest.length > 600) passage = rest.slice(-6000); detection.stem = 'structure'; }
     }
   }
-  // Explanation text (shown after answering on most qbanks).
-  let explanation = null;
-  const ex = /(?:^|\n)\s*(explanation|rationale|solution|educational objective)\b[:\s]*/i.exec(text);
-  if (ex) explanation = clean(text.slice(ex.index + ex[0].length, ex.index + ex[0].length + 2500).split(/\n\s*time\s*spent/i)[0]) || null;
 
   // Time spent on this question, when the page shows it ("Time Spent: 1 min 32 sec", "Time spent 01:32", "1m 32s").
   let timeSpent = null;
@@ -114,6 +292,43 @@ export function readPage() {
   return {
     url: location.href, host, title: document.title, frame: window !== window.top,
     kind, stem, passage, choices: Object.fromEntries(letters.map(l => [l, choices[l].text])), chosen, correct, qid,
+    marks: Object.fromEntries(Object.entries(choiceMarks).map(([l, m]) => [l, { correct: !!m.correct, wrong: !!m.wrong, chosen: !!m.chosen }])),
+    subject, system: systemName, topic, breadcrumb, detection,
     position: pos ? `${pos[1]} of ${pos[2]}` : null, hasExplanation, explanation, timeSpent, flagged, selection, text, length: Math.max(fullLength, text.length),
   };
+}
+
+/**
+ * Structure-only snapshot for the "Debug detection" button: tags, ids/classes/roles, attribute NAMES, input state and text-length buckets.
+ * Never returns text, attribute values (except a fixed set of state words) or URLs. Self-contained for chrome.scripting.
+ */
+export function skeletonPage() {
+  const MAX = 900, SKIP = /^(SCRIPT|STYLE|NOSCRIPT|LINK|META|HEAD|TEMPLATE|PATH|DEFS)$/;
+  const STATE = /^(true|false|correct|incorrect|selected|checked|radio|checkbox|button|listbox|option|radiogroup|group|heading|navigation|main|list|listitem|tab|tabpanel|article|region)$/i;
+  const tok = s => String(s || '').split(/\s+/).filter(Boolean).map(t => t.replace(/\d{4,}/g, '#')).slice(0, 8).join('.');
+  const bucket = n => n === 0 ? '0' : n < 20 ? '<20' : n < 100 ? '<100' : n < 400 ? '<400' : n < 1500 ? '<1500' : '1500+';
+  const lines = []; let count = 0;
+  const walk = (el, depth) => {
+    if (count >= MAX || depth > 40) return;
+    if (SKIP.test(el.tagName.toUpperCase())) return;
+    count++;
+    const tag = el.tagName.toLowerCase();
+    const id = el.id ? '#' + tok(el.id).replace(/\./g, '_') : '';
+    const cls = typeof el.className === 'string' && el.className ? '.' + tok(el.className) : '';
+    const attrs = [];
+    for (const a of el.attributes || []) {
+      const n = a.name;
+      if (n === 'class' || n === 'id' || n === 'style') continue;
+      if (n === 'role' || n === 'type' || n === 'aria-checked' || n === 'aria-selected' || n === 'aria-pressed' || n === 'aria-expanded' || /^data-(correct|selected|state|status|result|chosen|is-correct)$/.test(n)) attrs.push(`${n}=${STATE.test(a.value) ? a.value : '*'}`);
+      else if (n.startsWith('aria-') || n.startsWith('data-') || n === 'name' || n === 'for' || n === 'itemprop' || n === 'itemtype') attrs.push(n.replace(/\d{4,}/g, '#'));
+    }
+    const own = [...el.childNodes].filter(c => c.nodeType === 3).reduce((n, c) => n + c.textContent.trim().length, 0);
+    const flags = [];
+    if (el.matches && el.matches(':checked')) flags.push('checked');
+    if (own) flags.push('t' + bucket(own));
+    lines.push(`${'  '.repeat(depth)}${tag}${id}${cls}${attrs.length ? '[' + attrs.join(' ') + ']' : ''}${flags.length ? ' {' + flags.join(' ') + '}' : ''}`);
+    for (const c of el.children) walk(c, depth + 1);
+  };
+  walk(document.body || document.documentElement, 0);
+  return { frame: window !== window.top, host: location.hostname.replace(/^www\./, ''), nodes: count, truncated: count >= MAX, lines };
 }

@@ -1,6 +1,6 @@
 // MCAT Ascend side panel. Reads the active page (all frames) while open and adapts: question pages pre-fill the log,
 // suggest the concept, and give the tutor full context. Nothing read from the page is stored unless you log/save it.
-import { readPage, probePage } from './reader.js';
+import { readPage, probePage, skeletonPage } from './reader.js';
 import { readResultsPage } from './tablereader.js';
 
 const $ = id => document.getElementById(id);
@@ -128,7 +128,8 @@ async function scanOnce(force) {
 }
 async function guessConcept() {
   const s = page.snap; if (!s) return;
-  const text = s.stem ? [s.passage, s.stem, ...Object.values(s.choices)].filter(Boolean).join('\n') : s.text;
+  const hint = [s.subject, s.system, s.topic, ...(s.breadcrumb || [])].filter(Boolean).join(' ');
+  const text = s.stem ? [hint, s.passage, s.stem, ...Object.values(s.choices)].filter(Boolean).join('\n') : s.text;
   try { page.guesses = await api('/concept/guess', { method: 'POST', body: { text: text.slice(0, 8000) } }); } catch { page.guesses = []; }
   renderPage(page.snap); autofill(page.snap);
 }
@@ -145,6 +146,7 @@ function renderPage(s, msg) {
   if (s.chosen) facts.append(el('span', 'fact' + (s.correct ? (s.chosen === s.correct ? ' good' : ' bad') : ''), `You: ${s.chosen}`));
   if (s.correct) facts.append(el('span', 'fact good', `Correct: ${s.correct}`));
   if (s.hasExplanation) facts.append(el('span', 'fact', 'Explanation shown'));
+  for (const [k, v] of [['Subject', s.subject], ['System', s.system], ['Topic', s.topic]]) if (v) facts.append(el('span', 'fact', `${k}: ${v}`));
   for (const g of page.guesses.slice(0, 2)) {
     const c = el('span', 'fact concept', `◆ ${g.name}`); c.title = 'Use this concept in the log';
     c.onclick = () => { const x = concepts.find(k => k.id === g.id); if (x) { $('concept').value = x.label; userTouched.concept = true; toast('Concept set'); } };
@@ -155,13 +157,38 @@ function renderPage(s, msg) {
   else if (s.kind === 'article') parts.push(el('p', 'stem', s.title));
   box.replaceChildren(...parts, facts);
   $('actions').hidden = false;
+  renderDetail(s);
   $('whywrong').hidden = !(s.chosen && s.correct && s.chosen !== s.correct);
   const sel = $('selection');
   sel.hidden = !s.selection; sel.textContent = s.selection ? `Highlighted: ${s.selection}` : '';
 }
 
+// What the reader saw, for the user to check. Shown only; nothing here is sent anywhere or saved.
+function renderDetail(s) {
+  const d = $('detail'), body = $('detailbody');
+  const letters = Object.keys(s.choices || {});
+  if (!letters.length && !s.explanation) { d.hidden = true; body.replaceChildren(); return; }
+  d.hidden = false;
+  const rows = letters.map(l => {
+    const m = s.marks?.[l] || {};
+    const isRight = s.correct === l, isMine = s.chosen === l;
+    const r = el('div', 'row' + (isRight ? ' is-correct' : isMine && s.correct ? ' is-wrong' : ''));
+    r.append(el('b', '', l), el('span', '', s.choices[l]));
+    const tags = [isMine ? 'your pick' : '', isRight ? 'correct' : ''].filter(Boolean).join(', ');
+    if (tags) r.lastChild.append(el('span', 'mark', tags));
+    return r;
+  });
+  const parts = [...rows];
+  if (s.explanation) parts.push(el('div', 'expl', s.explanation));
+  const det = s.detection || {};
+  const how = [det.choices && `choices: ${det.choices}`, det.correct && `correct: ${det.correct}`, det.chosen && `yours: ${det.chosen}`, det.stem && `stem: ${det.stem}`, det.explanation && `explanation: ${det.explanation}`].filter(Boolean).join(' · ');
+  if (how) parts.push(el('div', 'meta', `Found via ${how}`));
+  if (s.breadcrumb?.length) parts.push(el('div', 'meta', s.breadcrumb.join(' › ')));
+  body.replaceChildren(...parts);
+}
+
 function setLetter(id, v) { pick[id] = v || ''; for (const x of $(id).children) x.classList.toggle('on', x.dataset.v === pick[id]); }
-const AUTO_FIELDS = ['qid', 'concept', 'secs', 'tags', 'front', 'back'];
+const AUTO_FIELDS = ['qid', 'concept', 'secs', 'tags', 'front', 'back', 'gap', 'aamc', 'move528'];
 function clearAuto() { for (const id of AUTO_FIELDS) { $(id).classList.remove('auto'); if (!userTouched[id] && id !== 'tags') $(id).value = ''; } }
 function fill(id, value) { if (userTouched[id] || value == null || value === '') return; if ($(id).value !== String(value)) { $(id).value = value; } $(id).classList.add('auto'); }
 function autofill(s) {
@@ -197,7 +224,8 @@ function pageContext() {
   const s = page.snap; if (!s) return null;
   if (s.stem) {
     const lines = [s.passage && `Passage:\n${s.passage}`, `Question: ${s.stem}`, ...Object.entries(s.choices).map(([k, v]) => `${k}. ${v}`),
-      s.chosen && `Student chose: ${s.chosen}`, s.correct && `Marked correct on page: ${s.correct}`];
+      s.chosen && `Student chose: ${s.chosen}`, s.correct && `Marked correct on page: ${s.correct}`,
+      s.explanation && `Explanation on page: ${s.explanation.slice(0, 1200)}`, (s.subject || s.topic) && `Page topic: ${[s.subject, s.system, s.topic].filter(Boolean).join(' / ')}`];
     return lines.filter(Boolean).join('\n').slice(0, 12000);
   }
   return `${s.title}\n\n${s.selection ? `Highlighted: ${s.selection}\n\n` : ''}${s.text}`.slice(0, 12000);
@@ -231,19 +259,45 @@ function letters(id) {
   $(id).replaceChildren(...'ABCDE'.split('').map(l => { const b = document.createElement('button'); b.type = 'button'; b.textContent = l; b.dataset.v = l; return b; }));
   segmented(id, true);
 }
+// Your own notes plus the three short AI-drafted notes. This is the only free text that is stored with an attempt.
+function composeNotes() {
+  const parts = [['My reasoning', $('reason').value], ['Reasoning gap', $('gap').value], ['AAMC logic', $('aamc').value], ['528 move', $('move528').value]]
+    .map(([k, v]) => [k, v.trim().slice(0, k === 'My reasoning' ? 1500 : 400)]).filter(([, v]) => v);
+  if (parts.length === 1 && parts[0][0] === 'My reasoning') return parts[0][1]; // unchanged format when only your own note exists
+  return parts.map(([k, v]) => `${k}: ${v}`).join('\n');
+}
 async function logQuestion() {
   const c = concepts.find(x => x.label === $('concept').value);
   if ($('concept').value && !c) return toast('Pick a concept from the list', 'bad');
   try {
     const r = await api('/attempts', { method: 'POST', body: { source: page.source, external_id: $('qid').value.trim() || undefined, concept_id: c?.id,
       correct: pick.result === '1', confidence: +pick.conf, seconds: +$('secs').value || undefined,
-      my_answer: pick.mine || undefined, correct_answer: pick.keyans || undefined, reasoning: $('reason').value || undefined } });
+      my_answer: pick.mine || undefined, correct_answer: pick.keyans || undefined, reasoning: composeNotes() || undefined,
+      topic_label: page.snap?.topic || undefined } });
     toast(r.missed_id ? 'Logged · sent to Missed Questions' : 'Logged', 'good');
-    for (const id of ['qid', 'secs', 'reason']) $(id).value = '';
+    for (const id of ['qid', 'secs', 'reason', 'gap', 'aamc', 'move528']) { $(id).value = ''; $(id).classList.remove('auto'); }
     setLetter('mine', ''); setLetter('keyans', '');
     userTouched = { ...userTouched, mine: true, keyans: true, qid: true, result: true, secs: true, concept: true }; // don't re-fill the same question
     for (const id of ['qid', 'secs', 'concept']) $(id).classList.remove('auto');
   } catch (e) { toast(e.message, 'bad'); }
+}
+// Streams one tutor reply. onText gets the text so far. Throws on server/stream errors.
+async function streamTutor(question, ctx, onText) {
+  const r = await fetch(base() + '/api/tutor', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ascend-token': cfg.key }, body: JSON.stringify({ question, context: ctx }) });
+  if (!r.ok) throw new Error((await r.json()).error);
+  const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '', citations = null;
+  for (;;) {
+    const { value, done } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true }); let i;
+    while ((i = buf.indexOf('\n\n')) >= 0) {
+      const ev = buf.slice(0, i); buf = buf.slice(i + 2);
+      const type = /^event: (\w+)/m.exec(ev)?.[1], data = JSON.parse(/^data: (.*)$/m.exec(ev)?.[1] || 'null');
+      if (type === 'text') { text += data; onText?.(text); }
+      if (type === 'error') throw new Error(data.error);
+      if (type === 'done' && data.citations?.length) citations = data.citations;
+    }
+  }
+  return { text, citations };
 }
 async function askTutor(question) {
   const q = (question ?? $('ask').value).trim(); if (!q) return;
@@ -253,23 +307,72 @@ async function askTutor(question) {
   if (page.guesses[0]) ctx.concept_name = page.guesses[0].name;
   $('asktutor').disabled = true;
   try {
-    const r = await fetch(base() + '/api/tutor', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ascend-token': cfg.key }, body: JSON.stringify({ question: q, context: ctx }) });
-    if (!r.ok) throw new Error((await r.json()).error);
-    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '';
-    for (;;) {
-      const { value, done } = await rd.read(); if (done) break;
-      buf += dec.decode(value, { stream: true }); let i;
-      while ((i = buf.indexOf('\n\n')) >= 0) {
-        const ev = buf.slice(0, i); buf = buf.slice(i + 2);
-        const type = /^event: (\w+)/m.exec(ev)?.[1], data = JSON.parse(/^data: (.*)$/m.exec(ev)?.[1] || 'null');
-        if (type === 'text') { text += data; out.textContent = text; out.scrollTop = out.scrollHeight; }
-        if (type === 'error') throw new Error(data.error);
-        if (type === 'done' && data.citations?.length) out.append(Object.assign(document.createElement('div'), { className: 'meta', textContent: 'From your vault: ' + data.citations.map(c => c.title).join(', ') }));
-      }
-    }
+    const r = await streamTutor(q, ctx, t => { out.textContent = t; out.scrollTop = out.scrollHeight; });
+    if (r.citations) out.append(Object.assign(document.createElement('div'), { className: 'meta', textContent: 'From your vault: ' + r.citations.map(c => c.title).join(', ') }));
     if (question == null) $('ask').value = '';
   } catch (e) { out.textContent = e.message; } finally { $('asktutor').disabled = false; }
 }
+
+// ---------- AI analysis: reasoning gap / AAMC logic / 528 move ----------
+// The page text goes to the local AI as context (same switch as the tutor). The reply is three short notes in the AI's own words;
+// only those notes (and what you type) are ever stored, never the question or explanation.
+const ANALYZE_PROMPT = `ANALYSIS_JSON Reply with ONLY a JSON object with exactly these string keys, no markdown:
+"gap": where my reasoning most likely slipped, given what I picked, the marked answer and my notes (if I was right, what to double-check);
+"aamc_logic": the reasoning pattern or skill this kind of item is built around and what the right answer must satisfy;
+"move_528": the concrete steps a top scorer takes on an item like this, in order.
+Each value: at most 2 short sentences, in your own words. Do not quote or copy the question, the answer choices or the explanation; describe the reasoning in general terms.`;
+function parseAnalysis(text) {
+  const m = /\{[\s\S]*\}/.exec(text || ''); if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]);
+    const f = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 400) : '');
+    const r = { gap: f(j.gap), aamc_logic: f(j.aamc_logic ?? j.aamc), move_528: f(j.move_528 ?? j.move) };
+    return r.gap || r.aamc_logic || r.move_528 ? r : null;
+  } catch { return null; }
+}
+async function analyze() {
+  const s = page.snap;
+  if (!s?.stem) return toast('Open a question first', 'bad');
+  if (!$('sendpage').checked) return toast('Turn on “Include this page” in the Tutor tab to let the AI read the question', 'bad');
+  const reason = $('reason').value.trim();
+  const ctx = { no_store: true, screen: `browser: ${page.label}`, detail: s.title?.slice(0, 120), question: [pageContext(), reason && `Student's own reasoning: ${reason}`].filter(Boolean).join('\n').slice(0, 3900) };
+  if (page.guesses[0]) ctx.concept_name = page.guesses[0].name;
+  const btns = [$('analyze'), $('analyzelog')]; btns.forEach(b => { b.disabled = true; });
+  const old = $('analyze').textContent; $('analyze').textContent = 'Analyzing…';
+  try {
+    const r = parseAnalysis((await streamTutor(ANALYZE_PROMPT, ctx)).text);
+    if (!r) throw new Error('The AI did not return the three notes. Try again.');
+    if (page.snap?.stem !== s.stem) return; // moved to another question meanwhile
+    fill('gap', r.gap); fill('aamc', r.aamc_logic); fill('move528', r.move_528);
+    toast('Drafted: check and edit before logging', 'good');
+  } catch (e) { toast(e.message, 'bad'); } finally { btns.forEach(b => { b.disabled = false; }); $('analyze').textContent = old; }
+}
+
+// ---------- debug detection: structure only, no text ----------
+async function debugDetection() {
+  const out = $('debugout'), note = $('debugnote');
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.url || !/^https?:/.test(tab.url)) { note.hidden = false; note.textContent = 'Open a web page first.'; return; }
+  let frames;
+  try { frames = (await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: skeletonPage })).map(r => r.result).filter(Boolean); }
+  catch { note.hidden = false; note.textContent = 'This page can’t be read by extensions.'; return; }
+  const s = page.snap;
+  const head = ['# MCAT Ascend detection debug: structure only (tags, ids, classes, roles, attribute names, text-length buckets). No page text.',
+    `host: ${s?.host || new URL(tab.url).hostname} | frames: ${frames.length} | extension ${chrome.runtime.getManifest().version}`];
+  if (s) {
+    const det = s.detection || {};
+    head.push(`detected: kind=${s.kind} choices=${Object.keys(s.choices).join('') || '-'} chosen=${s.chosen || '-'} correct=${s.correct || '-'} qid=${s.qid ? 'yes' : 'no'} stem=${s.stem ? 'yes' : 'no'} explanation=${s.explanation ? 'yes' : 'no'} subject=${s.subject ? 'yes' : 'no'} topic=${s.topic ? 'yes' : 'no'} crumbs=${det.crumbs || 0}`);
+    head.push(`strategies: ${JSON.stringify({ choices: det.choices, correct: det.correct, chosen: det.chosen, stem: det.stem, explanation: det.explanation })}`);
+    head.push(`marks: ${Object.entries(s.marks || {}).map(([l, m]) => `${l}:${m.correct ? 'C' : ''}${m.wrong ? 'W' : ''}${m.chosen ? 'S' : ''}`).join(' ') || '-'}`);
+  }
+  const body = frames.map((f, i) => `\n## frame ${i}${f.frame ? ' (iframe)' : ' (top)'} ${f.host} nodes=${f.nodes}${f.truncated ? ' TRUNCATED' : ''}\n${f.lines.join('\n')}`);
+  const txt = [...head, ...body].join('\n');
+  out.hidden = false; out.value = txt;
+  let copied = false;
+  try { await navigator.clipboard.writeText(txt); copied = true; } catch { out.select(); }
+  note.hidden = false; note.textContent = copied ? 'Copied the page structure (no text). Paste it where you are tuning detection.' : 'Select all and copy the structure below (no text).';
+}
+
 function showTab(name) {
   for (const t of document.querySelectorAll('.tabs button')) t.setAttribute('aria-selected', String(t.dataset.tab === name));
   for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== name;
@@ -328,6 +431,9 @@ async function runImport() {
 
 // ---------- wiring ----------
 $('importpage').onclick = readImportPage;
+$('analyze').onclick = analyze;
+$('analyzelog').onclick = analyze;
+$('debugdet').onclick = debugDetection;
 $('impgo').onclick = runImport;
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
 segmented('result'); segmented('conf'); letters('mine'); letters('keyans');

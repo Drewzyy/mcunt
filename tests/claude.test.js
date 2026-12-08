@@ -154,7 +154,7 @@ test('resolveClaude (win32): native claude.exe in ~/.local/bin wins, then PATH e
   const shim = resolveClaude({ env, platform: 'win32', exists: has(['C:\\Users\\Ann\\AppData\\Roaming\\npm\\claude.cmd']) });
   assert.deepEqual(shim, { bin: 'C:\\Users\\Ann\\AppData\\Roaming\\npm\\claude.cmd', shell: true, kind: 'npm-shim' });
   assert.deepEqual(resolveClaude({ env, platform: 'win32', exists: () => false }), { bin: 'claude', shell: false, kind: 'path' });
-  assert.deepEqual(resolveClaude({ env: {}, platform: 'linux' }), { bin: 'claude', shell: false, kind: 'path' });
+  assert.deepEqual(resolveClaude({ env: {}, platform: 'linux', exists: () => false }), { bin: 'claude', shell: false, kind: 'path' });
 });
 
 test('resolveClaude: ASCEND_CLAUDE_BIN overrides everything; a .cmd override on Windows runs through the shell', () => {
@@ -207,4 +207,21 @@ test('createClaude on Windows with only an npm shim: status probes through the s
   assert.equal(st.installed, true); assert.equal(st.signed_in, true);
   assert.ok(calls.every(c => c.opts.shell === true));
   assert.equal(calls[0].bin, '"C:\\n\\claude.cmd"');
+});
+
+test('resolveClaude (mac/linux): finds claude outside the GUI PATH (~/.local/bin, ~/.claude/local, homebrew), then PATH', () => {
+  const has = list => p => list.includes(p);
+  const env = { HOME: '/Users/ann', PATH: '/usr/bin:/opt/x/bin' };
+  assert.deepEqual(resolveClaude({ env, platform: 'darwin', exists: has(['/Users/ann/.local/bin/claude', '/opt/homebrew/bin/claude']) }), { bin: '/Users/ann/.local/bin/claude', shell: false, kind: 'native' });
+  assert.equal(resolveClaude({ env, platform: 'darwin', exists: has(['/Users/ann/.claude/local/claude']) }).bin, '/Users/ann/.claude/local/claude');
+  assert.equal(resolveClaude({ env, platform: 'darwin', exists: has(['/opt/homebrew/bin/claude']) }).bin, '/opt/homebrew/bin/claude');
+  assert.equal(resolveClaude({ env, platform: 'darwin', exists: has(['/opt/x/bin/claude']) }).bin, '/opt/x/bin/claude');
+});
+
+test('askTutor with no_store saves nothing', async () => {
+  const db = openDb(':memory:'); seedCurriculum(db);
+  const { spawnImpl } = fakeSpawn(c => emit(c, SAMPLE));
+  const r = await askTutor({ db, vaultDir: path.resolve('vault'), question: 'analyze', ctx: { question: 'stem text', no_store: true }, runClaude: o => runClaude({ ...o, spawnImpl }) });
+  assert.ok(r.text);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM tutor_message').get().n, 0);
 });

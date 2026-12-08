@@ -27,6 +27,13 @@ const base = `http://127.0.0.1:${app.server.address().port}`;
 const browser = await chromium.launch();
 const errors = [];
 let passed = 0;
+const NAV_RENAMED = { 'Question Lab': 'Log Questions', 'Missed Questions': 'Question Review', 'Strategies': 'Strats' };
+async function nav(pg, label) {
+  label = NAV_RENAMED[label] || label;
+  const link = pg.locator('nav a', { hasText: label }).first();
+  if (!(await link.isVisible())) await pg.locator('nav details.nav-more > summary').click();
+  await link.click();
+}
 const step = async (name, fn) => { await fn(); passed++; console.log('ok -', name); };
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
@@ -54,7 +61,7 @@ try {
   });
 
   await step('settings: profile, rest days, resource', async () => {
-    await page.click('nav >> text=Settings');
+    await nav(page, 'Settings');
     await page.fill('#s-name', 'Andrew'); await page.fill('#s-exam_date', '2027-04-24');
     await page.fill('#s-target_score', '520'); await page.fill('#s-daily_hours', '5');
     await page.click('text=Save profile');
@@ -66,7 +73,7 @@ try {
   });
 
   await step('log a confident miss and a correct attempt', async () => {
-    await page.click('nav >> text=Question Lab');
+    await nav(page, 'Question Lab');
     await page.selectOption('#l-concept', 'enzyme-inhibition');
     await page.selectOption('#l-correct', '0'); await page.selectOption('#l-conf', '4');
     await page.fill('#l-mine', 'C'); await page.fill('#l-key', 'A'); await page.fill('#l-why', 'Thought Vmax drops for competitive');
@@ -79,7 +86,7 @@ try {
   });
 
   await step('diagnose the miss in Missed Questions', async () => {
-    await page.click('nav >> text=Missed Questions');
+    await nav(page, 'Missed Questions');
     await page.click('text=Enzyme inhibition');
     await page.fill('[data-k=why_wrong]', 'Mixed up competitive and noncompetitive');
     await page.fill('[data-k=corrected_understanding]', 'Competitive: Km up, Vmax unchanged');
@@ -89,7 +96,7 @@ try {
   });
 
   await step('mission has data-driven tasks with reasons and can be checked off', async () => {
-    await page.click('nav >> text=Daily Checklist');
+    await nav(page, 'Daily Checklist');
     await page.click('text=Regenerate');
     await page.waitForSelector('text=Mission rebuilt');
     await page.waitForSelector('.task .why');
@@ -101,7 +108,7 @@ try {
   });
 
   await step('import plan file: checklist, coach mood, schedule', async () => {
-    await page.click('nav >> text=Settings');
+    await nav(page, 'Settings');
     await page.setInputFiles('input[type=file][accept^=".html"]', path.resolve('tests/fixtures/command-center.html'));
     await page.click('button:has-text("Import"):not(:has-text("plan"))');
     await page.waitForSelector('text=Import report');
@@ -109,16 +116,16 @@ try {
     assert.match(rep, /4 days, 7 plan items/); assert.match(rep, /2 coach images/);
     assert.doesNotMatch(rep, /Filled in/); // exam date + target were already set by the user
     assert.match(await page.locator('#countdown').innerText(), /Apr 24/);
-    await page.click('nav >> text=Daily Checklist');
+    await nav(page, 'Daily Checklist');
     await page.waitForSelector('.coach-dock .coach-name:has-text("Turtle")');
     await page.waitForSelector('.coach-img');
     await page.screenshot({ path: `${shots}/08-checklist.png`, fullPage: true });
-    await page.click('nav >> text=Daily Schedule');
+    await nav(page, 'Daily Schedule');
     await page.waitForSelector('main h1:has-text("Daily Schedule")');
   });
 
   await step('import question tracker xlsx from Settings', async () => {
-    await page.click('nav >> text=Settings');
+    await nav(page, 'Settings');
     await page.setInputFiles('input[type=file][accept^=".xlsx"]', path.resolve('tests/fixtures/q-tracker.xlsx'));
     await page.locator('.card:has-text("Import your question tracker") button:has-text("Import")').click();
     await page.waitForSelector('text=6 graded questions read');
@@ -131,11 +138,11 @@ try {
     const soon = new Date(Date.now() + 10 * 86400000), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const html = fs.readFileSync('tests/fixtures/command-center.html', 'utf8').replace('Jan 2, 2027', `${M[soon.getMonth()]} ${soon.getDate()}, ${soon.getFullYear()}`);
     const f = path.join(dataDir, 'cc-soon.html'); fs.writeFileSync(f, html);
-    await page.click('nav >> text=Settings');
+    await nav(page, 'Settings');
     await page.setInputFiles('input[type=file][accept^=".html"]', f);
     await page.click('button:has-text("Import"):not(:has-text("plan"))');
     await page.waitForSelector('text=Your arsenal:');
-    await page.click('nav >> text=Dashboard');
+    await nav(page, 'Dashboard');
     await page.waitForSelector('#arsenal');
     const t = await page.locator('#arsenal').innerText();
     assert.match(t, /AAMC Official Prep/i); assert.match(t, /10 days left/); assert.match(t, /Access ends .*, in 10 days/);
@@ -146,7 +153,7 @@ try {
     assert.equal(await page.locator('#arsenal a[href="https://www.uworld.com/"]').count(), 1);
     assert.match(t, /0\/1 planned tasks/);
     await page.screenshot({ path: `${shots}/11-arsenal.png`, fullPage: true });
-    await page.click('nav >> text=Strategies');
+    await nav(page, 'Strategies');
     await page.waitForSelector('text=Passage 1–5');
     assert.match(await page.locator('main').innerText(), /Map, don't summarize/);
     await page.locator('textarea[aria-label="B/B notes"]').fill('controls first');
@@ -162,13 +169,13 @@ try {
   });
 
   await step('exam logging validates section sums', async () => {
-    await page.click('nav >> text=Full-Length Exams');
+    await nav(page, 'Full-Length Exams');
     await page.fill('#e-date', '2026-11-15'); await page.fill('#e-cp', '127'); await page.fill('#e-cars', '126'); await page.fill('#e-bb', '128'); await page.fill('#e-ps', '129');
     await page.click('text=Log exam'); await page.waitForSelector('td:has-text("510")');
   });
 
   await step('dashboard reflects real records', async () => {
-    await page.click('nav >> text=Dashboard');
+    await nav(page, 'Dashboard');
     await page.waitForSelector('text=Latest full-length');
     const t = await page.locator('main').innerText();
     assert.match(t, /510/); assert.match(t, /50% correct/);
@@ -176,10 +183,10 @@ try {
   });
 
   await step('dark mode applies and persists', async () => {
-    await page.click('nav >> text=Settings'); await page.click('.chip:has-text("dark")');
+    await nav(page, 'Settings'); await page.click('.chip:has-text("dark")');
     await page.waitForTimeout(300); await page.reload(); await page.waitForSelector('text=Latest full-length').catch(() => {});
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
-    await page.click('nav >> text=Dashboard'); await page.waitForSelector('text=Latest full-length');
+    await nav(page, 'Dashboard'); await page.waitForSelector('text=Latest full-length');
     await page.screenshot({ path: `${shots}/02-dashboard-dark.png`, fullPage: true });
   });
 
@@ -189,7 +196,7 @@ try {
   });
 
   await step('vault search returns indexed note and opens it', async () => {
-    await page.click('nav >> text=Obsidian');
+    await nav(page, 'Obsidian');
     await page.fill('input[aria-label="Search vault"]', 'competitive inhibitor Km');
     await page.waitForSelector('main a:has-text("Enzyme Inhibition")');
     await page.click('main a:has-text("Enzyme Inhibition")'); await page.waitForSelector('.modal .note-body');
@@ -505,7 +512,7 @@ try {
     assert.ok(over <= 1, `overflow ${over}px`);
   });
 
-  for (const r of ['curriculum', 'anki', 'analytics', 'reports', 'practice', 'videos', 'labs', 'help', 'tutor', 'strategies']) await step(`route ${r} renders`, async () => {
+  for (const r of ['curriculum', 'anki', 'analytics', 'reports', 'practice', 'videos', 'labs', 'help', 'tutor', 'strategies', 'drill', 'plan']) await step(`route ${r} renders`, async () => {
     await page.goto(`${base}/#${r}`); await page.waitForSelector('main h1');
     assert.equal(await page.locator('main:has-text("Something went wrong")').count(), 0);
   });

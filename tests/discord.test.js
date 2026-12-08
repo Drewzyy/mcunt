@@ -250,3 +250,86 @@ test('sync merge keeps the earliest post for a key and ignores nothing else', as
   mergeSnapshot(db, snap('b', '2026-12-03T13:00:10.000Z')); mergeSnapshot(db, snap('a', '2026-12-03T13:00:05.000Z')); mergeSnapshot(db, snap('c', '2026-12-03T13:00:30.000Z'));
   assert.equal(db.prepare('SELECT device FROM discord_sent').get().device, 'a');
 });
+
+// ---------- real HTTP delivery (local capture server stands in for discord.com) ----------
+import http from 'node:http';
+import { httpFetch } from '../server/engine/httpFetch.js';
+
+async function capture(handler) {
+  const posts = [];
+  const srv = http.createServer((req, res) => {
+    let b = ''; req.on('data', c => (b += c));
+    req.on('end', () => { posts.push({ url: req.url, headers: req.headers, raw: b }); handler ? handler(req, res, posts.length) : res.writeHead(204).end(); });
+  });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${srv.address().port}`;
+  D._allowTestOrigin(origin);
+  return { posts, origin, url: `${origin}/api/webhooks/123456789012345678/${TOKEN}`, close: () => { D._allowTestOrigin(null); srv.close(); } };
+}
+
+test('delivery over real HTTP: test message and scheduled tick both arrive with JSON, content-length and a User-Agent (httpFetch = the jitless transport)', async () => {
+  const cap = await capture();
+  try {
+    const dataDir = tmp('dc-int-'), vault = tmp('dc-vault-');
+    const app = createApp({ dataDir, vaultDir: vault, fetchImpl: httpFetch });
+    S.updateProfile(app.db, { daily_hours: 4, rest_days: [] });
+    seedCurriculum(app.db);
+    D.setWebhookUrl(dataDir, cap.url);
+    const base = await new Promise(r => app.server.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${app.server.address().port}`)));
+    const api = async (m, p, body) => (await fetch(base + '/api' + p, { method: m, headers: { 'content-type': 'application/json', 'x-ascend-token': app.token, authorization: `Bearer ${app.token}` }, body: body ? JSON.stringify(body) : undefined })).json();
+    const t = await api('POST', '/discord/test');
+    assert.equal(t.ok, true, JSON.stringify(t));
+    assert.equal(cap.posts.length, 1);
+    const p = cap.posts[0];
+    assert.equal(p.headers['content-type'], 'application/json'); assert.ok(p.headers['user-agent'], 'Discord/Cloudflare reject requests without a User-Agent');
+    assert.equal(+p.headers['content-length'], Buffer.byteLength(p.raw)); assert.equal(JSON.parse(p.raw).embeds[0].title, 'Test message');
+    D.saveSettings(app.db, { enabled: true });
+    const r = await app.discordTick(at(8, 5));
+    assert.ok(r.sent.length >= 1, JSON.stringify(r));
+    assert.equal(cap.posts.length, 1 + r.sent.length);
+    const st = await api('GET', '/discord');
+    assert.equal(st.log[0].status, 'sent'); assert.equal(st.log.at(-1).type, 'test'); assert.ok(st.log.every(l => l.http === 204 || l.http === 200));
+    app.stopSync(); app.server.close();
+  } finally { cap.close(); }
+});
+
+test('failures are explained: Cloudflare-style 403 (HTML) is not treated as a dead webhook; 404 JSON is; network error says it could not reach Discord', async () => {
+  let mode = 'cf';
+  const cap = await capture((req, res) => mode === 'cf' ? res.writeHead(403, { 'content-type': 'text/html' }).end('error code: 1010') : res.writeHead(404, { 'content-type': 'application/json' }).end('{"message":"Unknown Webhook","code":10015}'));
+  try {
+    const { db, dataDir } = setup(); D.setWebhookUrl(dataDir, cap.url);
+    let r = await D.sendTest({ db, dataDir, fetchImpl: httpFetch, now: at(8) });
+    assert.equal(r.ok, false); assert.match(r.message, /network refused the request \(HTTP 403/);
+    const tk = await D.tick({ db, dataDir, fetchImpl: httpFetch, now: at(8, 5) });
+    assert.equal(tk.skipped, 'failed');
+    const bo = D.getBackoff(db); assert.ok(new Date(bo.until) - at(8, 5) <= 60000, 'a 403 from the CDN must not park delivery for 6 hours');
+    mode = 'dead';
+    r = await D.sendTest({ db, dataDir, fetchImpl: httpFetch, now: at(9) });
+    assert.match(r.message, /webhook is not valid/);
+    const dead = D.state(db, dataDir, at(9));
+    assert.ok(dead.log[0].detail && dead.log[0].via, 'log carries detail and transport');
+  } finally { cap.close(); }
+  const { db, dataDir } = setup(); D.setWebhookUrl(dataDir, URL1);
+  const r = await D.sendTest({ db, dataDir, fetchImpl: () => Promise.reject(new Error('getaddrinfo ENOTFOUND discord.com')), now: at(8) });
+  assert.match(r.message, /Could not reach Discord: getaddrinfo ENOTFOUND/);
+});
+
+test('scheduler run records last_tick so a silent scheduler is visible in GET /api/discord', async () => {
+  const { db, dataDir } = setup(); const f = stub({ status: 204 });
+  const sch = D.createDiscordScheduler({ db, dataDir, getVaultDir: () => null }, { fetchImpl: f });
+  await sch.tick(at(3, 0));
+  const lt = D.state(db, dataDir).last_tick; assert.equal(lt.skipped, 'quiet'); assert.ok(lt.at);
+});
+
+test('httpFetch default User-Agent, and HTTPS_PROXY makes it CONNECT through the proxy', async () => {
+  const seen = []; const srv = http.createServer((q, s) => { seen.push(q.headers['user-agent']); s.end('ok'); });
+  const proxyHits = []; const proxy = http.createServer(); proxy.on('connect', (req, sock) => { proxyHits.push(req.url); sock.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); });
+  await Promise.all([srv, proxy].map(x => new Promise(r => x.listen(0, '127.0.0.1', r))));
+  const old = process.env.HTTPS_PROXY;
+  try {
+    await (await httpFetch(`http://127.0.0.1:${srv.address().port}/`)).text(); assert.match(seen[0], /MCATAscend/);
+    process.env.HTTPS_PROXY = `http://127.0.0.1:${proxy.address().port}`;
+    await assert.rejects(httpFetch('https://discord.com/api/webhooks/x'), /proxy refused the tunnel \(HTTP 502\)/);
+    assert.deepEqual(proxyHits, ['discord.com:443']);
+  } finally { if (old === undefined) delete process.env.HTTPS_PROXY; else process.env.HTTPS_PROXY = old; srv.close(); proxy.close(); }
+});

@@ -25,13 +25,19 @@ export const STREAK_MILESTONES = [7, 14, 30];
 const LOG_MAX = 30;
 const SECRET_FILE = 'discord.secret.json';
 const MAX_RETRY_WAIT_S = 30;               // a 429 asking for longer than this is deferred, not slept on
+export const USER_AGENT = 'MCATAscend/0.13 (local notifications; webhook client)'; // Discord's CDN (Cloudflare) answers 403 to requests with no User-Agent
 const BACKOFF_MIN = [1, 2, 4, 8, 16, 30];  // minutes, after consecutive failures
 
 // https://discord.com/api/webhooks/<id>/<token>, also discordapp.com, ptb. and canary., with an optional /v<N>
 export const WEBHOOK_RE = /^https:\/\/(?:(?:ptb|canary)\.)?(?:discord|discordapp)\.com\/api\/(?:v\d+\/)?webhooks\/(\d{15,25})\/([A-Za-z0-9._-]{20,120})$/;
+// TEST ONLY: lets an integration test point the webhook at a local capture server (http://127.0.0.1:<port>/api/webhooks/<id>/<token>).
+let testOrigin = null;
+export function _allowTestOrigin(origin) { testOrigin = origin || null; }
+const testRe = () => testOrigin ? new RegExp('^' + testOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/api/webhooks/(\\d{15,25})/([A-Za-z0-9._-]{20,120})$') : null;
+const matchWebhook = u => WEBHOOK_RE.exec(u) || testRe()?.exec(u) || null;
 export function validateWebhook(url) {
   const u = String(url ?? '').trim();
-  const m = WEBHOOK_RE.exec(u);
+  const m = matchWebhook(u);
   if (!m) throw new ValidationError('That does not look like a Discord webhook URL. It should be https://discord.com/api/webhooks/<id>/<token> (Channel settings → Integrations → Webhooks → Copy Webhook URL).');
   return { url: u, id: m[1], token: m[2] };
 }
@@ -43,7 +49,7 @@ export function maskUrl(url) {
 // ---------- secret storage (local file, not the DB) ----------
 const secretPath = dir => path.join(dir, SECRET_FILE);
 export function getWebhookUrl(dir) {
-  try { const u = JSON.parse(fs.readFileSync(secretPath(dir), 'utf8')).webhook_url; return WEBHOOK_RE.test(u) ? u : null; } catch { return null; }
+  try { const u = JSON.parse(fs.readFileSync(secretPath(dir), 'utf8')).webhook_url; return matchWebhook(u) ? u : null; } catch { return null; }
 }
 export function setWebhookUrl(dir, url) {
   const { url: ok } = validateWebhook(url);
@@ -72,6 +78,7 @@ export function saveSettings(db, b = {}) {
 export function getLog(db) { try { return JSON.parse(getMeta(db, 'discord_log') || '[]'); } catch { return []; } }
 function addLog(db, e) { setMeta(db, 'discord_log', JSON.stringify([e, ...getLog(db)].slice(0, LOG_MAX))); }
 export function getBackoff(db) { try { return JSON.parse(getMeta(db, 'discord_backoff') || '{}'); } catch { return {}; } }
+export const transport = () => (globalThis.fetch?.name === 'httpFetch' ? 'node:https fallback' : 'fetch');
 const setBackoff = (db, b) => setMeta(db, 'discord_backoff', JSON.stringify(b));
 
 // ---------- payload ----------
@@ -98,17 +105,29 @@ export async function postWebhook(url, payload, { fetchImpl, sleep = ms => new P
   const f = fetchImpl || globalThis.fetch;
   const once = async () => {
     try {
-      const r = await f(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) });
+      const r = await f(url, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': USER_AGENT, accept: 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(15000) });
       if (r.ok) return { ok: true, status: r.status };
-      let j = {}; try { j = await r.json(); } catch {}
+      let j = {}, json = false; try { j = await r.json(); json = true; } catch {}
       const hdr = Number(r.headers?.get?.('retry-after'));
       const ra = r.status === 429 ? (Number.isFinite(+j.retry_after) && j.retry_after != null ? +j.retry_after : Number.isFinite(hdr) && hdr > 0 ? hdr : 5) : undefined;
-      return { ok: false, status: r.status, ...(ra != null ? { retry_after: ra } : {}), error: clip(j.message || `HTTP ${r.status}`, 200) };
+      return { ok: false, status: r.status, json, ...(ra != null ? { retry_after: ra } : {}), error: clip(j.message || `HTTP ${r.status}`, 200) };
     } catch (e) { return { ok: false, status: 0, error: clip(e.name === 'TimeoutError' ? 'timed out' : e.message || 'network error', 200) }; }
   };
   let r = await once();
   if (r.status === 429 && r.retry_after <= MAX_RETRY_WAIT_S) { await sleep(Math.ceil(r.retry_after * 1000) + 250); r = await once(); r.retried = true; }
   return r;
+}
+
+/** One plain sentence for the Settings page and the test-message endpoint. */
+export function explain(r) {
+  if (r.ok) return null;
+  const d = r.error ? ` (${r.error})` : '';
+  if (r.status === 0) return `Could not reach Discord: ${r.error || 'network error'}. Check the internet connection, a VPN/proxy or a firewall blocking discord.com.`;
+  if (r.status === 429) return `Discord is rate limiting this webhook; it asked to wait ${Math.ceil(r.retry_after || 0)} s.`;
+  if (r.status === 401 || r.status === 404 || (r.status === 403 && r.json)) return `Discord says this webhook is not valid${d}. It was probably deleted: create a new one and paste it here.`;
+  if (r.status === 403) return `Discord's network refused the request (HTTP 403, not from the webhook itself)${d}. Usually a VPN, proxy or firewall in the way.`;
+  if (r.status === 400) return `Discord rejected the message (HTTP 400)${d}.`;
+  return `Discord answered HTTP ${r.status}${d}.`;
 }
 
 // ---------- what to send ----------
@@ -199,7 +218,7 @@ export async function tick({ db, dataDir, vaultDir, fetchImpl, now = new Date(),
     if (isSent(db, c.key)) continue;                                   // already posted, here or on another device
     if (sentToday(db, day) >= ns.max_per_day) { res.skipped = 'cap'; break; }
     const r = await postWebhook(url, buildPayload({ title: c.title, body: c.body, fields: c.fields, now }), { fetchImpl, sleep });
-    const entry = { at: now.toISOString(), type: c.type, title: c.title, http: r.status };
+    const entry = { at: now.toISOString(), type: c.type, title: c.title, http: r.status, via: transport() };
     if (r.ok) {
       db.prepare('INSERT OR IGNORE INTO discord_sent(key,type,day,title,device,sent_at) VALUES (?,?,?,?,?,?)').run(c.key, c.type, day, c.title, me.id, now.toISOString());
       addLog(db, { ...entry, status: 'sent', ...(r.retried ? { detail: 'sent after a rate-limit wait' } : {}) }); setBackoff(db, {});
@@ -210,7 +229,8 @@ export async function tick({ db, dataDir, vaultDir, fetchImpl, now = new Date(),
     const fails = (bo.fails || 0) + 1;
     let waitMin = BACKOFF_MIN[Math.min(fails - 1, BACKOFF_MIN.length - 1)], status = 'failed', detail = r.error;
     if (r.status === 429) { status = 'rate_limited'; waitMin = Math.max(1, Math.ceil((r.retry_after || 60) / 60)); detail = `Discord asked to wait ${Math.ceil(r.retry_after)} s`; }
-    else if ([401, 403, 404].includes(r.status)) { waitMin = 360; detail = 'Discord says this webhook is not valid (deleted?). Paste a new one, or press Send test message.'; }
+    else if ([401, 404].includes(r.status) || (r.status === 403 && r.json)) { waitMin = 360; detail = 'Discord says this webhook is not valid (deleted?). Paste a new one, or press Send test message.'; }
+    else detail = explain(r);
     addLog(db, { ...entry, status, detail });
     setBackoff(db, { fails, until: new Date(now.getTime() + waitMin * 60000).toISOString(), last_error: detail });
     res.skipped = status; res.error = detail;
@@ -224,9 +244,9 @@ export async function sendTest({ db, dataDir, fetchImpl, now = new Date(), sleep
   const url = getWebhookUrl(dataDir);
   if (!url) throw new ValidationError('Save a webhook URL first.');
   const r = await postWebhook(url, buildPayload({ title: 'Test message', body: 'MCAT Ascend can post to this channel. Discord is used for notifications only here: the app sends messages and cannot read or answer anything in Discord.', now }), { fetchImpl, sleep });
-  addLog(db, { at: now.toISOString(), type: 'test', title: 'Test message', http: r.status, status: r.ok ? 'sent' : r.status === 429 ? 'rate_limited' : 'failed', ...(r.ok ? {} : { detail: r.error }) });
+  addLog(db, { at: now.toISOString(), type: 'test', title: 'Test message', http: r.status, via: transport(), status: r.ok ? 'sent' : r.status === 429 ? 'rate_limited' : 'failed', ...(r.ok ? {} : { detail: explain(r) }) });
   if (r.ok) setBackoff(db, {});
-  return r;
+  return { ...r, message: explain(r) };
 }
 
 export function state(db, dataDir, now = new Date()) {
@@ -235,7 +255,7 @@ export function state(db, dataDir, now = new Date()) {
     configured: !!url, masked_url: maskUrl(url), settings: getSettings(db), labels: DISCORD_LABEL, types: DISCORD_TYPES,
     quiet: ns.quiet, max_per_day: ns.max_per_day, weekly_at: WEEKLY_AT, paused: N.pausedNow(ns, now),
     backoff_until: bo.until && new Date(bo.until) > now ? bo.until : null, last_error: bo.last_error || null,
-    log: getLog(db).slice(0, 12), sent_today: db.prepare('SELECT type,title,device,sent_at FROM discord_sent WHERE day=? ORDER BY sent_at').all(day).map(r => ({ ...r, this_device: r.device === deviceInfo(db).id })),
+    log: getLog(db).slice(0, LOG_MAX), last_tick: (() => { try { return JSON.parse(getMeta(db, 'discord_last_tick') || 'null'); } catch { return null; } })(), transport: transport(), sent_today: db.prepare('SELECT type,title,device,sent_at FROM discord_sent WHERE day=? ORDER BY sent_at').all(day).map(r => ({ ...r, this_device: r.device === deviceInfo(db).id })),
     bot: 'not_built',
   };
 }
@@ -245,7 +265,8 @@ export function createDiscordScheduler(app, { fetchImpl, intervalMs = 60000, sle
   let timer = null, running = false;
   const run = async (now = new Date()) => {
     if (running) return null; running = true;
-    try { return await tick({ db: app.db, dataDir: app.dataDir, vaultDir: app.getVaultDir(), fetchImpl: fetchImpl || globalThis.fetch, now, sleep, afterSend: () => app.syncNow?.() }); }
+    try { const r = await tick({ db: app.db, dataDir: app.dataDir, vaultDir: app.getVaultDir(), fetchImpl: fetchImpl || globalThis.fetch, now, sleep, afterSend: () => app.syncNow?.() });
+      setMeta(app.db, 'discord_last_tick', JSON.stringify({ at: now.toISOString(), sent: r.sent.length, skipped: r.skipped || null, error: r.error || null })); return r; }
     catch (e) { addLog(app.db, { at: new Date().toISOString(), type: 'internal', status: 'failed', detail: clip(e.message, 200) }); return null; }
     finally { running = false; }
   };

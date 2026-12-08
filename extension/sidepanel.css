@@ -142,3 +142,15 @@ input.auto, textarea.auto { border-color: color-mix(in srgb, var(--accent) 55%, 
 .imptable th, .imptable td { padding: 3px 6px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); text-align: left; white-space: nowrap; }
 select { width: 100%; }
 #impresult { white-space: pre-line; }
+
+/* detected details + debug */
+.detail { margin-top: 8px; font-size: 12px; }
+.detail summary { cursor: pointer; color: var(--muted); }
+.detail .row { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 3px 0; align-items: baseline; }
+.detail .row b { color: var(--muted); }
+.detail .row.is-correct b, .detail .row.is-correct { color: var(--good, #2e7d32); }
+.detail .row.is-wrong b { color: var(--bad, #c62828); }
+.detail .mark { color: var(--faint); font-size: 11px; margin-left: 6px; }
+.detail .expl { margin: 6px 0 0; padding: 7px 9px; border-left: 3px solid var(--line); background: var(--panel-2); white-space: pre-wrap; max-height: 180px; overflow: auto; }
+.detail .meta { color: var(--faint); margin-top: 4px; }
+.debugout { margin-top: 8px; min-height: 120px; font: 11px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre; overflow: auto; }

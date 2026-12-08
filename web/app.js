@@ -70,9 +70,9 @@ function modal(title, ...body) {
 
 // ---------- routing ----------
 const ROUTES = [
-  ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Checklist', '☑'], ['schedule', 'Daily Schedule', '▦'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Question Lab', '?'], ['practice', 'Practice Exams', '◴'],
-  ['missed', 'Missed Questions', '✕'], ['anki', 'Anki & Retention', '↻'], ['curriculum', 'Curriculum', '≡'], ['exams', 'Full-Length Exams', '◷'],
-  ['strategies', 'Strategies', '◈'], ['videos', 'Video Library', '▶'], ['labs', 'Labs', '⚗'], ['analytics', 'Analytics', '∿'], ['reports', 'Reports', '▤'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
+  ['dashboard', 'Dashboard', '◎'], ['missions', 'Daily Checklist', '☑'], ['schedule', 'Daily Schedule', '▦'], ['tutor', 'AI Tutor', '✦'], ['questions', 'Log Questions', '?'], ['practice', 'Practice Exams', '◴'],
+  ['missed', 'Question Review', '✕'], ['drill', 'Weak-Topic Drill', '⚡'], ['plan', 'Plan Re-optimizer', '⇄'], ['anki', 'Anki & Retention', '↻'], ['curriculum', 'Curriculum', '≡'], ['exams', 'Full-Length Exams', '◷'],
+  ['strategies', 'Strats', '◈'], ['videos', 'Video Library', '▶'], ['labs', 'Labs', '⚗'], ['analytics', 'Analytics', '∿'], ['reports', 'Reports', '▤'], ['obsidian', 'Obsidian', '◆'], ['settings', 'Settings', '⚙'], ['help', 'Help Center', '¿'],
 ];
 const VIEWS = {};
 let current = 'dashboard';
@@ -87,9 +87,13 @@ async function go(route) {
   renderCountdown();
 }
 let openMissed = 0;
+const PRIMARY = ['dashboard', 'missions', 'questions', 'missed', 'drill', 'strategies', 'plan', 'anki', 'settings'];
 function renderNav() {
-  $('#nav').replaceChildren(...ROUTES.map(([id, label, icon]) => h('a', { href: '#' + id, class: id === current ? 'active' : '', 'data-tour': 'nav-' + id, 'aria-current': id === current ? 'page' : null },
-    h('span', { 'aria-hidden': 'true', style: { width: '16px', textAlign: 'center' } }, icon), label, id === 'missed' && openMissed ? h('span', { class: 'badge' }, openMissed) : null)));
+  const link = ([id, label, icon]) => h('a', { href: '#' + id, class: id === current ? 'active' : '', 'data-tour': 'nav-' + id, 'aria-current': id === current ? 'page' : null },
+    h('span', { 'aria-hidden': 'true', style: { width: '16px', textAlign: 'center' } }, icon), label, id === 'missed' && openMissed ? h('span', { class: 'badge' }, openMissed) : null);
+  const main = PRIMARY.map(id => ROUTES.find(r => r[0] === id)).filter(Boolean), rest = ROUTES.filter(r => !PRIMARY.includes(r[0]));
+  const more = h('details', { class: 'nav-more', open: rest.some(r => r[0] === current) ? '' : null }, h('summary', {}, 'More tools'), ...rest.map(link));
+  $('#nav').replaceChildren(...main.map(link), more);
 }
 function renderCountdown() {
   const el = $('#countdown');
@@ -126,6 +130,21 @@ function bars(items) {
 }
 
 // ---------- Dashboard ----------
+function motivationCard(m) {
+  const cmp = (a, b, unit = '') => a == null ? 'no data yet' : b == null ? `${a}${unit}` : `${a}${unit} (last week ${b}${unit})`;
+  return h('div', { class: 'card', style: { marginBottom: '16px' } },
+    h('h2', {}, 'Momentum'),
+    h('div', { class: 'row', style: { gap: '18px', flexWrap: 'wrap' } },
+      h('div', {}, h('div', { class: 'muted' }, 'Streak'), h('b', {}, `${m.streak} day${m.streak === 1 ? '' : 's'}`)),
+      h('div', {}, h('div', { class: 'muted' }, 'Questions this week'), h('b', {}, cmp(m.this_week.questions, m.last_week.questions))),
+      h('div', {}, h('div', { class: 'muted' }, 'Accuracy this week'), h('b', {}, cmp(m.this_week.accuracy, m.last_week.accuracy, '%'))),
+      h('div', {}, h('div', { class: 'muted' }, 'Today'), h('b', {}, `${m.today.questions} questions, plan ${m.today.plan_done}/${m.today.plan_total}`)),
+      h('div', {}, h('div', { class: 'muted' }, 'Concepts mastered in drills'), h('b', {}, String(m.drill_mastered))),
+      h('div', {}, h('div', { class: 'muted' }, 'Best day'), h('b', {}, m.best_day ? `${m.best_day.n} questions (${m.best_day.d})` : 'no data yet'))),
+    h('div', { class: 'row', style: { gap: '4px', marginTop: '8px' } }, ...m.last7.map(d => h('span', { title: d.date, style: { width: '14px', height: '14px', borderRadius: '3px', background: d.active ? 'var(--good, #3a3)' : 'var(--line, #444)' } }))),
+    m.wins.length ? h('ul', { style: { margin: '8px 0 0' } }, ...m.wins.map(w => h('li', {}, w))) : null,
+    m.next ? h('p', { style: { margin: '8px 0 0' } }, h('b', {}, 'Next: '), m.next) : null);
+}
 VIEWS.dashboard = async () => {
   await api('/mission'); // ensures today's mission exists
   const [dash, plan] = await Promise.all([api('/dashboard'), api('/plan/today')]);
@@ -135,7 +154,9 @@ VIEWS.dashboard = async () => {
   const coach = PROFILE.coach_image ? h('img', { src: PROFILE.coach_image, alt: '' }) : null;
   const nextTask = dash.mission?.tasks.find(t => !t.done);
   const nextPlan = plan?.today.find(i => !i.done_at);
+  const mot = await api('/motivation').catch(() => null);
   return page(greeting(), 'dashboard', null,
+    mot ? motivationCard(mot) : null,
     plan ? h('div', { class: 'grid', style: { marginBottom: '16px' } },
       h('div', { class: 'card', style: { gridColumn: 'span 9' } },
         h('div', { class: 'row', style: { gap: '28px', alignItems: 'flex-start' } },
@@ -284,6 +305,67 @@ const NOTE_LABEL = { cars: 'CARS', cp: 'C/P', bb: 'B/B', ps: 'P/S', general: 'Ge
 function stratGrid(title, rows) {
   return h('div', { class: 'card c6' }, h('h2', {}, title), rows.length ? h('table', {}, rows.map(r => h('tr', {}, h('td', {}, h('b', {}, r.k)), h('td', {}, r.v)))) : h('div', { class: 'empty' }, 'Not imported yet.'));
 }
+VIEWS.drill = async () => {
+  const [w, st] = await Promise.all([api('/drill/weak'), api('/drill/state')]);
+  const box = h('div', {});
+  const show = d => {
+    if (!d.session_id) { box.replaceChildren(h('p', { class: 'muted' }, 'No drill running.')); return; }
+    if (d.done) { box.replaceChildren(h('p', {}, h('b', {}, 'Drill finished. '), `${d.correct}/${d.answered} correct, ${d.mastered.length} concept(s) mastered.`)); return; }
+    const kids = [h('h2', {}, d.concept ? d.concept.name : 'Drill'),
+      h('p', { class: 'muted' }, `Level ${d.level}/${d.max_level} · ${d.streak_at_max}/${d.mastery_streak_needed} right at top level to master · ${d.queue.length} more concept(s) queued`)];
+    if (d.error) kids.push(h('p', { class: 'bad' }, d.error), h('button', { onclick: () => go('drill') }, 'Try again'));
+    if (d.question) {
+      const t0 = Date.now();
+      kids.push(h('p', {}, d.question.stem), ...Object.entries(d.question.choices).map(([k, v]) => h('button', { style: { display: 'block', margin: '4px 0', textAlign: 'left' }, onclick: async e => {
+        box.querySelectorAll('button').forEach(b => b.disabled = true);
+        try {
+          const r = await api('/drill/answer', { method: 'POST', body: { choice: k, seconds: Math.round((Date.now() - t0) / 1000) } });
+          const res = r.result;
+          const msg = res.correct ? (res.mastered_concept ? `Correct. ${res.mastered_name} mastered${res.advanced_to ? ', moving on to ' + res.advanced_to.name : ''}.` : 'Correct. Going up a level.') : `Not quite. Answer: ${res.answer}. ${res.explanation || ''}`;
+          show(r); box.prepend(h('p', { class: res.correct ? 'good' : 'bad' }, msg));
+          if (res.next_error) box.append(h('p', { class: 'bad' }, res.next_error));
+        } catch (er) { fail(er); box.querySelectorAll('button').forEach(b => b.disabled = false); }
+      } }, `${k}. ${v}`)));
+    }
+    box.replaceChildren(...kids);
+  };
+  show(st);
+  const startBtn = (concept, label) => h('button', { onclick: async e => { e.target.disabled = true; box.replaceChildren(h('p', { class: 'skel' }, 'Writing a question…')); try { show(await api('/drill/start', { method: 'POST', body: concept ? { concept } : {} })); } catch (er) { fail(er); box.replaceChildren(); } e.target.disabled = false; } }, label);
+  return page('Weak-Topic Drill', null, 'Pulls your weakest concepts from logged questions. Questions get harder when you are right and easier when you are wrong. Three right in a row at the top level masters the concept and moves on. Questions are written fresh by your signed-in AI, never copied from a qbank.',
+    h('div', { class: 'card', style: { marginBottom: '16px' } }, h('h2', {}, 'Weakest concepts'),
+      w.concepts.length ? h('div', {}, ...w.concepts.slice(0, 10).map(c => h('div', { class: 'row', style: { justifyContent: 'space-between', margin: '3px 0' } },
+        h('span', {}, `${c.name || c.concept_id} `, h('span', { class: 'muted' }, `${c.correct ?? 0}/${c.attempts} right`)), startBtn(c.concept_id, 'Drill this'))),
+        h('div', { style: { marginTop: '8px' } }, startBtn(null, 'Start drill on all weak concepts'))) : h('p', { class: 'muted' }, 'No weak concepts yet. Log some questions first.')),
+    h('div', { class: 'card' }, box));
+};
+VIEWS.plan = async () => {
+  const st = await api('/plan/settings');
+  const days = Object.keys(st.hours_by_day);
+  const inputs = days.map(d => h('input', { type: 'number', min: 0, max: 16, step: 0.5, value: st.hours_by_day[d], style: { width: '60px' } }));
+  const out = h('div', {});
+  const render = r => out.replaceChildren(
+    h('p', {}, `${r.moved} moved (${r.rescheduled} rescheduled, ${r.restored} restored), ${r.kept} kept, ${r.dropped} dropped. Days over budget: ${r.before?.days_over_budget ?? '?'} → ${r.after?.days_over_budget ?? '?'}.`),
+    ...(r.warnings || []).map(w => h('p', { class: 'bad' }, w)),
+    ...(r.notes || []).map(n => h('p', { class: 'muted' }, n.text)),
+    r.moves?.length ? h('details', {}, h('summary', {}, `Moves (${r.moves.length})`), h('ul', {}, ...r.moves.slice(0, 200).map(m => h('li', {}, `${m.label}: ${m.from} → ${m.to}`)))) : null,
+    r.drops?.length ? h('details', {}, h('summary', {}, `Dropped (${r.drops.length})`), h('ul', {}, ...r.drops.map(d => h('li', {}, `${d.label} (${d.from}): ${d.reason}`)))) : null);
+  const run = dry => async e => {
+    e.target.disabled = true;
+    try {
+      await api('/plan/settings', { method: 'PUT', body: { hours: inputs.map(i => +i.value) } });
+      const r = await api('/plan/reoptimize', { method: 'POST', body: { dry_run: dry } });
+      render(r); if (!dry) toast('Plan re-optimized');
+    } catch (er) { fail(er); }
+    e.target.disabled = false;
+  };
+  return page('Plan Re-optimizer', null, 'When days pile up, this moves unfinished work forward by priority within your daily hours, keeps AAMC material before its expiry, and drops (never deletes) what cannot fit. Preview first, then apply.',
+    h('div', { class: 'card', style: { marginBottom: '16px' } }, h('h2', {}, 'Study hours per day'),
+      h('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap' } }, ...days.map((d, i) => h('label', {}, d + ' ', inputs[i]))),
+      ...(st.notes || []).map(n => h('p', { class: 'muted' }, n.text)),
+      st.last_reoptimize ? h('p', { class: 'muted' }, `Last applied: ${st.last_reoptimize.at || st.last_reoptimize.date || 'recorded'}`) : null,
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, h('button', { onclick: run(true) }, 'Preview'), h('button', { class: 'primary', onclick: run(false) }, 'Apply'))),
+    h('div', { class: 'card' }, out));
+};
 VIEWS.strategies = async () => {
   const st = await api('/strategies');
   const noteBox = k => {
@@ -1094,12 +1176,17 @@ function aiCard(ai) {
   const ready = ai.installed && ai.signed_in;
   const state = ready ? `Ready. Claude Code ${ai.version || ''} is signed in.` : ai.installed ? 'Claude Code is installed but not signed in.' : 'Claude Code is not installed.';
   const out = h('p', { class: 'muted', id: 'ai-status' }, state + (ai.error && !ready ? ` (${ai.error})` : ''));
-  return h('div', { class: 'card c6' }, h('h2', {}, 'AI (Claude login)'), out,
+  return h('div', { class: 'card c6' }, h('h2', {}, 'AI (account logins, no API keys)'), out,
     h('p', { class: 'muted' }, 'The tutor, question generator and card suggestions run through the Claude Code app on this computer, using your own Claude account. There is no API key. Usage counts against your Claude plan. Fast answers use Haiku; hard multi-step questions use Sonnet.'),
     ready ? null : h('ol', { class: 'muted', style: { paddingLeft: '18px' } },
       h('li', {}, 'Install Claude Code (see claude.com/claude-code).'),
       h('li', {}, 'Open a terminal, run claude once, and sign in with your Claude account.'),
       h('li', {}, 'Come back here and press Check again.')),
+    ai.providers ? h('div', {}, h('h3', { style: { margin: '10px 0 4px', fontSize: '14px' } }, 'Fallback order: Claude, then ChatGPT, then Gemini'),
+      h('p', { class: 'muted', style: { margin: '0 0 6px', fontSize: '12px' } }, 'If Claude is out of usage or signed out, the app uses the next one that is installed and signed in. Each uses your own account login, never an API key.' + (ai.last_used ? ` Last answer came from: ${ai.last_used}.` : '')),
+      ...ai.providers.map(pv => h('div', { class: 'row', style: { justifyContent: 'space-between', margin: '4px 0' } },
+        h('span', {}, `${pv.label}: `, h('b', { class: pv.signed_in ? 'good' : 'muted' }, pv.signed_in ? 'signed in' : pv.installed ? 'not signed in' : 'not installed')),
+        pv.installed && !pv.signed_in ? h('button', { onclick: async e => { e.target.disabled = true; try { const r = await api('/ai/login', { method: 'POST', body: { provider: pv.name } }); toast('Sign-in window opened. ' + (r.hint || '') + ' Then press Check again.'); } catch (er) { fail(er); } e.target.disabled = false; } }, 'Sign in') : null))) : null,
     h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'primary', onclick: async e => { e.target.disabled = true; out.textContent = 'Checking…'; try { await api('/ai/check', { method: 'POST' }); go('settings'); } catch (er) { fail(er); e.target.disabled = false; } } }, 'Check again')));
 }
 VIEWS.settings = async () => {
@@ -1170,10 +1257,10 @@ function updateInfo() {
     `This version also updated: ${c.last_update.extension ? `the browser extension (${c.last_update.extension.files} files)` : 'nothing in the extension folder'}, ${c.last_update.vault_notes_added} new note${c.last_update.vault_notes_added === 1 ? '' : 's'} added to your vault (existing notes untouched).`)); }).catch(() => {});
   const draw = u => box.replaceChildren(h('div', {}, `Installed: v${u.version}${u.latest ? ` · Latest: ${u.latest}` : ''}`),
     h('div', { class: u.status === 'error' ? 'bad' : 'muted', style: { fontSize: '12px', margin: '4px 0 8px' } },
-      { current: 'You are up to date.', ready: 'Update downloaded. Restart to use it.', available: `Update available: ${u.latest}. Download the new installer from the release page.`, downloading: 'Downloading update…', checking: 'Checking…', unsupported: 'Automatic updates run in the Windows app.', error: 'Update check failed: ' + u.error, idle: 'Checks automatically every time you open the app.' }[u.status] || u.status),
+      { current: 'You are up to date.', ready: 'Update downloaded. Restart to use it.', available: `Update available: ${u.latest}. Click Update now: it downloads and installs, then reopens the app.`, installing: 'Installing the update. The app will close and reopen (on Windows, follow the installer).', downloading: 'Downloading update…', checking: 'Checking…', unsupported: 'Automatic updates run in the installed desktop app.', error: 'Update check failed: ' + u.error, idle: 'Checks automatically every time you open the app.' }[u.status] || u.status),
     h('div', { class: 'row' }, h('button', { onclick: async () => { box.firstChild.textContent = 'Checking…'; draw(await api('/update/check', { method: 'POST' }).then(r => ({ version: u.version, ...r })).catch(e => ({ ...u, status: 'error', error: e.message }))); } }, 'Check now'),
       u.status === 'ready' ? h('button', { class: 'primary', onclick: () => api('/restart', { method: 'POST' }).then(() => toast('Restarting…')) }, 'Restart now') : null,
-      u.status === 'available' && u.url ? h('button', { class: 'primary', onclick: () => window.open(u.url, '_blank', 'noopener') }, 'Download') : null));
+      u.status === 'available' ? h('button', { class: 'primary', onclick: e => installUpdate(e.target) }, 'Update now') : null));
   api('/update').then(draw).catch(() => box.replaceChildren('Unavailable'));
   return h('div', {}, box, extra);
 }
@@ -1389,6 +1476,11 @@ async function tick() {
 }
 
 // ---------- auto-update banner ----------
+async function installUpdate(btn) {
+  if (btn) { btn.disabled = true; btn.textContent = 'Downloading…'; }
+  try { await api('/update/install', { method: 'POST' }); toast('Update downloaded. Installing now: the app will close and reopen.'); }
+  catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Update now'; } fail(e); }
+}
 async function watchUpdate() {
   for (let i = 0; i < 40; i++) {
     let u; try { u = await api('/update'); } catch { return; }
@@ -1399,7 +1491,7 @@ async function watchUpdate() {
     }
     if (u.status === 'available' && u.url) {
       document.body.append(h('div', { class: 'update-banner', role: 'status' }, `MCAT Ascend ${u.latest} is available.`,
-        h('button', { class: 'primary', onclick: () => window.open(u.url, '_blank', 'noopener') }, 'Download')));
+        h('button', { class: 'primary', onclick: e => installUpdate(e.target) }, 'Update now')));
       return;
     }
     if (!['checking', 'downloading', 'idle'].includes(u.status)) return;

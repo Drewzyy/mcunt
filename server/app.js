@@ -1,4 +1,5 @@
 // HTTP layer for the local intelligence engine. Binds to loopback only; every /api call needs the install token.
+import { motivation } from './engine/motivation.js';
 import http from 'node:http';
 import { installFetchFallback } from './engine/httpFetch.js';
 installFetchFallback(); // jitless (macOS) has no WebAssembly, so the built-in fetch can't run
@@ -13,7 +14,9 @@ import { AnkiClient, syncAnki, addCard, ankiSummary } from './engine/anki.js';
 import { indexVault, searchVault, readNote, coverage } from './engine/vault.js';
 import { askTutor, routeModel } from './engine/tutor.js';
 import { generateQuestion, listGenerated, revealKey, suggestCard } from './engine/generator.js';
-import { createClaude } from './engine/claude.js';
+import { createClaude, MODELS } from './engine/claude.js';
+import { createProviders } from './engine/providers.js';
+import { createDrill } from './engine/drill.js';
 import * as G from './engine/gcal.js';
 import { createGcalScheduler } from './engine/gcal.js';
 import { CALENDAR_NAME } from './engine/calendarPlan.js';
@@ -22,8 +25,9 @@ import os from 'node:os';
 import * as sea from 'node:sea';
 import { getMeta, setMeta } from './db.js';
 import { seedVault, guessConcepts } from './engine/vault.js';
+import { reoptimizePlan, getPlanSettings, setPlanSettings } from './engine/planReopt.js';
 import { importCommandCenter, importProgress, planToday, planSchedule, setItemDone, COACH_DIR } from './engine/plan.js';
-import { checkForUpdate, stageUpdate } from './engine/updater.js';
+import { checkForUpdate, stageUpdate, installDesktopUpdate } from './engine/updater.js';
 import { importTracker } from './engine/trackerImport.js';
 import { importAuto, MAX_IMPORT_BYTES } from './engine/importAuto.js';
 import { spawn } from 'node:child_process';
@@ -82,7 +86,8 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   seedCurriculum(db);
   M.seedMedia(db);
   const token = ensureToken(db);
-  const ai = claude || createClaude();
+  // Claude first; Codex then Gemini only when Claude fails and those CLIs are installed and signed in. Tests inject `claude` and get no fallback.
+  const ai = claude ? claude : createProviders({ claude: createClaude() });
   const ankiClient = anki || new AnkiClient(process.env.ANKICONNECT_URL);
   try { indexVault(db, vaultDir); } catch (e) { console.warn('vault index:', e.message); }
 
@@ -125,6 +130,12 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('POST', '/api/media', ({ body }) => M.addMedia(db, body));
   on('DELETE', '/api/media/:id', ({ params }) => M.deleteMedia(db, +params.id));
   on('POST', '/api/media/:id/check', async ({ params }) => M.checkMedia(db, +params.id, { fetchImpl: fetchImpl || globalThis.fetch }));
+  // End-of-day weak-topic drill. `run(prompt,{tier,system})` adapts the AI runner (tests inject a fake through `claude.run`).
+  const drill = createDrill(db, { run: async (prompt, { tier = 'standard', system } = {}) => ({ text: (await ai.run({ model: MODELS[tier] || MODELS.fast, system, prompt })).text, provider: 'cli' }) });
+  on('GET', '/api/drill/weak', () => ({ concepts: drill.weak(), stats: drill.stats() }));
+  on('GET', '/api/drill/state', () => drill.state());
+  on('POST', '/api/drill/start', ({ body }) => drill.start({ concept: body?.concept }));
+  on('POST', '/api/drill/answer', ({ body }) => drill.answer(body || {}));
   on('POST', '/api/media/:id/question', async ({ params }) => M.makeQuestion(db, +params.id, { runClaude: ai.run }));
   on('GET', '/api/notifications/settings', () => ({ ...N.getSettings(db), in_shell: process.env.ASCEND_SHELL === 'tauri', labels: N.TYPE_LABEL }));
   on('PUT', '/api/notifications/settings', ({ body }) => ({ ...N.saveSettings(db, body), in_shell: process.env.ASCEND_SHELL === 'tauri', labels: N.TYPE_LABEL }));
@@ -138,7 +149,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/discord', () => D.state(db, dataDir));
   on('PUT', '/api/discord', ({ body }) => { if (body?.url != null && body.url !== '') D.setWebhookUrl(dataDir, body.url); D.saveSettings(db, body || {}); return D.state(db, dataDir); });
   on('DELETE', '/api/discord/url', () => { D.removeWebhookUrl(dataDir); D.saveSettings(db, { enabled: false }); setMeta(db, 'discord_backoff', '{}'); return D.state(db, dataDir); });
-  on('POST', '/api/discord/test', async () => { const r = await D.sendTest({ db, dataDir, fetchImpl }); return { ok: r.ok, status: r.status, error: r.error || null, retry_after: r.retry_after ?? null, ...D.state(db, dataDir) }; });
+  on('POST', '/api/discord/test', async () => { const r = await D.sendTest({ db, dataDir, fetchImpl }); return { ok: r.ok, status: r.status, error: r.message || null, retry_after: r.retry_after ?? null, ...D.state(db, dataDir) }; });
   on('GET', '/api/methods', () => LM.methodReport(db));
   on('GET', '/api/arsenal', () => getArsenal(db));
   on('GET', '/api/strategies', () => getStrategies(db));
@@ -154,6 +165,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('POST', '/api/exams', ({ body }) => ({ id: S.saveExam(db, body) }));
   on('POST', '/api/sessions', ({ body }) => ({ id: S.saveSession(db, body) }));
   on('GET', '/api/streak', () => S.streakInfo(db));
+  on('GET', '/api/motivation', () => motivation(db));
   on('GET', '/api/anki', () => ankiSummary(db));
   on('POST', '/api/anki/sync', async ({ body }) => syncAnki(db, ankiClient, { query: body.query || 'deck:*', full: !!body.full }));
   on('POST', '/api/anki/card', async ({ body }) => {
@@ -163,6 +175,14 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   });
   on('GET', '/api/update', () => ({ version: VERSION, packaged: IS_SEA, shell: process.env.ASCEND_SHELL || null, ...updateState }));
   on('POST', '/api/update/check', async () => runUpdate(true));
+  // Desktop app: only runs when the user clicks "Update now". Downloads the installer and hands off to it.
+  on('POST', '/api/update/install', async () => {
+    if (process.env.ASCEND_SHELL !== 'tauri') err(400, 'Install from the desktop app only');
+    const info = await checkForUpdate(VERSION, { fetchImpl: fetchImpl || fetch });
+    Object.assign(updateState, { status: 'installing', latest: info.latest, error: null });
+    try { const r = await installDesktopUpdate(info, { fetchImpl: fetchImpl || fetch }); Object.assign(updateState, { status: r.started ? 'installing' : 'current' }); return { ...r, latest: info.latest }; }
+    catch (e) { Object.assign(updateState, { status: 'error', error: e.message }); err(502, e.message); }
+  });
   on('POST', '/api/restart', () => {
     if (!IS_SEA || process.env.ASCEND_SHELL === 'tauri') err(400, 'restart is only available in the standalone app');
     setTimeout(() => { spawn(process.execPath, [], { detached: true, stdio: 'ignore', env: { ...process.env, ASCEND_RESTARTED: '1' } }).unref(); process.exit(0); }, 300);
@@ -194,6 +214,8 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/ai', async () => ({ ...(await ai.status()), provider: 'claude-cli', usage: aiUsage() }));
   on('GET', '/api/ai/usage', () => ({ usage: aiUsage() }));
   on('POST', '/api/ai/check', async () => ai.status({ force: true }));
+  // Sign-in only runs when the user clicks a provider's Sign in button.
+  on('POST', '/api/ai/login', async ({ body }) => { if (!ai.login) err(400, 'not available'); try { return ai.login(String(body?.provider || '')); } catch (e) { err(e.status || 400, e.message); } });
   on('POST', '/api/plan/import', ({ body }) => {
     if (typeof body.html !== 'string' || body.html.length < 100) err(400, 'choose your Command Center .html file');
     return importCommandCenter(db, body.html, { vaultDir, progressJson: body.progress || null });
@@ -214,6 +236,9 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('POST', '/api/plan/progress', ({ body }) => importProgress(db, body.progress));
   on('GET', '/api/plan/today', () => planToday(db, vaultDir));
   on('GET', '/api/plan/schedule', () => planSchedule(db));
+  on('GET', '/api/plan/settings', () => getPlanSettings(db));
+  on('PUT', '/api/plan/settings', ({ body }) => setPlanSettings(db, body));
+  on('POST', '/api/plan/reoptimize', ({ body }) => reoptimizePlan(db, { dryRun: !!body.dry_run, includeDropped: !!body.include_dropped, hours: body.hours, phases: body.phases }));
   on('PUT', '/api/plan/item/:id', ({ params, body }) => setItemDone(db, +params.id, !!body.done) || err(404, 'item not found'));
   // Google Calendar through the Claude login (Settings → Google Calendar). Off by default; nothing is written until the user enables it.
   const gcalState = () => ({ settings: G.getSettings(db), status: G.getStatus(db), calendar_name: CALENDAR_NAME, calendar_id: getMeta(db, 'gcal_calendar_id') || null,

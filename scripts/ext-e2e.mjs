@@ -26,6 +26,7 @@ const claude = {
   run: async ({ system, prompt, model, onText }) => {
     aiRequests.push({ system, prompt, model });
     if (/atomic Anki card/.test(system)) return { text: JSON.stringify({ front: 'What stays constant when light enters glass?', back: 'Frequency' }), model };
+    if (/ANALYSIS_JSON/.test(prompt)) { const t = JSON.stringify({ gap: 'Treated temperature sensitivity as irrelevant.', aamc_logic: 'Link rate saturation and energy use to a carrier.', move_528: 'Name the process, test each option against two clues.' }); onText?.(t); return { text: t, model, usage: { input_tokens: 1, output_tokens: 3 }, firstTokenMs: 1 }; }
     onText?.('Stub tutor answer.');
     return { text: 'Stub tutor answer.', model, usage: { input_tokens: 1, output_tokens: 3 }, firstTokenMs: 1 };
   },
@@ -56,6 +57,8 @@ const RESULTS = `<!doctype html><title>Test Results - Block 3</title><body><main
 const site = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/html' });
   if (req.url === '/frame') return res.end(`<!doctype html><title>q</title><body><main id="q">${Q1}</main></body>`);
+  const fx = /^\/f\/([\w-]+\.html)$/.exec(req.url); // synthetic qbank-style layouts
+  if (fx) return res.end(fs.readFileSync(path.resolve('tests/fixtures/qbank', fx[1])));
   if (req.url.startsWith('/results')) return res.end(RESULTS);
   res.end('<!doctype html><title>Practice Block</title><p id="t">Competitive inhibitors raise apparent Km; Vmax is unchanged.</p><iframe id="f" src="/frame" width="800" height="600"></iframe>');
 });
@@ -224,6 +227,68 @@ try {
     await panel.click('#importpage');
     await panel.waitForFunction(() => /No table of questions found/.test(document.getElementById('impstatus').textContent));
     assert.equal(await panel.locator('#imppreview').isHidden(), true);
+  });
+
+
+  const showSite = async url => {
+    await sitePage.goto(`http://127.0.0.1:${site.address().port}${url}`);
+    await panel.evaluate(async () => { const [t] = await chrome.tabs.query({ url: 'http://127.0.0.1/*' }); await chrome.tabs.update(t.id, { active: true }); });
+    await panel.click('#reread');
+  };
+  await step('UWorld-style layout: split letters, class markers, subject/system/topic, explanation shown only in the panel', async () => {
+    await showSite('/f/uworld-like.html');
+    await panel.waitForSelector('.fact:has-text("ID 70214")');
+    const facts = await panel.locator('#detected').innerText();
+    for (const f of ['4 choices', 'You: B', 'Correct: C', 'Subject: Biology', 'System: Cell biology', 'Topic: Membrane transport', 'Explanation shown']) assert.ok(facts.includes(f), `missing "${f}" in: ${facts}`);
+    assert.equal(await panel.locator('#detail').isVisible(), true);
+    await panel.click('#detail summary');
+    const shown = await panel.locator('#detailbody').innerText();
+    assert.match(shown, /Carrier-mediated active transport/); assert.match(shown, /FIXTURE-EXPL-OMEGA/); assert.match(shown, /Cell Membrane Transport/);
+    await panel.click('.tabs button[data-tab=log]');
+    assert.equal(await panel.inputValue('#qid'), '70214');
+    assert.equal(await panel.inputValue('#secs'), '72');
+    assert.equal(await panel.locator('#mine button.on').innerText(), 'B');
+    assert.equal(await panel.locator('#keyans button.on').innerText(), 'C');
+    assert.equal(await panel.inputValue('#gap'), ''); // AI fields are never invented
+  });
+  await step('Analyze: AI drafts reasoning gap / AAMC logic / 528 move from the page; only notes are stored on log, never page text', async () => {
+    await panel.fill('#reason', 'I assumed any slowing meant enzyme damage.');
+    await panel.click('#analyzelog');
+    await panel.waitForFunction(() => document.getElementById('aamc').value !== '', null, { timeout: 15000 });
+    assert.match(await panel.inputValue('#gap'), /temperature sensitivity/);
+    assert.match(await panel.inputValue('#move528'), /two clues/);
+    const sent = JSON.stringify(aiRequests.at(-1));
+    for (const x of ['FIXTURE-STEM-ZETA', 'Carrier-mediated active transport', 'Student chose: B', 'FIXTURE-EXPL-OMEGA', 'I assumed any slowing']) assert.ok(sent.includes(x), `analysis context missing: ${x}`);
+    await panel.fill('#aamc', 'Link rate saturation and energy use to a carrier (edited).');
+    await panel.click('#logq');
+    await panel.waitForFunction(() => document.getElementById('toast').textContent.includes('Missed'));
+    const a = app.db.prepare("SELECT a.reasoning, a.my_answer, a.correct_answer, a.seconds FROM question_attempt a JOIN question_record q ON q.id=a.question_id WHERE q.external_id='70214'").get();
+    assert.equal(a.my_answer, 'B'); assert.equal(a.correct_answer, 'C'); assert.equal(a.seconds, 72);
+    for (const x of ['My reasoning: I assumed any slowing', 'Reasoning gap: Treated temperature', 'AAMC logic: Link rate saturation and energy use to a carrier (edited).', '528 move: Name the process']) assert.ok(a.reasoning.includes(x), `reasoning missing "${x}": ${a.reasoning}`);
+    const stored = JSON.stringify([app.db.prepare('SELECT * FROM question_record').all(), app.db.prepare('SELECT * FROM question_attempt').all()]);
+    for (const x of ['FIXTURE-STEM', 'FIXTURE-EXPL', 'Carrier-mediated']) assert.ok(!stored.includes(x), `question text stored: ${x}`);
+    // Analyze sends context.no_store; the tutor must not record it.
+    const tm = JSON.stringify(app.db.prepare('SELECT context, content FROM tutor_message').all());
+    assert(!tm.includes('FIXTURE-STEM-ZETA'), 'analysis page text must not be stored in tutor_message');
+  });
+  await step('Debug detection: copies structure only (tags/classes/roles), no page text', async () => {
+    await showSite('/f/uworld-like.html');
+    await panel.click('#debugdet');
+    await panel.waitForSelector('#debugout:not([hidden])');
+    const d = await panel.inputValue('#debugout');
+    assert.match(d, /^# MCAT Ascend detection debug/);
+    assert.match(d, /div\.choice\.incorrect/); assert.match(d, /input\[type=radio name\] \{checked\}/); assert.match(d, /choices=ABCD chosen=B correct=C/);
+    for (const x of ['FIXTURE', 'Carrier', 'Osmosis', 'Biology', '70214', 'Membrane']) assert.ok(!d.includes(x), `debug output leaked "${x}"`);
+  });
+  await step('AAMC-style and unlettered layouts are detected too', async () => {
+    await showSite('/f/aamc-like.html');
+    await panel.waitForSelector('.fact:has-text("Correct: C")');
+    let facts = await panel.locator('#detected').innerText();
+    for (const f of ['4 choices', 'You: B', 'Correct: C', 'Topic: Transport of ions across membranes']) assert.ok(facts.includes(f), `aamc: missing "${f}" in: ${facts}`);
+    await showSite('/f/generic-unlettered.html');
+    await panel.waitForSelector('.fact:has-text("Correct: C")');
+    facts = await panel.locator('#detected').innerText();
+    for (const f of ['4 choices', 'You: B', 'Correct: C', 'Topic: Acids and bases']) assert.ok(facts.includes(f), `generic: missing "${f}" in: ${facts}`);
   });
 
   await step('foreign web origins are refused by the app', async () => {

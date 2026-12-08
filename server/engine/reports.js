@@ -52,7 +52,7 @@ export function buildReport(db, { period = 'week', end, now = new Date() } = {})
   time.any = time.focus_minutes + time.question_minutes + time.anki_minutes > 0;
 
   // ----- plan completion (imported plan, items on days that have already come; "life" rows excluded like the dashboard)
-  const planRows = db.prepare(`SELECT d.date, i.done_at FROM plan_item i JOIN plan_day d ON d.date=i.date WHERE coalesce(i.cat,'') != 'life' AND d.date BETWEEN ? AND ?`).all(pStart, endD);
+  const planRows = db.prepare(`SELECT d.date, i.done_at FROM plan_item i JOIN plan_day d ON d.date=i.date WHERE coalesce(i.cat,'') != 'life' AND coalesce(i.status,'') != 'dropped' AND d.date BETWEEN ? AND ?`).all(pStart, endD);
   const planAgg = (s, e) => { const r = planRows.filter(x => inR(x.date, s, e)); return { total: r.length, done: r.filter(x => x.done_at).length, pct: acc(r.filter(x => x.done_at).length, r.length) }; };
   const plan = { ...planAgg(start, endD), prev: planAgg(pStart, pEnd), imported: !!db.prepare('SELECT 1 FROM plan_day LIMIT 1').get() };
   plan.note = !plan.imported ? 'No plan imported yet (Settings → Import your plan).' : plan.total < MIN.plan_items ? 'Your plan has almost no tasks scheduled in this period.' : null;

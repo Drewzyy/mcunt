@@ -417,6 +417,32 @@ export const MIGRATIONS = [
   );
   CREATE INDEX idx_discord_sent_day ON discord_sent(day);
   `,
+  // 11: end-of-day weak-topic drill. One row per AI-written drill question answered (the questions are original, never qbank text).
+  // Kept apart from question_attempt so drill practice never inflates or distorts the real-question accuracy that picks weak concepts.
+  // Device-local (not part of multi-device sync).
+  `
+  CREATE TABLE drill_attempt (
+    id INTEGER PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    concept_id TEXT NOT NULL REFERENCES concept(id),
+    level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 5),
+    correct INTEGER NOT NULL CHECK (correct IN (0,1)),
+    chosen TEXT, answer TEXT,
+    mastered INTEGER NOT NULL DEFAULT 0,   -- 1 on the attempt that completed mastery (2 in a row at level 5)
+    stem TEXT, explanation TEXT,
+    attempted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX idx_drill_concept ON drill_attempt(concept_id, attempted_at);
+  CREATE INDEX idx_drill_session ON drill_attempt(session_id);
+  `,
+  // plan re-optimizer: per-item status (active | rescheduled | dropped; never deleted), where it came from, and plan-level settings
+  // (hours per weekday, phase rules, last re-optimize summary) as JSON key/values. Device-local (not part of multi-device sync).
+  `
+  ALTER TABLE plan_item ADD COLUMN status TEXT NOT NULL DEFAULT 'active';
+  ALTER TABLE plan_item ADD COLUMN orig_date TEXT;
+  ALTER TABLE plan_item ADD COLUMN status_note TEXT;
+  CREATE TABLE plan_setting (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+  `,
 ];
 
 export function openDb(file) {

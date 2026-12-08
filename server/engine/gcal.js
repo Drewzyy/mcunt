@@ -65,10 +65,10 @@ function collectDays(db, today, horizon) {
   const days = [], getTasks = date => getMission(db, date)?.tasks || [];
   for (let n = 0; n < horizon; n++) {
     const date = addDays(today, n), day = db.prepare('SELECT * FROM plan_day WHERE date=?').get(date); if (!day) continue;
-    const items = db.prepare('SELECT uid,label,cat,done_at FROM plan_item WHERE date=? ORDER BY idx').all(date).map(i => ({ ...i, done: !!i.done_at }));
+    const items = db.prepare(`SELECT uid,label,cat,done_at FROM plan_item WHERE date=? AND status IS NOT 'dropped' ORDER BY idx`).all(date).map(i => ({ ...i, done: !!i.done_at }));
     const d = { date, type: day.type, phase: day.phase, items, rollovers: [], tasks: [] };
     if (n === 0) {
-      d.rollovers = db.prepare('SELECT uid,label,cat,date,done_at FROM plan_item WHERE date < ? AND done_at IS NULL ORDER BY date, idx').all(date).filter(rolloverEligible);
+      d.rollovers = db.prepare(`SELECT uid,label,cat,date,done_at FROM plan_item WHERE date < ? AND done_at IS NULL AND status IS NOT 'dropped' ORDER BY date, idx`).all(date).filter(rolloverEligible);
       d.tasks = getTasks(date).map(x => ({ id: x.id, kind: x.kind, title: x.title, minutes: x.minutes, done: !!x.done, concept_id: x.concept_id }));
     }
     days.push(d);

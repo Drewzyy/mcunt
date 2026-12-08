@@ -43,7 +43,20 @@ export function resolveClaude({ env = process.env, platform = process.platform, 
   const win = platform === 'win32', P = win ? path.win32 : path;
   const shellFor = bin => win && /\.(cmd|bat)$/i.test(bin);
   if (env.ASCEND_CLAUDE_BIN) return { bin: env.ASCEND_CLAUDE_BIN, shell: shellFor(env.ASCEND_CLAUDE_BIN), kind: 'override' };
-  if (!win) return { bin: 'claude', shell: false, kind: 'path' };
+  if (!win) {
+    const home = env.HOME || '';
+    const pathDirs = (env.PATH || '').split(':').filter(Boolean);
+    const cands = [
+      home && P.join(home, '.local', 'bin', 'claude'),
+      home && P.join(home, '.claude', 'local', 'claude'),
+      '/opt/homebrew/bin/claude',
+      '/usr/local/bin/claude',
+      home && P.join(home, '.npm-global', 'bin', 'claude'),
+      ...pathDirs.map(d => P.join(d, 'claude')),
+    ].filter(Boolean);
+    for (const p of cands) if (exists(p)) return { bin: p, shell: false, kind: 'native' };
+    return { bin: 'claude', shell: false, kind: 'path' };
+  }
   const dirs = (env.PATH || env.Path || '').split(';').filter(Boolean);
   const native = [env.USERPROFILE && P.join(env.USERPROFILE, '.local', 'bin', 'claude.exe'), ...dirs.map(d => P.join(d, 'claude.exe'))].filter(Boolean);
   for (const p of native) if (exists(p)) return { bin: p, shell: false, kind: 'native' };
