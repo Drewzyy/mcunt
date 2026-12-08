@@ -443,6 +443,11 @@ export const MIGRATIONS = [
   ALTER TABLE plan_item ADD COLUMN status_note TEXT;
   CREATE TABLE plan_setting (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
   `,
+  // 13: live events from the Anki add-on (card shown / answered). Metadata only, no card text.
+  `
+  CREATE TABLE anki_live (id INTEGER PRIMARY KEY, at TEXT NOT NULL, event TEXT NOT NULL, card_id INTEGER, note_id INTEGER, deck TEXT, tags TEXT, ease INTEGER, time_ms INTEGER);
+  CREATE INDEX anki_live_at ON anki_live(at);
+  `,
 ];
 
 export function openDb(file) {

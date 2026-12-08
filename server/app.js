@@ -10,7 +10,7 @@ import { openDb, backup, ensureToken } from './db.js';
 import { seedCurriculum } from './engine/curriculum.js';
 import * as S from './engine/services.js';
 import { generateMission, getMission, setTaskDone } from './engine/missions.js';
-import { AnkiClient, syncAnki, addCard, ankiSummary, ankiProgress, ankiDecks } from './engine/anki.js';
+import { AnkiClient, syncAnki, addCard, ankiSummary, ankiProgress, ankiDecks, recordAnkiLive, ankiLive } from './engine/anki.js';
 import { indexVault, searchVault, readNote, coverage } from './engine/vault.js';
 import { askTutor, routeModel } from './engine/tutor.js';
 import { generateQuestion, listGenerated, revealKey, suggestCard } from './engine/generator.js';
@@ -87,7 +87,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   M.seedMedia(db);
   const token = ensureToken(db);
   // Claude first; Codex then Gemini only when Claude fails and those CLIs are installed and signed in. Tests inject `claude` and get no fallback.
-  const ai = claude ? claude : createProviders({ claude: createClaude() });
+  const ai = claude ? claude : createProviders({ claude: createClaude(), getPrefer: () => getMeta(db, 'ai_prefer') || 'claude' });
   const ankiClient = anki || new AnkiClient(process.env.ANKICONNECT_URL);
   try { indexVault(db, vaultDir); } catch (e) { console.warn('vault index:', e.message); }
 
@@ -167,6 +167,9 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/streak', () => S.streakInfo(db));
   on('GET', '/api/motivation', () => motivation(db));
   on('GET', '/api/anki', () => ankiSummary(db));
+  // Events from the MCAT Ascend Anki add-on (anki-addon/). Read-only mirror of what is on screen; never touches scheduling.
+  on('POST', '/api/anki/live', ({ body }) => recordAnkiLive(db, body || {}));
+  on('GET', '/api/anki/live', () => ankiLive(db));
   on('GET', '/api/anki/progress', () => ankiProgress(db));
   on('GET', '/api/anki/decks', async () => ankiDecks(db, ankiClient));
   on('POST', '/api/anki/sync', async ({ body }) => syncAnki(db, ankiClient, { query: body.query || 'deck:*', full: !!body.full }));
@@ -217,6 +220,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
   on('GET', '/api/ai/usage', () => ({ usage: aiUsage() }));
   on('POST', '/api/ai/check', async () => ai.status({ force: true }));
   // Sign-in only runs when the user clicks a provider's Sign in button.
+  on('POST', '/api/ai/prefer', ({ body }) => { const p = String(body?.provider || ''); if (!['claude', 'codex', 'gemini'].includes(p)) err(400, 'provider must be claude, codex or gemini'); setMeta(db, 'ai_prefer', p); return { preferred: p }; });
   on('POST', '/api/ai/login', async ({ body }) => { if (!ai.login) err(400, 'not available'); try { return ai.login(String(body?.provider || '')); } catch (e) { err(e.status || 400, e.message); } });
   on('POST', '/api/plan/import', ({ body }) => {
     if (typeof body.html !== 'string' || body.html.length < 100) err(400, 'choose your Command Center .html file');

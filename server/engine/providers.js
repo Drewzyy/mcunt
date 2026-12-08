@@ -92,11 +92,17 @@ export function runCli(name, { system, prompt, onText, signal, timeoutMs = 180_0
  * Codex, then Gemini, but only ones that are installed and signed in. Calls that need Claude-only features
  * (argv / onToolUse, used by the calendar courier) never fall back.
  */
-export function createProviders({ claude, env = process.env, platform = process.platform, exists = isFile, spawnImpl = spawn } = {}) {
+export function createProviders({ claude, env = process.env, platform = process.platform, exists = isFile, spawnImpl = spawn, getPrefer = () => 'claude' } = {}) {
   const find = name => resolveCli(name, { env, platform, exists });
   const fallbacks = () => ORDER.slice(1).filter(n => find(n) && hasLogin(n, { env, exists }));
   let last = 'claude';
   async function run(opts = {}) {
+    // If the user picked Codex or Gemini as their chat provider and it is signed in, try it first. Claude-only calls skip this.
+    const pref = getPrefer();
+    if (pref && pref !== 'claude' && PROVIDERS[pref] && !opts.argv && !opts.onToolUse && find(pref) && hasLogin(pref, { env, exists })) {
+      try { const r = await runCli(pref, { ...opts, cli: find(pref), spawnImpl, env: keylessEnv(env) }); last = pref; return r; }
+      catch { /* fall through to the normal chain */ }
+    }
     try { const r = await claude.run(opts); last = 'claude'; return r; }
     catch (e) {
       if (opts.argv || opts.onToolUse || e.code === 'aborted' || e.code === 'tool_denied') throw e;
@@ -113,7 +119,7 @@ export function createProviders({ claude, env = process.env, platform = process.
     const c = await claude.status(o);
     const providers = [{ name: 'claude', label: PROVIDERS.claude.label, installed: c.installed, signed_in: c.signed_in }];
     for (const n of ORDER.slice(1)) { const installed = !!find(n); providers.push({ name: n, label: PROVIDERS[n].label, installed, signed_in: installed && hasLogin(n, { env, exists }) }); }
-    return { ...c, providers, last_used: last, any_ready: providers.some(p => p.signed_in) };
+    return { ...c, providers, last_used: last, preferred: getPrefer() || 'claude', any_ready: providers.some(p => p.signed_in) };
   }
   /** Opens a terminal window running the provider's own sign-in (it opens the browser popup). Constant command only. */
   function login(name, { launch = spawnImpl } = {}) {

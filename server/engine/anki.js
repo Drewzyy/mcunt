@@ -231,3 +231,29 @@ export function ankiSummary(db, now = new Date()) {
 }
 
 export const stripHtml = s => String(s || '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+const LIVE_EVENTS = new Set(['shown', 'answered', 'closed']);
+/** Stores one event from the Anki add-on. Only ids, deck, tags, ease and time; card text is never accepted. */
+export function recordAnkiLive(db, ev, now = new Date()) {
+  const event = String(ev.event || '');
+  if (!LIVE_EVENTS.has(event)) { const e = new Error('event must be shown, answered or closed'); e.status = 400; throw e; }
+  const int = v => (Number.isInteger(+v) && v !== '' && v != null ? +v : null);
+  const ease = int(ev.ease);
+  if (event === 'answered' && !(ease >= 1 && ease <= 4)) { const e = new Error('ease must be 1-4'); e.status = 400; throw e; }
+  const tags = Array.isArray(ev.tags) ? ev.tags.map(String).join(' ') : String(ev.tags || '');
+  db.prepare('INSERT INTO anki_live(at,event,card_id,note_id,deck,tags,ease,time_ms) VALUES(?,?,?,?,?,?,?,?)')
+    .run(now.toISOString(), event, int(ev.card_id), int(ev.note_id), ev.deck ? String(ev.deck).slice(0, 300) : null, tags.slice(0, 1000), event === 'answered' ? ease : null, int(ev.time_ms));
+  db.prepare('DELETE FROM anki_live WHERE id <= (SELECT max(id) FROM anki_live) - 2000').run();
+  return { ok: true };
+}
+
+/** What the add-on last reported: the card on screen now (if the last event is under 10 minutes old) and today's answers. */
+export function ankiLive(db, now = new Date()) {
+  const last = db.prepare('SELECT * FROM anki_live ORDER BY id DESC LIMIT 1').get() || null;
+  const fresh = !!last && last.event !== 'closed' && now - new Date(last.at) < 10 * 60e3;
+  const since = new Date(now - 24 * 3600e3).toISOString();
+  const s = db.prepare("SELECT count(*) n, sum(ease=1) again, sum(time_ms) ms FROM anki_live WHERE event='answered' AND at>=?").get(since);
+  const decks = db.prepare("SELECT deck, count(*) n, sum(ease=1) again FROM anki_live WHERE event='answered' AND at>=? GROUP BY deck ORDER BY n DESC LIMIT 10").all(since);
+  return { connected: !!last, last_event_at: last?.at || null, studying_now: fresh ? { deck: last.deck, card_id: last.card_id, tags: last.tags ? last.tags.split(' ') : [], event: last.event } : null,
+    last_24h: { answered: s.n || 0, again: s.again || 0, minutes: Math.round((s.ms || 0) / 60000), decks } };
+}

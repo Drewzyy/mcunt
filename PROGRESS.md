@@ -259,3 +259,9 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Add-a-card form: Basic or Cloze, deck picker (live deckNames, falls back to synced decks), tags. Duplicate-checked via canAddNotes; never edits existing notes.
 - Unverified: real AnKing tag shapes on the user's collection; Cloze note type name must be "Cloze" (stock English Anki).
 - Not built: a separate Anki add-on that pushes the card currently on screen in real time. Progress refreshes on each sync (every 10 min or Sync now).
+
+## 0.15.0
+- Anki add-on built (anki-addon/). Sends shown/answered/closed events with card metadata only (deck, tags, ease, time) to POST /api/anki/live. Never touches scheduling. Anki page shows "Studying now" and last 24h per deck.
+- Migration 13: anki_live table.
+- Chat provider preference: Settings, "Chat and tutor use first" (Claude, Codex, Gemini). Gemini runs through the gemini CLI with a Google login, no API key. Falls back to the normal chain on failure.
+- Unverified: add-on inside real Anki, real Gemini login on Windows/Mac.

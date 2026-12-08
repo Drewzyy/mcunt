@@ -578,7 +578,7 @@ VIEWS.anki = async () => {
   const problem = sy.error ? h('div', { class: 'card', role: 'alert', style: { borderColor: 'var(--bad, #c0392b)', marginBottom: '14px' } },
     h('b', { class: 'bad' }, ANKI_TITLE[sy.error.kind] || 'Last sync failed'), h('div', {}, sy.error.message), sy.error.hint ? h('div', { class: 'muted', style: { marginTop: '4px' } }, sy.error.hint) : null,
     h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '4px' } }, `Tried ${new Date(sy.error.at).toLocaleString()}. Ascend retries every 10 minutes while it is open.`)) : null;
-  const [prog, dk] = await Promise.all([api('/anki/progress'), api('/anki/decks').catch(() => ({ live: false, decks: [] }))]);
+  const [prog, dk, live] = await Promise.all([api('/anki/progress'), api('/anki/decks').catch(() => ({ live: false, decks: [] })), api('/anki/live').catch(() => ({ connected: false, last_24h: { answered: 0, decks: [] } }))]);
   const deckList = [...new Set(['MCAT Ascend', ...dk.decks])];
   const deckSel = h('select', { 'aria-label': 'Deck' }, deckList.map(d => h('option', { value: d }, d)));
   const typeSel = h('select', { 'aria-label': 'Card type', onchange: () => { const c = typeSel.value === 'cloze'; front.placeholder = c ? 'Text with {{c1::deletion}}' : 'Front: one atomic question'; back.placeholder = c ? 'Back extra (optional)' : 'Back: shortest correct answer'; } },
@@ -607,6 +607,13 @@ VIEWS.anki = async () => {
         const body = cloze ? { type: 'cloze', text: front.value, extra: back.value } : { type: 'basic', front: front.value, back: back.value };
         try { const r = await api('/anki/card', { method: 'POST', body: { ...body, deck: deckSel.value, tags: tagsIn.value } }); toast(r.added ? `Added to "${r.deck}"` : `Not added: ${r.reason}`); if (r.added) { front.value = ''; back.value = ''; } } catch (e) { fail(e); } } }, 'Add to Anki'),
         h('p', { class: 'muted', style: { fontSize: '12px' } }, dk.live ? 'Duplicate-checked. Never overwrites existing notes.' : 'Duplicate-checked. Never overwrites existing notes. Deck list is from the last sync because Anki is not reachable right now.')),
+      h('div', { class: 'card c12' }, h('h2', {}, 'Studying now (Anki add-on)'),
+        !live.connected ? h('div', {}, h('p', { class: 'muted' }, 'The add-on has not reported anything yet. Install it from the anki-addon folder (see its README), then paste this key into its config:'),
+          h('div', { class: 'row' }, h('code', { style: { userSelect: 'all' } }, TOKEN), h('button', { class: 'ghost', onclick: () => navigator.clipboard?.writeText(TOKEN).then(() => toast('Key copied')) }, 'Copy key')))
+        : h('div', {}, live.studying_now ? h('p', {}, h('b', { class: 'good' }, 'In a review session: '), live.studying_now.deck || 'unknown deck', live.studying_now.tags.length ? h('span', { class: 'muted' }, ' · ' + live.studying_now.tags.slice(0, 4).join(' ')) : null)
+            : h('p', { class: 'muted' }, `Not reviewing right now. Last event ${new Date(live.last_event_at).toLocaleString()}.`),
+          h('p', {}, `Last 24 h from the add-on: ${live.last_24h.answered} answered, ${live.last_24h.again} Again, ${live.last_24h.minutes} min.`),
+          live.last_24h.decks.length ? h('table', {}, live.last_24h.decks.map(d => h('tr', {}, h('td', {}, d.deck || '—'), h('td', {}, d.n), h('td', { class: 'muted' }, `${d.again} again`)))) : null)),
       h('div', { class: 'card c12' }, h('h2', {}, `Working on now (${prog.working_count})`),
         h('p', { class: 'muted', style: { fontSize: '12px' } }, 'Cards reviewed in the last 7 days or sitting in learning/relearning, as of the last sync.'),
         prog.working_on.length ? h('table', {}, h('tr', {}, ['Card', 'Chapter', 'Stage', 'Reviews 7d', 'Lapses', 'Last'].map(x => h('th', {}, x))),
@@ -1201,6 +1208,9 @@ function aiCard(ai) {
       h('li', {}, 'Install Claude Code (see claude.com/claude-code).'),
       h('li', {}, 'Open a terminal, run claude once, and sign in with your Claude account.'),
       h('li', {}, 'Come back here and press Check again.')),
+    ai.providers ? h('div', { class: 'row', style: { margin: '8px 0' } }, h('label', { for: 'ai-pref' }, 'Chat and tutor use first: '),
+      h('select', { id: 'ai-pref', onchange: async e => { try { await api('/ai/prefer', { method: 'POST', body: { provider: e.target.value } }); toast('Saved. ' + (e.target.value === 'claude' ? 'Claude first.' : `${e.target.selectedOptions[0].textContent} first when signed in, Claude after.`)); } catch (er) { fail(er); } } },
+        ai.providers.map(pv => h('option', { value: pv.name, selected: (ai.preferred || 'claude') === pv.name }, pv.label + (pv.signed_in ? '' : ' (not signed in)'))))) : null,
     ai.providers ? h('div', {}, h('h3', { style: { margin: '10px 0 4px', fontSize: '14px' } }, 'Fallback order: Claude, then ChatGPT, then Gemini'),
       h('p', { class: 'muted', style: { margin: '0 0 6px', fontSize: '12px' } }, 'If Claude is out of usage or signed out, the app uses the next one that is installed and signed in. Each uses your own account login, never an API key.' + (ai.last_used ? ` Last answer came from: ${ai.last_used}.` : '')),
       ...ai.providers.map(pv => h('div', { class: 'row', style: { justifyContent: 'space-between', margin: '4px 0' } },

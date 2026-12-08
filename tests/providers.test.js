@@ -65,3 +65,19 @@ test('login opens a terminal with a constant command, only on request', () => {
   assert.throws(() => p.login('gemini', { launch: () => {} }), /not installed/);
   assert.throws(() => p.login('evil'), /unknown/);
 });
+
+test('preferred provider (Gemini) answers first when signed in, Claude untouched', async () => {
+  let claudeCalls = 0;
+  const claude = { run: async () => { claudeCalls++; return { text: 'claude' }; }, status: async () => ({ installed: true, signed_in: true }) };
+  const exists = p => p === '/opt/homebrew/bin/gemini' || p.endsWith('oauth_creds.json');
+  let pref = 'gemini';
+  const p = createProviders({ claude, env: { HOME: '/h', PATH: '' }, platform: 'darwin', exists, getPrefer: () => pref, spawnImpl: () => fakeChild('from gemini') });
+  assert.equal((await p.run({ prompt: 'hi' })).text, 'from gemini');
+  assert.equal(claudeCalls, 0);
+  assert.equal((await p.status()).preferred, 'gemini');
+  pref = 'codex'; // not installed: goes straight to Claude
+  assert.equal((await p.run({ prompt: 'hi' })).text, 'claude');
+  pref = 'gemini'; // Claude-only calls never go to Gemini
+  assert.equal((await p.run({ argv: ['-p'] })).text, 'claude');
+  assert.equal(claudeCalls, 2);
+});

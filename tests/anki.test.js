@@ -172,3 +172,23 @@ test('addCard supports cloze and custom deck, rejects bad cloze, never edits not
   dup = true; assert.equal((await addCard(client, { front: 'Q', back: 'A' })).added, false);
   assert.ok(!calls.some(c => /update|delete|set/i.test(c[0])));
 });
+
+test('Anki add-on live events: validated, metadata only, summarized', async () => {
+  const { recordAnkiLive, ankiLive } = await import('../server/engine/anki.js');
+  const db = fresh();
+  assert.equal(ankiLive(db).connected, false);
+  const now = new Date('2026-12-08T15:00:00Z');
+  assert.throws(() => recordAnkiLive(db, { event: 'hack' }, now), /event/);
+  assert.throws(() => recordAnkiLive(db, { event: 'answered', ease: 7 }, now), /ease/);
+  recordAnkiLive(db, { event: 'shown', card_id: 5, note_id: 9, deck: 'MCAT::Bio', tags: ['Bio::Ch1', 'x'], front: 'secret text' }, now);
+  recordAnkiLive(db, { event: 'answered', card_id: 5, deck: 'MCAT::Bio', ease: 1, time_ms: 30000 }, now);
+  recordAnkiLive(db, { event: 'answered', card_id: 6, deck: 'MCAT::Bio', ease: 3, time_ms: 90000 }, now);
+  const cols = db.prepare('PRAGMA table_info(anki_live)').all().map(c => c.name);
+  assert.ok(!cols.some(c => /front|back|text/.test(c)));
+  const l = ankiLive(db, new Date(now.getTime() + 60e3));
+  assert.equal(l.studying_now.deck, 'MCAT::Bio');
+  assert.deepEqual({ ...l.last_24h, decks: l.last_24h.decks.map(d => ({ ...d })) }, { answered: 2, again: 1, minutes: 2, decks: [{ deck: 'MCAT::Bio', n: 2, again: 1 }] });
+  assert.equal(ankiLive(db, new Date(now.getTime() + 20 * 60e3)).studying_now, null);
+  recordAnkiLive(db, { event: 'closed' }, now);
+  assert.equal(ankiLive(db, now).studying_now, null);
+});
