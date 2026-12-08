@@ -265,7 +265,7 @@ export function streakInfo(db, now = new Date()) {
   // Local dates are computed in JS (same clock as today()), not SQLite 'localtime', which ignores a TZ set at runtime on Windows.
   const localDay = ts => { const t = String(ts); return today(new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(' ', 'T') + 'Z')); };
   const days = new Set([
-    ...db.prepare('SELECT DISTINCT date(attempted_at) d FROM question_attempt').all().map(r => r.d),
+    ...db.prepare('SELECT attempted_at t FROM question_attempt').all().filter(r => r.t).map(r => localDay(r.t)),
     ...db.prepare(`SELECT reviewed_at t FROM flashcard_review UNION SELECT started_at FROM study_session WHERE completed=1
       UNION SELECT done_at FROM plan_item WHERE done_at IS NOT NULL`).all().filter(r => r.t).map(r => localDay(r.t))]);
   let streak = 0; const d = new Date(now);

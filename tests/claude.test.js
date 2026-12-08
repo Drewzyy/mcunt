@@ -225,3 +225,11 @@ test('askTutor with no_store saves nothing', async () => {
   assert.ok(r.text);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM tutor_message').get().n, 0);
 });
+
+test('askTutor never stores question or passage text in context', async () => {
+  const db = openDb(':memory:'); seedCurriculum(db);
+  const { spawnImpl } = fakeSpawn(c => emit(c, SAMPLE));
+  await askTutor({ db, vaultDir: path.resolve('vault'), question: 'why', ctx: { question: 'SECRET-STEM', passage: 'SECRET-PASSAGE', screen: 'missed' }, runClaude: o => runClaude({ ...o, spawnImpl }) });
+  const rows = JSON.stringify(db.prepare('SELECT context FROM tutor_message').all());
+  assert.ok(!rows.includes('SECRET'), rows); assert.ok(rows.includes('missed'));
+});

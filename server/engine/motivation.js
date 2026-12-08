@@ -6,10 +6,14 @@ const day = (now, back) => { const d = new Date(now); d.setDate(d.getDate() - ba
 
 export function motivation(db, now = new Date()) {
   const t = today(now), w0 = day(now, 6), w1s = day(now, 13), w1e = day(now, 7);
-  const qa = (from, to) => db.prepare('SELECT count(*) n, coalesce(sum(correct),0) c FROM question_attempt WHERE date(attempted_at) BETWEEN ? AND ?').get(from, to);
+  // Bucket by local day in JS (same rule as streakInfo); SQLite date() would bucket evening study into UTC tomorrow.
+  const localDay = ts => { const x = String(ts); return today(new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(x) ? x : x.replace(' ', 'T') + 'Z')); };
+  const rows = db.prepare('SELECT attempted_at t, correct c FROM question_attempt WHERE attempted_at IS NOT NULL').all().map(r => ({ d: localDay(r.t), c: r.c ? 1 : 0 }));
+  const qa = (from, to) => rows.reduce((a, r) => (r.d >= from && r.d <= to ? { n: a.n + 1, c: a.c + r.c } : a), { n: 0, c: 0 });
   const tw = qa(w0, t), lw = qa(w1s, w1e);
   const pct = r => r.n ? Math.round((100 * r.c) / r.n) : null;
-  const best = db.prepare('SELECT date(attempted_at) d, count(*) n FROM question_attempt GROUP BY d ORDER BY n DESC, d DESC LIMIT 1').get() || null;
+  const byDay = {}; for (const r of rows) byDay[r.d] = (byDay[r.d] || 0) + 1;
+  const best = Object.entries(byDay).map(([d, n]) => ({ d, n })).sort((a, b) => b.n - a.n || (a.d < b.d ? 1 : -1))[0] || null;
   const todayQ = qa(t, t).n;
   const plan = db.prepare("SELECT count(*) n, coalesce(sum(done_at IS NOT NULL),0) done FROM plan_item WHERE date=? AND coalesce(status,'') != 'dropped' AND cat != 'life'").get(t);
   let mastered = 0;

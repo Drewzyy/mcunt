@@ -24,7 +24,7 @@ Repo was empty. No HTML dashboard reference was provided, so the design was buil
 - Tutor and question generator through the real Claude CLI: runner verified with a live call; generator/tutor UI flows use stubs
 
 ### Not built
-(Kept honest as of v0.13.0.)
+(Kept honest as of v0.14.0.)
 - **Discord bot and slash commands** (e.g. `/mission`). Discord here is a one-way webhook only; a bot would need a hosted process and a token, which the app deliberately does not have.
 - **Code signing and notarization**: the Windows installer triggers SmartScreen and the Mac app needs right-click → Open.
 - Intel Mac build (the DMG is Apple Silicon only).
@@ -241,3 +241,15 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - A real post to a real Discord webhook (the build environment has no webhook; all delivery is tested against a stubbed fetch and the documented 204/429 shapes). First real run is yours: paste a URL, press Send test message.
 - Residual duplicate window: two computers that are both open and both pass the "already posted?" check before either one's sync file reaches the other can each post once. The synced record and the earliest-wins merge make it self-heal afterwards; cloud-folder sync lag (seconds to minutes) is the window. Keeping the webhook on one computer avoids it entirely.
 - The desktop shell and the Mac/Windows installers in this session (only `cargo check` and the engine were run).
+
+## v0.14.0: sign-in providers, full-app updates, simpler tabs, re-optimizer, drill, extension detection, Discord fixes
+- AI: popup sign-in for Claude, ChatGPT, Gemini (CLI logins, no API keys). Fallback order Claude, ChatGPT, Gemini (`engine/providers.js`).
+- Update button updates the whole app (`engine/updater.js`).
+- Nav: renamed tabs (Log Questions, Question Review, Strats), rarer tools under "More tools". Motivation card (`engine/motivation.js`): streak, today, best day, all from stored attempts, bucketed by local day.
+- Plan re-optimizer (migration 12, `engine/planReopt.js`): December is QPacks + Anki only, January is UWorld + Anki, February open. Pinned items never move. `tests/planreopt.test.js`.
+- Weak-topic drill (migration 11, `engine/drill.js`).
+- Extension: rewritten page reader with fixtures for UWorld/AAMC style pages, "Debug detection" output, tutor calls send `no_store`.
+- Tutor never stores question/passage/explanation/choices text in `tutor_message` context.
+- Discord delivery fixes.
+- Checks: npm test 264 pass, e2e 43 pass, e2e:ext 17 pass.
+- Not verified on real machines: provider logins and their CLI flags, update install, Discord delivery, Mac Claude fix, real UWorld/AAMC DOM, clipboard on real pages.

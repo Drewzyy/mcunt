@@ -92,6 +92,9 @@ const offlineReason = e => e.code === 'not_installed'
   : 'Claude Code is not signed in, so I can\'t generate an explanation.';
 
 /** Streams text chunks via onText. Returns {text, model, usage, firstTokenMs}. Runs through the local Claude Code CLI (no API key). */
+// Never persist question stems or passages (copyrighted qbank text); keep only metadata.
+const storedCtx = ({ question, passage, explanation, choices, ...rest }) => rest;
+
 export async function askTutor({ db, vaultDir, question, ctx = {}, history = [], onText, runClaude = defaultRunClaude, signal }) {
   const plan = teachingPlan(question, history, ctx);
   // Teaching turns stay small: at most one short note, and never the 'deep' tier unless the student asked for depth.
@@ -117,7 +120,7 @@ export async function askTutor({ db, vaultDir, question, ctx = {}, history = [],
   // no_store: the extension's page analysis must not persist question text.
   if (!ctx.no_store) tx(db, () => {
     const ins = db.prepare('INSERT INTO tutor_message(conversation,role,content,model,context,citations,input_tokens,output_tokens,latency_first_ms) VALUES (?,?,?,?,?,?,?,?,?)');
-    ins.run(conversation, 'user', question, null, JSON.stringify(plan ? { ...ctx, teaching_stage: plan.stage } : ctx), null, null, null, null);
+    ins.run(conversation, 'user', question, null, JSON.stringify(storedCtx(plan ? { ...ctx, teaching_stage: plan.stage } : ctx)), null, null, null, null);
     ins.run(conversation, 'assistant', text, usedModel, null, JSON.stringify(citations), usage.input_tokens ?? null, usage.output_tokens ?? null, firstTokenMs);
     if (method && text.trim()) recordMethodUse(db, methodConcept, method, conversation);
   });
