@@ -8,3 +8,4 @@ vault/MCAT Ascend Sync/
 desktop/src-tauri/target/
 desktop/src-tauri/binaries/
 desktop/src-tauri/gen/
+.claude/settings.local.json
