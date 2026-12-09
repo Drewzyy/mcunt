@@ -206,7 +206,7 @@ export function createClaude({ bin, shell, platform = process.platform, spawnImp
     const v = await version();
     if (v.error) return { installed: false, version: null, signed_in: false, error: v.missing ? 'Claude Code is not installed (the `claude` command was not found).' : v.error };
     try { await runClaude({ model: MODELS.fast, prompt: 'Reply with the single word OK.', bin, shell, platform, spawnImpl, env, timeoutMs: probeTimeoutMs }); return { installed: true, version: v.version, signed_in: true, error: null }; }
-    catch (e) { return { installed: true, version: v.version, signed_in: false, error: e.code === 'timeout' ? e.message : e.message }; }
+    catch (e) { return { installed: true, version: v.version, signed_in: false, error: e.message }; }
   }
   async function status({ force = false } = {}) {
     if (!force && cache && Date.now() - cache.at < (cache.signed_in ? okTtlMs : failTtlMs)) { const { at, ...s } = cache; return s; }

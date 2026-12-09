@@ -33,7 +33,7 @@ export function parseQuestion(text) {
     need(v, `choice ${k} missing`); choices[k] = v;
   }
   need(new Set(Object.values(choices).map(v => v.toLowerCase())).size === 4, 'choices must be distinct');
-  const answer = String(j.answer ?? '').trim().toUpperCase().slice(0, 1);
+  const answer = (String(j.answer ?? '').toUpperCase().match(/\b[ABCD]\b/) || [''])[0];
   need('ABCD'.includes(answer) && answer, 'answer must be A, B, C or D');
   const explanation = typeof j.explanation === 'string' ? j.explanation.trim() : '';
   need(explanation.length >= 10, 'explanation missing');
@@ -132,7 +132,6 @@ export function createDrill(db, { run, tier = 'standard' } = {}) {
     save(s);
     result.advanced_to = mastered && !s.done ? { id: s.concept_id, name: conceptRow(s.concept_id).name } : null;
     result.mastered_name = mastered ? prevConcept.name : null;
-    let next = null;
     if (!s.done) { try { await ensureQuestion(s); } catch (e) { result.next_error = e.message; } }
     return { result, ...view(s) };
   }

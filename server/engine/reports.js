@@ -41,7 +41,7 @@ export function buildReport(db, { period = 'week', end, now = new Date() } = {})
   // ----- time studied (three separate measures: they overlap, so they are never added together)
   const sess = db.prepare('SELECT started_at, ended_at, completed FROM study_session WHERE ended_at IS NOT NULL').all()
     .map(r => ({ day: localDay(r.started_at), min: Math.max(0, (new Date(r.ended_at) - new Date(r.started_at)) / 60000), completed: r.completed }));
-  const rev = db.prepare('SELECT reviewed_at, time_ms, ease, review_type FROM flashcard_review').all().map(r => ({ ...r, day: localDay(r.reviewed_at) }));
+  const rev = db.prepare('SELECT reviewed_at, time_ms, ease, review_type FROM flashcard_review WHERE coalesce(review_type,0)<4').all().map(r => ({ ...r, day: localDay(r.reviewed_at) }));
   const sum = (rows, f) => rows.reduce((t, r) => t + f(r), 0);
   const time = {
     focus_minutes: Math.round(sum(sess.filter(r => cur(r.day)), r => r.min)), prev_focus_minutes: Math.round(sum(sess.filter(r => prev(r.day)), r => r.min)),

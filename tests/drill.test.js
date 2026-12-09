@@ -29,6 +29,7 @@ test('weak concepts come from stored attempts, weakest first; untouched ones are
 
 test('parseQuestion validates strictly', () => {
   assert.equal(parseQuestion('```json\n' + q('c') + '\n```').answer, 'C');
+  assert.equal(parseQuestion(q('Answer: C')).answer, 'C');
   assert.throws(() => parseQuestion('nope'));
   assert.throws(() => parseQuestion(JSON.stringify({ stem: 'a long enough stem here', choices: { A: 'x', B: 'y', C: 'z' }, answer: 'A', explanation: 'long enough text' })));
   assert.throws(() => parseQuestion(q('E')));

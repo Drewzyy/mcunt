@@ -554,7 +554,8 @@ function missedCard(m) {
       h('button', { class: 'primary', onclick: async () => {
         const b = { categories: [...cats] };
         body.querySelectorAll('[data-k]').forEach(el => { b[el.dataset.k] = el.value; });
-        if (b.blind_review_answer === '') delete b.blind_review_answer; else b.blind_review_correct = b.blind_review_correct === '1';
+        if (b.blind_review_answer === '') delete b.blind_review_answer;
+        if (b.blind_review_correct === '') delete b.blind_review_correct; else b.blind_review_correct = b.blind_review_correct === '1';
         try { const r = await api(`/missed/${m.id}`, { method: 'PUT', body: b }); toast(r.status === 'reviewed' ? 'Diagnosed. Now prove it on a later day.' : 'Saved (needs why-wrong, corrected understanding, and an error type to count as diagnosed)'); go('missed'); } catch (e) { fail(e); } } }, 'Save diagnosis'),
       h('button', { onclick: () => openTutor(`Why was I wrong? I missed a ${m.concept_name || 'question'} question. My reasoning: ${m.reasoning || '(not recorded)'}. I chose ${m.my_answer || '?'}, correct was ${m.correct_answer || '?'}.`, { screen: 'missed', concept_name: m.concept_name, attempted: true, confidence: m.confidence ?? undefined }) }, 'Ask tutor')));
   const st = { open: ['bad', 'To diagnose'], reviewed: ['warn', 'Awaiting proof'], resolved: ['good', 'Resolved'] }[m.status];
@@ -796,7 +797,6 @@ function examRun(set) {
   const paintTimer = () => { const r = remaining(); timerEl.textContent = set.timed ? fmtClock(r) : fmtClock(elapsed()); timerEl.classList.toggle('low', set.timed && r <= Math.min(300, set.time_limit_sec * 0.1)); };
   const save = (i, patch = {}) => api(`/exam-sets/${set.id}/items/${i.idx}`, { method: 'PUT', body: { ...patch, seconds: i.seconds } }).catch(fail);
   const body = h('div', {});
-  const body2 = body;
   let last = Date.now(), done = false;
   const tick = () => {
     if (done) return;
@@ -804,10 +804,10 @@ function examRun(set) {
     const d = Math.floor((Date.now() - last) / 1000); if (d < 1) return; last += d * 1000;
     items[cur].seconds += d; paintTimer();
     if (items[cur].seconds % 15 < d) save(items[cur]);
-    if (set.timed && remaining() <= 0) { toast('Time is up. Scoring your set.'); finish(true); }
+    if (set.timed && remaining() <= 0) { toast('Time is up. Scoring your set.'); finish(); }
   };
   examTimer = setInterval(tick, 500);
-  async function finish(auto) {
+  async function finish() {
     if (done) return; done = true; clearInterval(examTimer);
     try { await save(items[cur]); examReview(await api(`/exam-sets/${set.id}/finish`, { method: 'POST', body: { elapsed_sec: elapsed() } }), { justFinished: true }); }
     catch (e) { done = false; examTimer = setInterval(tick, 500); fail(e); }
@@ -816,7 +816,7 @@ function examRun(set) {
     const un = items.filter(i => i.choice == null).length, fl = items.filter(i => i.flagged).length, nc = items.filter(i => i.choice != null && !i.confidence).length;
     modal('Finish this set?', h('p', {}, `${items.length - un} of ${items.length} answered.`), un ? h('p', { class: 'warn' }, `${un} unanswered will count as wrong (they are not logged as attempts).`) : null,
       fl ? h('p', {}, `${fl} flagged for review.`) : null, nc ? h('p', { class: 'warn' }, `${nc} answered without a confidence rating, so they will not feed calibration.`) : null,
-      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'ex-confirm', onclick: () => { $('#modal').hidden = true; finish(false); } }, 'Finish and score')));
+      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'ex-confirm', onclick: () => { $('#modal').hidden = true; finish(); } }, 'Finish and score')));
   }
   function passagePane(it) {
     const el = h('div', { class: 'ex-passage', id: 'ex-passage', 'aria-label': 'Passage. Select text to highlight it; click a highlight to remove it.' });
@@ -899,7 +899,7 @@ function examReview(set, { justFinished = false } = {}) {
 let reportPeriod = 'week';
 const dTag = (d, { unit = 'pts', scale = 100, goodUp = true } = {}) => d == null ? h('span', { class: 'muted' }, 'no comparison')
   : h('span', { class: Math.abs(d * scale) < 0.5 ? 'muted' : (d > 0) === goodUp ? 'good' : 'bad' }, `${d > 0 ? '+' : ''}${(d * scale).toFixed(unit === 'pts' ? 1 : 0)} ${unit}`);
-const nTag = (n, p, unit) => h('span', { class: 'muted' }, `${p} ${unit} before`);
+const nTag = (p, unit) => h('span', { class: 'muted' }, `${p} ${unit} before`);
 VIEWS.reports = async () => {
   const r = await api('/report?period=' + reportPeriod);
   const q = r.questions, rng = (a, b) => `${fmtDate(a)} – ${fmtDate(b)}`;
@@ -914,7 +914,7 @@ VIEWS.reports = async () => {
     h('div', { style: { marginBottom: '14px' } }, toggle),
     r.summary_note ? h('div', { class: 'card', id: 'rep-nodata', style: { marginBottom: '14px' } }, h('b', {}, 'Not enough data yet. '), r.summary_note) : null,
     h('div', { class: 'grid' },
-      stat(q.n ? pct(q.accuracy) : '—', `accuracy · ${q.n} question${q.n === 1 ? '' : 's'}`, q.n ? [dTag(q.delta), ' ', nTag(q.n, q.prev.n, 'questions')] : null),
+      stat(q.n ? pct(q.accuracy) : '—', `accuracy · ${q.n} question${q.n === 1 ? '' : 's'}`, q.n ? [dTag(q.delta), ' ', nTag(q.prev.n, 'questions')] : null),
       stat(r.time.any ? `${r.time.focus_minutes} min` : '—', 'focus time', r.time.any ? dTag(r.time.focus_minutes - r.time.prev_focus_minutes, { unit: 'min', scale: 1 }) : null),
       stat(r.plan.pct != null ? pct(r.plan.pct) : '—', `plan complete · ${r.plan.done}/${r.plan.total}`, r.plan.prev.total ? [dTag(r.plan.pct != null && r.plan.prev.pct != null ? r.plan.pct - r.plan.prev.pct : null)] : null),
       stat(r.anki.retention != null ? pct(r.anki.retention) : '—', `Anki retention · ${r.anki.n} reviews`, r.anki.retention != null ? dTag(r.anki.delta) : null)),
@@ -1179,7 +1179,7 @@ async function startNotifications() {
 }
 
 function gcalCard(g) {
-  const st = g.settings, s = g.status || {}, vals = {};
+  const st = g.settings, s = g.status || {};
   const num = (k, label, min, max) => h('div', {}, h('label', { for: 'g-' + k }, label), h('input', { id: 'g-' + k, type: 'number', min, max, value: st[k] }));
   const save = async (body, msg = 'Saved') => { try { await api('/gcal', { method: 'PUT', body }); toast(msg); go('settings'); } catch (e) { fail(e); } };
   const ops = s.ops ? `${s.ops.create || 0} created, ${s.ops.update || 0} updated, ${s.ops.delete || 0} removed (${s.ops_applied ?? 0}/${s.ops_total ?? 0} verified)` : null;
@@ -1256,9 +1256,9 @@ VIEWS.settings = async () => {
       h('div', { class: 'row' }, h('button', { onclick: async () => { const r = await api('/backup', { method: 'POST' }); toast('Backup: ' + r.file); } }, 'Back up now'),
         h('button', { onclick: async () => { const j = await api('/export'); const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })), download: `mcat-ascend-export-${new Date().toISOString().slice(0, 10)}.json` }); a.click(); } }, 'Export JSON'))),
     h('div', { class: 'card c12' }, h('h2', {}, 'Integrations'), h('table', {},
-      [['Anki (AnkiConnect)', 'Working: new reviews only after the first full sync (Full resync on demand), add cards', '#anki'], ['Anki files (.apkg, .colpkg, text export)', 'Working: drop them anywhere (see Import data above)', null], ['Obsidian vault', 'Working: index, search, read; new notes only', '#obsidian'],
-        ['Chrome extension', 'Working: side panel adds Anki cards, logs questions, asks the tutor (see Browser extension above)', null], ['Google Calendar', 'Working (needs Claude signed in with the Google Calendar connector; see the card above)', null], ['Discord notifications (webhook)', 'Working: one-way messages to a channel you choose (card above)', null], ['Discord bot and slash commands', 'Not built', null], ['App updates', 'Working: checks GitHub on every launch, downloads and verifies, applies on restart', null]]
-        .map(([n, s, l]) => h('tr', {}, h('td', {}, n), h('td', { class: s.startsWith('Working') ? 'good' : s.startsWith('Early') ? 'warn' : 'muted' }, s), h('td', {}, l ? h('a', { href: l }, 'Open') : '')))))));
+      [['Anki (AnkiConnect)', 'Built: new reviews only after the first full sync (Full resync on demand), add cards', '#anki'], ['Anki files (.apkg, .colpkg, text export)', 'Built: drop them anywhere (see Import data above)', null], ['Obsidian vault', 'Built: index, search, read; new notes only', '#obsidian'],
+        ['Chrome extension', 'Built: side panel adds Anki cards, logs questions, asks the tutor (see Browser extension above)', null], ['Google Calendar', 'Built (needs Claude signed in with the Google Calendar connector; see the card above)', null], ['Discord notifications (webhook)', 'Built: one-way messages to a channel you choose (card above)', null], ['Discord bot and slash commands', 'Not built', null], ['App updates', 'Built: checks GitHub on every launch, downloads and verifies, applies on restart', null]]
+        .map(([n, s, l]) => h('tr', {}, h('td', {}, n), h('td', { class: s.startsWith('Built') ? 'good' : s.startsWith('Early') ? 'warn' : 'muted' }, s), h('td', {}, l ? h('a', { href: l }, 'Open') : '')))))));
 };
 
 function extensionInfo() {

@@ -7,7 +7,7 @@ export function normalizeLabel(s) {
     .replace(/\bconcious/g, 'conscious').replace(/interactoins/g, 'interactions').replace(/seperation/g, 'separation')
     .replace(/subsitiution/g, 'substitution').replace(/pregancy/g, 'pregnancy').replace(/emzymatic/g, 'enzymatic')
     .replace(/\bthei\b/g, 'their').replace(/\bbionrg\b/g, 'bioenergetics').replace(/\brxn\b/g, 'reactions').replace(/\bpwr\b/g, 'power')
-    .replace(/\bthermodynam\b/g, 'thermodynamics').replace(/\bcarb acid\b/g, 'carboxylic acid').replace(/\bem waves\b/g, 'electromagnetic waves').replace(/organizatoin/g, 'organization').replace(/grousp/g, 'groups').replace(/implamantation/g, 'implantation').replace(/chromatrography/g, 'chromatography').replace(/magnitude/g, 'magnetism')
+    .replace(/\bthermodynam\b/g, 'thermodynamics').replace(/\bcarb acid\b/g, 'carboxylic acid').replace(/\bem waves\b/g, 'electromagnetic waves').replace(/organizatoin/g, 'organization').replace(/grousp/g, 'groups').replace(/implamantation/g, 'implantation').replace(/chromatrography/g, 'chromatography')
     .replace(/\s+n\s+/g, ' and ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 

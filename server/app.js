@@ -326,7 +326,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
       const raw = route.opts?.upload && /^application\/octet-stream/i.test(req.headers['content-type'] || '');
       const body = !['POST', 'PUT'].includes(req.method) ? {} : raw ? { data: await readRaw(req, MAX_IMPORT_BYTES) } : await readBody(req, route.opts?.limit);
       const result = await route.fn({ params: route.re.exec(url.pathname).groups || {}, query: url.searchParams, body });
-      if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync')) { sync?.markDirty(); if (!url.pathname.startsWith('/api/gcal')) gcal?.markDirty(); if (url.pathname !== '/api/arsenal/notes') scheduleArsenalNotes(); }
+      if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync') && url.pathname !== '/api/anki/live') { sync?.markDirty(); if (!url.pathname.startsWith('/api/gcal')) gcal?.markDirty(); if (url.pathname !== '/api/arsenal/notes') scheduleArsenalNotes(); }
       json(res, 200, result ?? null);
     } catch (e) {
       json(res, e.status || (e instanceof S.ValidationError ? 400 : e.kind === 'timeout' ? 504 : e.kind || /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500),
@@ -440,6 +440,6 @@ function readBody(req, limit = 16_000_000) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', c => { size += c.length; if (size > limit) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => { if (!chunks.length) return resolve({}); try { resolve(JSON.parse(Buffer.concat(chunks).toString())); } catch { reject(Object.assign(new Error('invalid JSON'), { status: 400 })); } });
+    req.on('end', () => { if (!chunks.length) return resolve({}); try { const v = JSON.parse(Buffer.concat(chunks).toString()); if (!v || typeof v !== 'object' || Array.isArray(v)) throw 0; resolve(v); } catch { reject(Object.assign(new Error('body must be a JSON object'), { status: 400 })); } });
   });
 }

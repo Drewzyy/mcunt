@@ -214,8 +214,8 @@ export function ankiSummary(db, now = new Date()) {
   const since30 = new Date(now - 30 * 86400000).toISOString();
   // review_type 1 = review (not learning/relearn/cram). Retention = share of review answers not "Again".
   const rev = db.prepare(`SELECT count(*) n, sum(ease>1) passed, avg(time_ms) avg_ms FROM flashcard_review WHERE reviewed_at>=? AND review_type=1`).get(since30);
-  const all = db.prepare(`SELECT count(*) n, avg(time_ms) avg_ms FROM flashcard_review WHERE reviewed_at>=?`).get(since30);
-  const daily = db.prepare(`SELECT date(reviewed_at) d, count(*) n FROM flashcard_review WHERE reviewed_at>=? GROUP BY d ORDER BY d`).all(since30);
+  const all = db.prepare(`SELECT count(*) n, avg(time_ms) avg_ms FROM flashcard_review WHERE reviewed_at>=? AND coalesce(review_type,0)<4`).get(since30);
+  const daily = db.prepare(`SELECT date(reviewed_at) d, count(*) n FROM flashcard_review WHERE reviewed_at>=? AND coalesce(review_type,0)<4 GROUP BY d ORDER BY d`).all(since30);
   // slow / repeatedly-failed cards: median-based so one long pause doesn't dominate; times > 60s capped as idle
   const leeches = db.prepare(`SELECT f.anki_card_id, f.deck, f.front, f.lapses, f.reps FROM flashcard f WHERE f.lapses>=4 ORDER BY f.lapses DESC LIMIT 15`).all();
   const slow = db.prepare(`SELECT r.anki_card_id, f.front, f.deck, count(*) n, avg(min(r.time_ms,60000)) avg_ms FROM flashcard_review r JOIN flashcard f ON f.anki_card_id=r.anki_card_id

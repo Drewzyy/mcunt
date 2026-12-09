@@ -224,7 +224,8 @@ export function startSyncLoop(app, { intervalMs = 20000 } = {}) {
       const rep = importSyncFiles(app.db, vault);
       if (rep.some(r => r.added || r.updated)) dirty = true;
       if (dirty) { writeSyncFile(app.db, vault); dirty = false; }
-      setMeta(app.db, 'sync_last_error', '');
+      const bad = rep.find(r => r.error);
+      setMeta(app.db, 'sync_last_error', bad ? `${bad.file}: ${bad.error}` : '');
     } catch (e) { setMeta(app.db, 'sync_last_error', e.message); }
   };
   run();

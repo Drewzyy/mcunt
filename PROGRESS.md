@@ -265,3 +265,12 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Migration 13: anki_live table.
 - Chat provider preference: Settings, "Chat and tutor use first" (Claude, Codex, Gemini). Gemini runs through the gemini CLI with a Google login, no API key. Falls back to the normal chain on failure.
 - Unverified: add-on inside real Anki, real Gemini login on Windows/Mac.
+
+## 0.15.2 (code review cleanup)
+- Arsenal notes: a note with damaged ascend markers is left alone and reported, instead of being rewritten around the stray marker.
+- Tutor stores at most 500 chars of a typed question, so pasted qbank text is not kept.
+- Anki revlog types 4 and 5 (manual, reschedule) no longer count as study in streaks, reports or the Anki page.
+- Drill accepts answers like "Answer: C". Chat no longer falls back to a second provider after text has already streamed (no doubled replies).
+- Sync keeps the last per-file error visible. Anki live events no longer trigger sync, calendar and arsenal writes.
+- Non-object JSON bodies return 400. Blank blind-review choice is cleared, not saved as wrong. Integrations table says "Built", not "Working".
+- Deferred on purpose: tracker import id changes (would duplicate history on next import), requiring update digests (would block updates if GitHub sends none), sync semantics and helper refactors.

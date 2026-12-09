@@ -104,9 +104,12 @@ export function createProviders({ claude, env = process.env, platform = process.
       try { const r = await runCli(pref, { ...opts, cli: find(pref), spawnImpl, env: keylessEnv(env) }); last = pref; return r; }
       catch { /* fall through to the normal chain */ }
     }
-    try { const r = await claude.run(opts); last = 'claude'; return r; }
+    let streamed = false;
+    const onText = opts.onText && (t => { streamed = true; return opts.onText(t); });
+    try { const r = await claude.run({ ...opts, onText }); last = 'claude'; return r; }
     catch (e) {
-      if (opts.argv || opts.onToolUse || e.code === 'aborted' || e.code === 'tool_denied') throw e;
+      // Text already reached the user; a fallback would print a second, different answer after it.
+      if (streamed || opts.argv || opts.onToolUse || e.code === 'aborted' || e.code === 'tool_denied') throw e;
       const errors = [e.message];
       for (const n of fallbacks()) {
         try { const r = await runCli(n, { ...opts, cli: find(n), spawnImpl, env: keylessEnv(env) }); last = n; return r; }

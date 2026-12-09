@@ -13,7 +13,9 @@ const safe = n => String(n).replace(/[\\/:*?"<>|#^[\]]/g, '-').replace(/\s+/g, '
 export function withBlock(text, block, header) {
   const wrapped = `${BEGIN}\n${block.trim()}\n${END}`;
   const b = text.indexOf(BEGIN), e = text.indexOf(END, b + 1);
-  if (b >= 0 && e > b) return text.slice(0, b) + wrapped + text.slice(e + END.length);
+  if (b >= 0 && e > b && text.indexOf(BEGIN, b + 1) < 0 && text.indexOf(END, e + 1) < 0) return text.slice(0, b) + wrapped + text.slice(e + END.length);
+  // A stray or duplicated marker means the user edited the block. Leave the note alone rather than guess which text is ours.
+  if (b >= 0 || text.includes(END)) throw new Error('ascend markers are damaged in this note; fix or remove them by hand');
   if (!text.trim()) return `${header}\n\n${wrapped}\n`;
   return text.replace(/\s*$/, '\n\n') + wrapped + '\n';
 }

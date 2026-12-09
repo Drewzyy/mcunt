@@ -61,7 +61,7 @@ export async function suggestCard({ stem, choices = {}, correct, explanation, co
   };
   if (!allowAI || !deps.runClaude) return plain();
   try {
-    const r = await callJson({ ...deps, model: MODELS.fast, maxTokens: 400,
+    const r = await callJson({ ...deps, model: MODELS.fast,
       system: 'You write ONE atomic Anki card (minimum information principle) that tests the single idea a student needed for this question. Never copy the question; test the underlying fact or relationship. Be scientifically exact. Return only JSON.',
       prompt: `${concept ? `Concept: ${concept}\n` : ''}Question: ${stem}\n${Object.entries(choices).map(([k, v]) => `${k}. ${v}`).join('\n')}\n${correct ? `Correct: ${correct}\n` : ''}${explanation ? `Explanation: ${String(explanation).slice(0, 1500)}\n` : ''}Return {"front": string (<=200 chars, a question), "back": string (<=150 chars)}` });
     if (r?.front && r?.back) return { front: String(r.front).slice(0, 400), back: String(r.back).slice(0, 600), source: 'ai' };

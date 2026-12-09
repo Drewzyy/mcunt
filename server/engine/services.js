@@ -147,7 +147,7 @@ export function reviewMissed(db, id, b) {
     if (Array.isArray(b.categories)) {
       for (const c of b.categories) need(ERROR_CATEGORIES.includes(c), `unknown error category ${c}`);
       db.prepare('DELETE FROM error_classification WHERE missed_id=?').run(id);
-      for (const c of b.categories) db.prepare('INSERT INTO error_classification VALUES (?,?)').run(id, c);
+      for (const c of b.categories) db.prepare('INSERT OR IGNORE INTO error_classification VALUES (?,?)').run(id, c);
     }
     const complete = vals[2] && vals[4] && (b.categories?.length || db.prepare('SELECT 1 FROM error_classification WHERE missed_id=?').get(id));
     const status = m.status === 'resolved' ? 'resolved' : complete ? 'reviewed' : 'open';
@@ -266,7 +266,7 @@ export function streakInfo(db, now = new Date()) {
   const localDay = ts => { const t = String(ts); return today(new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t) ? t : t.replace(' ', 'T') + 'Z')); };
   const days = new Set([
     ...db.prepare('SELECT attempted_at t FROM question_attempt').all().filter(r => r.t).map(r => localDay(r.t)),
-    ...db.prepare(`SELECT reviewed_at t FROM flashcard_review UNION SELECT started_at FROM study_session WHERE completed=1
+    ...db.prepare(`SELECT reviewed_at t FROM flashcard_review WHERE coalesce(review_type,0)<4 UNION SELECT started_at FROM study_session WHERE completed=1
       UNION SELECT done_at FROM plan_item WHERE done_at IS NOT NULL`).all().filter(r => r.t).map(r => localDay(r.t))]);
   let streak = 0; const d = new Date(now);
   if (!days.has(today(d))) d.setDate(d.getDate() - 1); // today not yet studied doesn't break streak
