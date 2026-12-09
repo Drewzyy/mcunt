@@ -91,6 +91,15 @@ export function buildShellArgs({ model = MODELS.fast, system, stream = true, dir
 export function childEnv(env = process.env) {
   const e = { ...env };
   delete e.ANTHROPIC_API_KEY; delete e.ANTHROPIC_AUTH_TOKEN;
+  return withoutJitless(e);
+}
+
+/** Drops the engine's own --jitless (macOS, DECISIONS.md 21) from NODE_OPTIONS so Node-based CLIs keep the JIT and
+ * WebAssembly; any other NODE_OPTIONS the user set are kept. Mutates and returns `e`. */
+export function withoutJitless(e) {
+  if (e.NODE_OPTIONS == null) return e;
+  const rest = String(e.NODE_OPTIONS).split(/\s+/).filter(t => t && t !== '--jitless').join(' ');
+  if (rest) e.NODE_OPTIONS = rest; else delete e.NODE_OPTIONS;
   return e;
 }
 

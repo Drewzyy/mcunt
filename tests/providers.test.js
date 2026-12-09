@@ -88,3 +88,21 @@ test('keylessEnv drops the engine NODE_OPTIONS so CLIs keep WebAssembly', () => 
   assert.equal(e.NODE_OPTIONS, undefined);
   assert.equal(e.PATH, '/bin');
 });
+
+test('keylessEnv removes only --jitless and keeps the user\'s other NODE_OPTIONS', () => {
+  assert.equal(keylessEnv({ NODE_OPTIONS: '--jitless --max-old-space-size=4096' }).NODE_OPTIONS, '--max-old-space-size=4096');
+  assert.equal(keylessEnv({ NODE_OPTIONS: '--use-openssl-ca' }).NODE_OPTIONS, '--use-openssl-ca');
+  assert.equal('NODE_OPTIONS' in keylessEnv({ PATH: '/bin' }), false);
+});
+
+test('login on Windows and Linux passes the injected env without --jitless or keys', () => {
+  for (const platform of ['win32', 'linux']) {
+    const opts = [];
+    const env = { HOME: '/h', PATH: '/usr/local/bin', Path: 'C:\\bin', NODE_OPTIONS: '--jitless', GEMINI_API_KEY: 'k', MARK: 'injected' };
+    const p = createProviders({ claude: {}, env, platform, exists: f => /gemini(\.exe)?$/.test(f) });
+    p.login('gemini', { launch: (cmd, args, o) => { opts.push(o); return { unref() {} }; } });
+    assert.equal(opts[0].env.MARK, 'injected');
+    assert.equal(opts[0].env.NODE_OPTIONS, undefined);
+    assert.equal(opts[0].env.GEMINI_API_KEY, undefined);
+  }
+});

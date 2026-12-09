@@ -59,6 +59,11 @@ test('API keys are never passed to the CLI', () => {
   assert.deepEqual(e, { PATH: '/bin' });
 });
 
+test('the engine\'s --jitless (macOS) never reaches the Claude CLI; other NODE_OPTIONS stay', () => {
+  assert.deepEqual(childEnv({ NODE_OPTIONS: '--jitless', PATH: '/bin' }), { PATH: '/bin' });
+  assert.equal(childEnv({ NODE_OPTIONS: '--jitless --use-openssl-ca' }).NODE_OPTIONS, '--use-openssl-ca');
+});
+
 test('model: haiku by default, sonnet only for the deep tier', async () => {
   assert.equal(MODELS.fast, 'haiku'); assert.equal(MODELS.standard, 'haiku'); assert.equal(MODELS.deep, 'sonnet');
   assert.equal(buildArgs({}).at(buildArgs({}).indexOf('--model') + 1), 'haiku');
