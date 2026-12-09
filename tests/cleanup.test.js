@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { withBlock, BEGIN, END } from '../server/engine/arsenalVault.js';
-import { createApp } from '../server/app.js';
+import { createApp, errorStatus } from '../server/app.js';
 
 test('withBlock replaces a clean block and refuses damaged markers', () => {
   const ok = withBlock(`mine\n${BEGIN}\nold\n${END}\nafter`, 'new', '');
@@ -24,4 +24,10 @@ test('API rejects JSON bodies that are not objects with 400', async () => {
       assert.equal(r.status, 400, b);
     }
   } finally { app.stopSync(); app.server.close(); }
+});
+
+test('database constraint failures map to 400, unknown errors stay 500', () => {
+  assert.equal(errorStatus(new Error('UNIQUE constraint failed: x.y')), 400);
+  assert.equal(errorStatus(new Error('boom')), 500);
+  assert.equal(errorStatus(Object.assign(new Error('t'), { kind: 'timeout' })), 504);
 });

@@ -329,7 +329,7 @@ export function createApp({ dataDir = path.join(DEFAULT_HOME, 'data'), vaultDir:
       if (req.method !== 'GET' && !url.pathname.startsWith('/api/sync') && url.pathname !== '/api/anki/live') { sync?.markDirty(); if (!url.pathname.startsWith('/api/gcal')) gcal?.markDirty(); if (url.pathname !== '/api/arsenal/notes') scheduleArsenalNotes(); }
       json(res, 200, result ?? null);
     } catch (e) {
-      json(res, e.status || (e instanceof S.ValidationError ? 400 : e.kind === 'timeout' ? 504 : e.kind || /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500),
+      json(res, errorStatus(e),
         { error: e.message, ...(e.kind ? { kind: e.kind } : {}), ...(e.hint ? { hint: e.hint } : {}) });
     }
   }
@@ -436,6 +436,10 @@ function readRaw(req, limit) {
     req.on('error', reject);
   });
 }
+export function errorStatus(e) {
+  return e.status || (e instanceof S.ValidationError || /constraint failed/i.test(e.message) ? 400 : e.kind === 'timeout' ? 504 : e.kind || /AnkiConnect|ECONNREFUSED|fetch failed/.test(e.message) ? 502 : 500);
+}
+
 function readBody(req, limit = 16_000_000) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];

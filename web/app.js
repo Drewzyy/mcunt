@@ -1498,7 +1498,11 @@ async function stopFocus(completed) {
   pomo.phase = 'idle'; pomo.started = null; renderPomo();
 }
 async function tick() {
-  if (Date.now() < pomo.end) return renderPomo();
+  if (Date.now() < pomo.end) { // update only the clock so buttons are not rebuilt under the cursor
+    const t = $('#pomo .time'), left = Math.max(0, Math.round((pomo.end - Date.now()) / 1000));
+    if (t) { t.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`; return; }
+    return renderPomo();
+  }
   if (pomo.phase === 'focus') { await stopFocus(true); toast('Focus block done. Take the break away from screens.'); pomo.phase = 'break'; pomo.end = Date.now() + pomo.presets[pomo.preset][1] * 60000; pomo.timer = setInterval(tick, 1000); }
   else { clearInterval(pomo.timer); pomo.phase = 'idle'; toast('Break over'); }
   renderPomo();
