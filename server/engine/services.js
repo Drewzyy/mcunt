@@ -69,6 +69,7 @@ export function recordAttempt(db, b) {
   need(SOURCES.includes(b.source), 'unknown source');
   need(b.correct === true || b.correct === false || b.correct === 0 || b.correct === 1, 'correct must be boolean');
   if (b.confidence != null) need([1, 2, 3, 4].includes(+b.confidence), 'confidence must be 1-4');
+  if (b.attempted_at) need(!Number.isNaN(Date.parse(b.attempted_at)), 'attempted_at must be a date');
   if (b.concept_id) need(db.prepare('SELECT 1 FROM concept WHERE id=?').get(b.concept_id), 'unknown concept');
   return tx(db, () => {
     let qid;
@@ -143,7 +144,7 @@ export function reviewMissed(db, id, b) {
     const f = ['testing_what', 'asking_what', 'why_wrong', 'path_to_correct', 'corrected_understanding', 'takeaway'];
     const vals = f.map(k => b[k] ?? m[k]);
     if (b.blind_review_answer != null) db.prepare('UPDATE question_attempt SET blind_review_answer=?, blind_review_correct=? WHERE id=?')
-      .run(b.blind_review_answer, b.blind_review_correct ? 1 : 0, m.attempt_id);
+      .run(b.blind_review_answer, b.blind_review_correct == null ? null : (b.blind_review_correct ? 1 : 0), m.attempt_id);
     if (Array.isArray(b.categories)) {
       for (const c of b.categories) need(ERROR_CATEGORIES.includes(c), `unknown error category ${c}`);
       db.prepare('DELETE FROM error_classification WHERE missed_id=?').run(id);

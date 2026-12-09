@@ -273,4 +273,6 @@ Their dashboard file holds the real plan (exam 2027-02-12, target 528, ~849 sche
 - Drill accepts answers like "Answer: C". Chat no longer falls back to a second provider after text has already streamed (no doubled replies).
 - Sync keeps the last per-file error visible. Anki live events no longer trigger sync, calendar and arsenal writes.
 - Non-object JSON bodies return 400. Blank blind-review choice is cleared, not saved as wrong. Integrations table says "Built", not "Working".
+- Bad attempted_at dates on recorded attempts now return 400.
+- Not done: Pomodoro re-render every second, database constraint errors still return 500 instead of 400.
 - Deferred on purpose: tracker import id changes (would duplicate history on next import), requiring update digests (would block updates if GitHub sends none), sync semantics and helper refactors.

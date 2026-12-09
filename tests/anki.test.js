@@ -192,3 +192,10 @@ test('Anki add-on live events: validated, metadata only, summarized', async () =
   recordAnkiLive(db, { event: 'closed' }, now);
   assert.equal(ankiLive(db, now).studying_now, null);
 });
+
+test('manual and reschedule revlog entries (types 4, 5) do not count as study', () => {
+  const db = fresh(), now = new Date().toISOString();
+  const ins = db.prepare('INSERT INTO flashcard_review(anki_review_id,anki_card_id,reviewed_at,ease,review_type) VALUES (?,?,?,?,?)');
+  ins.run(1, 1, now, 3, 1); ins.run(2, 1, now, 0, 4); ins.run(3, 1, now, 0, 5);
+  assert.equal(ankiSummary(db).reviews_30d, 1);
+});

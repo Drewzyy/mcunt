@@ -106,3 +106,11 @@ test('login on Windows and Linux passes the injected env without --jitless or ke
     assert.equal(opts[0].env.GEMINI_API_KEY, undefined);
   }
 });
+
+test('no fallback once Claude has streamed text (no doubled reply)', async () => {
+  const claude = { run: async ({ onText }) => { onText('partial '); throw Object.assign(new Error('cut off'), { code: 'not_signed_in' }); }, status: async () => ({ installed: true, signed_in: true }) };
+  const spawned = [], got = [];
+  const p = createProviders({ claude, env: { HOME: '/h', PATH: '' }, platform: 'darwin', exists: f => f === '/opt/homebrew/bin/codex' || f.endsWith('auth.json'), spawnImpl: (bin) => { spawned.push(bin); return fakeChild('from codex'); } });
+  await assert.rejects(p.run({ prompt: 'hi', onText: t => got.push(t) }), /cut off/);
+  assert.deepEqual([spawned, got], [[], ['partial ']]);
+});
